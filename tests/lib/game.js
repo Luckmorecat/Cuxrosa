@@ -1,6 +1,7 @@
 /* Finds Playwright and the game, opens pages. Shared by run.js and shots.js. */
 "use strict";
 const fs = require("fs");
+const http = require("http");
 const path = require("path");
 const { pathToFileURL } = require("url");
 
@@ -78,4 +79,21 @@ const countColours = (page) => page.evaluate(() => {
   return seen.size;
 });
 
-module.exports = { resolveGame, launch, openGame, countColours };
+// The way GitHub Pages serves it: over http, below a sub-path. Every wrong relative path becomes a 404.
+async function serve(gameFile) {
+  const root = path.dirname(gameFile);
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split("?")[0]);
+    if (url === "/favicon.ico") { res.writeHead(204).end(); return; }
+    let file = path.join(root, path.normalize(url.replace(/^\/Cuxrosa\//, "/")));
+    if (url === "/Cuxrosa/") file = gameFile;
+    if (!url.startsWith("/Cuxrosa/") || !file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return { url: `http://127.0.0.1:${server.address().port}/Cuxrosa/`, close: () => server.close() };
+}
+
+module.exports = { resolveGame, launch, openGame, countColours, serve };

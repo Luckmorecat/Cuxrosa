@@ -1,0 +1,122 @@
+"use strict";
+
+/* Damage in both directions, and what happens when a foe dies. */
+
+function findNearestEnemy(x, z, maxRange) {
+  let best = null, bestD = maxRange;
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i];
+    if (e.dead) continue;
+    const d = Math.hypot(e.x - x, e.z - z);
+    if (d < bestD) { bestD = d; best = e; }
+  }
+  return best;
+}
+
+function rollPlayerDamage(base, isAirborne) {
+  let dmg = base * G.stats.damageMult * (isAirborne ? G.stats.aerialBonus : 1);
+  let crit = false, megaCrit = false;
+  const cc = G.stats.critChance;
+  if (Math.random() < Math.min(1, cc)) {
+    crit = true;
+    dmg *= G.stats.critDmg;
+    if (cc > 1 && Math.random() < (cc - 1)) {
+      megaCrit = true;
+      dmg *= 1.5;
+    }
+  }
+  return { dmg: Math.max(1, Math.round(dmg)), crit, megaCrit };
+}
+
+function damageEnemy(e, rawDmg, kx, kz, knockPow, isAirborne) {
+  if (e.dead) return;
+  if (e.shielded) {
+    addFloat(e.x, e.y + e.hTop + 0.8, e.z, "SHIELDED", "#7dd3fc", false);
+    return;
+  }
+  const { dmg, crit, megaCrit } = rollPlayerDamage(rawDmg, isAirborne);
+  e.hp -= dmg;
+  e.flash = 0.12;
+  if (G.stats.lifesteal > 0) {
+    G.player.hp = Math.min(G.stats.maxHp, G.player.hp + dmg * G.stats.lifesteal * 0.25);
+  }
+  if (knockPow > 0 && e.def.knockback > 0) {
+    const res = e.def.knockback;
+    const len = Math.hypot(kx, kz) || 1;
+    e.vx += (kx / len) * knockPow * G.stats.knockMult * res;
+    e.vz += (kz / len) * knockPow * G.stats.knockMult * res;
+  }
+  const col = megaCrit ? "#f97316" : crit ? "#fde047" : "#f8fafc";
+  addFloat(e.x + (Math.random() - 0.5) * 0.7, e.y + e.hTop + 0.4, e.z, (megaCrit ? "!!" : "") + dmg, col, crit || megaCrit);
+  if (crit) sfx.crit(); else sfx.hit();
+
+  if (e.isMainBoss) checkBossPhase(e);
+
+  if (e.hp <= 0) {
+    killEnemy(e);
+  }
+}
+
+function killEnemy(e) {
+  if (e.dead) return;
+  e.dead = true;
+  G.kills++;
+  spawnParticles(e.x, e.y + 1.0, e.z, e.pCol, e.isMiniBoss ? 14 : 5, 9, 0.55, 0.26);
+
+  const mult = (G.finalSwarm ? 1.5 : 1) * G.stats.rewardMult;
+  dropPickup(e.x, e.z, "xp", Math.round(e.xp * mult));
+  if (Math.random() < (e.elite || e.isMiniBoss ? 1 : 0.45)) {
+    dropPickup(e.x + (Math.random() - 0.5), e.z + (Math.random() - 0.5), "gold", Math.round(e.gold * mult));
+  }
+
+  if (e.elite && !e.isMiniBoss && !e.isMainBoss && Math.random() < 0.65) {
+    G.chests.push({ x: e.x, y: terrainHeight(e.x, e.z), z: e.z, free: true, opened: false, ry: 0, bob: 0 });
+    showBanner("👑 Elite dropped a FREE Golden Chest!", "shrine", 2.0);
+  }
+
+  if (!e.isMiniBoss && !e.isMainBoss && Math.random() < 0.032) {
+    const pKinds = ["magnet", "overcharge", "nuke", "meat"];
+    dropPickup(e.x, e.z, "pow_" + pKinds[Math.floor(Math.random() * pKinds.length)], 1);
+  }
+
+  if (e.isMiniBoss) miniBossDefeated(e, mult);
+  if (e.isMainBoss) mainBossDefeated();
+}
+
+function hurtPlayer(rawDmg) {
+  const p = G.player;
+  if (p.invuln > 0 || appMode !== "play") return;
+  let dmg = Math.max(2, Math.round(rawDmg * (1 - G.stats.armor)));
+  p.shieldDelay = 4.0;
+  if (p.shield > 0) {
+    const abs = Math.min(p.shield, dmg);
+    p.shield -= abs;
+    dmg -= abs;
+  }
+  if (dmg > 0) {
+    p.hp -= dmg;
+    addFloat(p.x, p.y + 2.6, p.z, "-" + dmg, "#f87171", true);
+    sfx.hurt();
+    shakeAmt = Math.max(shakeAmt, 0.45);
+  } else {
+    addFloat(p.x, p.y + 2.6, p.z, "BLOCKED", "#38bdf8", false);
+  }
+  p.invuln = 0.55;
+  p.flash = 0.16;
+
+  // Thorns retaliation
+  if (G.stats.thorns > 0) {
+    for (let i = 0; i < G.enemies.length; i++) {
+      const e = G.enemies[i];
+      if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 4.5) {
+        damageEnemy(e, G.stats.thorns, e.x - p.x, e.z - p.z, 6, false);
+      }
+    }
+  }
+
+  if (p.hp <= 0) {
+    p.hp = 0;
+    sfx.gameover();
+    finishRun(false);
+  }
+}

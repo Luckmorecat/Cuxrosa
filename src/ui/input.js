@@ -1,0 +1,347 @@
+"use strict";
+
+/* Multi-touch mobile & desktop controls. */
+
+const keys = {};
+const inputState = { joyX: 0, joyY: 0, slideHeld: false, jumpQueue: 0 };
+
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (appMode === "play") {
+    if (e.code === "Space") { e.preventDefault(); inputState.jumpQueue = 0.14; }
+    if (e.code === "KeyP" || e.code === "Escape") setModeUI("pause");
+  } else if (appMode === "upgrade") {
+    if (e.code === "Digit1") pickUpgrade(0, true);
+    if (e.code === "Digit2") pickUpgrade(1, true);
+    if (e.code === "Digit3") pickUpgrade(2, true);
+  } else if (appMode === "pause") {
+    if (e.code === "KeyP" || e.code === "Escape") setModeUI("play");
+  }
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+// Suppress browser long-press menus, selection, and pinch/callout gestures during gameplay
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("selectstart", (e) => e.preventDefault());
+window.addEventListener("dragstart", (e) => e.preventDefault());
+window.addEventListener("wheel", (e) => { if (e.ctrlKey || appMode === "play") e.preventDefault(); }, { passive: false });
+document.addEventListener("visibilitychange", () => { if (document.hidden) resetActiveInputs(); });
+
+// Unified per-pointerId W3C Pointer Events Router (no shared TouchList pruning)
+let joyPtrId = null, joyPtrType = null, joyCx = 0, joyCy = 0, joyLastX = 0, joyLastY = 0;
+let slidePtrId = null, jumpPtrId = null;
+let camPtrId = null, camLastX = 0, camLastY = 0, camLastEndAt = 0;
+let lastCanceledJoy = null;
+let touchDebug = false;
+const touchDebugEvents = [];
+const joyBase = $("joy-base"), joyKnob = $("joy-knob");
+const btnJump = $("btn-jump"), btnSlide = $("btn-slide");
+const glCanvas = $("gl-canvas");
+const touchDebugEl = $("touch-debug");
+
+function logTouch(tag) {
+  touchDebugEvents.push(tag);
+  if (touchDebugEvents.length > 10) touchDebugEvents.shift();
+  if (touchDebug) {
+    touchDebugEl.textContent = `J=${joyPtrId ?? "-"} C=${camPtrId ?? "-"} | ${touchDebugEvents.slice(-6).join(" ")}`;
+  }
+}
+
+function joyMetrics() {
+  const w = joyBase.offsetWidth || 134;
+  return { halfR: w * 0.5, maxR: w * 0.39 };
+}
+
+function joyHomeCenter(halfR) {
+  const marginL = window.innerWidth <= 640 ? 22 : 28;
+  const marginB = window.innerWidth <= 640 ? 24 : 26;
+  return { cx: marginL + halfR, cy: window.innerHeight - marginB - halfR };
+}
+
+function clampJoyCenter(cx, cy, halfR) {
+  const minX = halfR + 14, maxX = Math.max(minX, window.innerWidth - halfR - 14);
+  const minY = halfR + 14, maxY = Math.max(minY, window.innerHeight - halfR - 14);
+  return { cx: clamp(cx, minX, maxX), cy: clamp(cy, minY, maxY) };
+}
+
+function positionJoyBase(cx, cy, halfR) {
+  joyBase.style.left = `${cx - halfR}px`;
+  joyBase.style.top = `${cy - halfR}px`;
+  joyBase.style.bottom = "auto";
+}
+
+function joyStart(cx, cy) {
+  const { halfR } = joyMetrics();
+  const home = joyHomeCenter(halfR);
+  // Smart anchor: tapping near/on the visible resting ring keeps it anchored so rim taps move immediately
+  if (Math.hypot(cx - home.cx, cy - home.cy) <= halfR * 1.25) {
+    joyCx = home.cx;
+    joyCy = home.cy;
+  } else {
+    const c = clampJoyCenter(cx, cy, halfR);
+    joyCx = c.cx;
+    joyCy = c.cy;
+  }
+  joyLastX = cx;
+  joyLastY = cy;
+  positionJoyBase(joyCx, joyCy, halfR);
+  joyBase.classList.add("active");
+  joyMove(cx, cy);
+}
+
+function joyResume(cx, cy, anchorCx, anchorCy) {
+  const { halfR } = joyMetrics();
+  const c = clampJoyCenter(anchorCx, anchorCy, halfR);
+  joyCx = c.cx;
+  joyCy = c.cy;
+  joyLastX = cx;
+  joyLastY = cy;
+  positionJoyBase(joyCx, joyCy, halfR);
+  joyBase.classList.add("active");
+  joyMove(cx, cy);
+}
+
+function joyMove(cx, cy) {
+  joyLastX = cx;
+  joyLastY = cy;
+  const { halfR, maxR } = joyMetrics();
+  const leash = maxR * 1.15;
+  let dx = cx - joyCx, dy = cy - joyCy;
+  let d = Math.hypot(dx, dy);
+  if (d > leash) {
+    const shift = d - leash;
+    const nx = dx / d, ny = dy / d;
+    const c = clampJoyCenter(joyCx + nx * shift, joyCy + ny * shift, halfR);
+    joyCx = c.cx;
+    joyCy = c.cy;
+    positionJoyBase(joyCx, joyCy, halfR);
+    dx = cx - joyCx;
+    dy = cy - joyCy;
+    d = Math.hypot(dx, dy);
+  }
+  const kd = Math.min(d, maxR);
+  const kx = d > 0.001 ? (dx / d) * kd : 0;
+  const ky = d > 0.001 ? (dy / d) * kd : 0;
+  joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+  const dead = maxR * 0.06;
+  if (d < dead) {
+    inputState.joyX = 0;
+    inputState.joyY = 0;
+  } else {
+    const mag = clamp((d - dead) / (maxR * 0.72), 0, 1);
+    inputState.joyX = (dx / d) * mag;
+    inputState.joyY = (dy / d) * mag;
+  }
+}
+
+function joyResetVisuals() {
+  inputState.joyX = 0;
+  inputState.joyY = 0;
+  joyBase.classList.remove("active");
+  joyBase.style.left = "";
+  joyBase.style.top = "";
+  joyBase.style.bottom = "";
+  joyKnob.style.transform = "translate(0px, 0px)";
+}
+
+function joyEnd() {
+  joyPtrId = null;
+  joyPtrType = null;
+  joyResetVisuals();
+}
+
+function resetActiveInputs() {
+  inputState.joyX = 0;
+  inputState.joyY = 0;
+  inputState.slideHeld = false;
+  inputState.jumpQueue = 0;
+  slidePtrId = null;
+  jumpPtrId = null;
+  camPtrId = null;
+  lastCanceledJoy = null;
+  joyEnd();
+  btnJump.classList.remove("pressed");
+  btnSlide.classList.remove("pressed");
+}
+
+function isUiControl(el) {
+  return Boolean(el && el.closest && el.closest(".util-btn, #btn-interact, .modal-screen, .content-note"));
+}
+
+function isActionBtn(el) {
+  return Boolean(el && el.closest && el.closest("#btn-jump, #btn-slide"));
+}
+
+function targetAt(x, y, fallback) {
+  try { return document.elementFromPoint(x, y) || fallback; } catch (_) { return fallback; }
+}
+
+// Passive touch event observer used strictly when Touch Debug is enabled (rely on CSS touch-action: none + Pointer Events)
+window.addEventListener("touchend", (e) => {
+  if (touchDebug) logTouch(`te(c${e.changedTouches.length},t${e.touches.length})`);
+}, { passive: true, capture: true });
+window.addEventListener("touchcancel", (e) => {
+  if (touchDebug) logTouch(`tc(c${e.changedTouches.length},t${e.touches.length})`);
+}, { passive: true, capture: true });
+
+// Unified capture-phase Pointer Events router (independent per pointerId across touch, pen, and mouse)
+window.addEventListener("pointerdown", (e) => {
+  if (appMode !== "play") return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const el = targetAt(e.clientX, e.clientY, e.target);
+  if (isUiControl(el)) return;
+  if (e.pointerType === "mouse") e.preventDefault();
+  const splitX = window.innerWidth * 0.50;
+  if (el && el.closest && el.closest("#btn-jump")) {
+    sfx.unlock();
+    jumpPtrId = e.pointerId;
+    inputState.jumpQueue = 0.16;
+    btnJump.classList.add("pressed");
+    logTouch(`D#${e.pointerId}(JMP)`);
+  } else if (el && el.closest && el.closest("#btn-slide")) {
+    sfx.unlock();
+    slidePtrId = e.pointerId;
+    inputState.slideHeld = true;
+    btnSlide.classList.add("pressed");
+    logTouch(`D#${e.pointerId}(SLD)`);
+  } else if (e.clientX < splitX) {
+    if (joyPtrId === null) {
+      sfx.unlock();
+      joyPtrId = e.pointerId;
+      joyPtrType = e.pointerType;
+      lastCanceledJoy = null;
+      joyStart(e.clientX, e.clientY);
+      logTouch(`D#${e.pointerId}(J)`);
+    }
+  } else if (camPtrId === null) {
+    camPtrId = e.pointerId;
+    camLastX = e.clientX;
+    camLastY = e.clientY;
+    camManualCooldown = 1.4;
+    logTouch(`D#${e.pointerId}(C)`);
+  }
+}, { capture: true });
+
+window.addEventListener("pointermove", (e) => {
+  if (appMode !== "play") return;
+  // Mouse-only stuck-button guard (NEVER apply e.buttons check to touch/pen on Android WebView)
+  if (e.pointerType === "mouse" && (e.buttons & 1) === 0) {
+    if (joyPtrType === "mouse") joyEnd();
+    if (e.pointerId === slidePtrId) {
+      slidePtrId = null;
+      inputState.slideHeld = false;
+      btnSlide.classList.remove("pressed");
+    }
+    if (e.pointerId === camPtrId) camPtrId = null;
+    if (e.pointerId === jumpPtrId) {
+      jumpPtrId = null;
+      btnJump.classList.remove("pressed");
+    }
+    return;
+  }
+  const splitX = window.innerWidth * 0.50;
+  // Auto-acquire recovery on left half if a transient cancel dropped joyPtrId while thumb is still moving
+  if (
+    joyPtrId === null &&
+    e.pointerId !== camPtrId &&
+    e.pointerId !== slidePtrId &&
+    e.pointerId !== jumpPtrId &&
+    e.clientX < splitX &&
+    (e.pointerType !== "mouse" || (e.buttons & 1) !== 0)
+  ) {
+    const el = targetAt(e.clientX, e.clientY, e.target);
+    if (!isUiControl(el) && !isActionBtn(el)) {
+      joyPtrId = e.pointerId;
+      joyPtrType = e.pointerType;
+      if (
+        lastCanceledJoy &&
+        (performance.now() - lastCanceledJoy.time) < 1500 &&
+        Math.hypot(e.clientX - lastCanceledJoy.x, e.clientY - lastCanceledJoy.y) < 180
+      ) {
+        joyResume(e.clientX, e.clientY, lastCanceledJoy.cx, lastCanceledJoy.cy);
+        lastCanceledJoy = null;
+        logTouch(`R#${e.pointerId}(J)`);
+      } else {
+        joyStart(e.clientX, e.clientY);
+        logTouch(`A#${e.pointerId}(J)`);
+      }
+    }
+  }
+  if (e.pointerId === joyPtrId) {
+    joyMove(e.clientX, e.clientY);
+  } else if (e.pointerId === camPtrId) {
+    const dx = e.clientX - camLastX, dy = e.clientY - camLastY;
+    camLastX = e.clientX;
+    camLastY = e.clientY;
+    camYaw -= dx * 0.0065;
+    camPitch = clamp(camPitch + dy * 0.0045, 0.22, 0.92);
+    camManualCooldown = 1.4;
+  }
+}, { capture: true });
+
+function handlePointerEnd(e) {
+  const isCancel = e.type === "pointercancel";
+  const now = performance.now();
+  if (e.pointerId === joyPtrId) {
+    let deltaTag = "";
+    if (isCancel) {
+      lastCanceledJoy = { cx: joyCx, cy: joyCy, x: joyLastX, y: joyLastY, time: now };
+      if (camLastEndAt > 0 && (now - camLastEndAt) < 2000) {
+        deltaTag = `+${Math.round(now - camLastEndAt)}ms`;
+      }
+    } else {
+      lastCanceledJoy = null;
+    }
+    logTouch(`${isCancel ? "X" : "U"}#${e.pointerId}(J)${deltaTag}`);
+    joyEnd();
+  }
+  if (e.pointerId === camPtrId) {
+    camPtrId = null;
+    camLastEndAt = now;
+    logTouch(`${isCancel ? "X" : "U"}#${e.pointerId}(C)`);
+  }
+  if (e.pointerId === slidePtrId) {
+    slidePtrId = null;
+    inputState.slideHeld = false;
+    btnSlide.classList.remove("pressed");
+    logTouch(`${isCancel ? "X" : "U"}#${e.pointerId}(SLD)`);
+  }
+  if (e.pointerId === jumpPtrId) {
+    jumpPtrId = null;
+    btnJump.classList.remove("pressed");
+    logTouch(`${isCancel ? "X" : "U"}#${e.pointerId}(JMP)`);
+  }
+}
+window.addEventListener("pointerup", handlePointerEnd, { capture: true });
+window.addEventListener("pointercancel", handlePointerEnd, { capture: true });
+
+// Contextual Interact button
+$("btn-interact").addEventListener("click", () => {
+  if (appMode !== "play" || !G || !G.interactTarget) return;
+  if (G.interactTarget.kind === "chest") openChest(G.interactTarget.obj);
+  else if (G.interactTarget.kind === "portal") summonMainBoss();
+});
+
+// UI Buttons
+$("btn-play").addEventListener("click", restartRun);
+$("btn-play-again").addEventListener("click", restartRun);
+$("btn-restart-pause").addEventListener("click", restartRun);
+$("btn-touch-debug").addEventListener("click", () => {
+  touchDebug = !touchDebug;
+  $("btn-touch-debug").textContent = `Touch Debug: ${touchDebug ? "On" : "Off"}`;
+  touchDebugEl.classList.toggle("active", touchDebug && appMode === "play");
+  logTouch("DBG");
+});
+$("btn-resume").addEventListener("click", () => setModeUI("play"));
+$("btn-pause").addEventListener("click", () => setModeUI(appMode === "pause" ? "play" : "pause"));
+$("btn-cam").addEventListener("click", () => {
+  autoCam = !autoCam;
+  $("btn-cam").textContent = autoCam ? "AUTO" : "FREE";
+  camManualCooldown = 0;
+});
+$("btn-gfx").addEventListener("click", toggleQuality);
+$("btn-start-gfx").addEventListener("click", toggleQuality);
+$("btn-pause-gfx").addEventListener("click", toggleQuality);
+$("btn-sfx").addEventListener("click", toggleMute);
+$("btn-start-sfx").addEventListener("click", toggleMute);
+$("btn-pause-sfx").addEventListener("click", toggleMute);

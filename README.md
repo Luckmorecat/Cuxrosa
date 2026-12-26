@@ -5,7 +5,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 ## Play
 
 - **Play online (GitHub Pages):** [https://luckmorecat.github.io/Cuxrosa/](https://luckmorecat.github.io/Cuxrosa/)
-- **Play locally:** Open `index.html` directly in any modern mobile or desktop browser (no build step, server, or external CDN required).
+- **Play locally:** Download the whole folder and open `index.html` in any modern mobile or desktop browser (no build step, server, or external CDN required). `index.html` needs the `css` and `src` folders next to it.
 
 ## Features
 
@@ -45,3 +45,27 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - Drag right side or `Q` / `E`: Orbit camera
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
+
+## Code
+
+Plain scripts that share one global scope, loaded in the order of `src/manifest.js`:
+
+| folder | holds |
+|---|---|
+| `src/content` | heroes, foes, bosses, maps, props, weapons, upgrades, models |
+| `src/game` | rules: state, stats, combat, spawning, the step of one frame |
+| `src/render`, `src/audio` | WebGL engine, scene, 2D overlay, minimap, sounds |
+| `src/ui` | HUD, screens, settings, input |
+| `src/core` | maths, checks of the content definitions |
+
+To add a hero, foe, boss, map or prop, create one file below `src/content` with a `define...()` call and add one line to
+`src/manifest.js`. A file may define several things. Start it with `"use strict"` and wrap its own constants and functions in
+`{ }`, because all files share one scope. The formats are described in `src/game/definitions.js`, building blocks for foe
+behaviour are in `src/game/behaviors.js`, shapes for models in `src/render/mesh-builder.js`. Mistakes are reported on the
+screen and in the console with file, id and field.
+
+A new foe or boss appears once a map lists it. `__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with
+other content than the default.
+
+After changing anything in `css` or `src`, run `node tests/version.js`. It writes a new version into `index.html`, so that
+browsers do not mix the new files with older ones that they have kept. Tests: see `tests/README.md`.

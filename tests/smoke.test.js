@@ -2,10 +2,7 @@
    threw, or asked for something outside the game folder. */
 "use strict";
 const assert = require("assert");
-const fs = require("fs");
-const http = require("http");
-const path = require("path");
-const { countColours } = require("./lib/game.js");
+const { countColours, serve } = require("./lib/game.js");
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
@@ -40,23 +37,6 @@ async function fingers(page) {
   };
 }
 const centre = async (page, sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-
-// The way GitHub Pages serves it: over http, below a sub-path. Every wrong relative path becomes a 404.
-async function serve(gameFile) {
-  const root = path.dirname(gameFile);
-  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
-  const server = http.createServer((req, res) => {
-    const url = decodeURIComponent(req.url.split("?")[0]);
-    if (url === "/favicon.ico") { res.writeHead(204).end(); return; }
-    let file = path.join(root, path.normalize(url.replace(/^\/Cuxrosa\//, "/")));
-    if (url === "/Cuxrosa/") file = gameFile;
-    if (!url.startsWith("/Cuxrosa/") || !file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
-    fs.createReadStream(file).pipe(res);
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  return { url: `http://127.0.0.1:${server.address().port}/Cuxrosa/`, close: () => server.close() };
-}
 
 module.exports = [
   {

@@ -1,0 +1,88 @@
+"use strict";
+
+/* The state of the game that everything else reads and changes. */
+
+let engine, models, sfx;
+let G = null; // current run
+let appMode = "start"; // start | play | upgrade | pause | end
+let bannerTimer = 0;
+let toastTimer = 0;
+let hitstopTimer = 0;
+let camYaw = 0; // camera orbits behind player; 0 looks toward -Z
+let camPitch = 0.44;
+let camDist = 17.5;
+let autoCam = Boolean((window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || (navigator.maxTouchPoints > 0));
+let camManualCooldown = 0;
+let shakeAmt = 0;
+let menuTime = 0;
+
+const DEFAULT_RUN = { hero: "sir-bonk", map: "sunlit-valley" };
+
+// A new run. `choice` may name another hero and map: { hero: id, map: id }.
+function freshState(choice) {
+  const { hero: heroId, map: mapId } = { ...DEFAULT_RUN, ...choice };
+  const hero = HEROES[heroId], map = MAPS[mapId];
+  if (!hero) throw new Error(`Unknown hero "${heroId}" (known: ${Object.keys(HEROES).join(", ")})`);
+  if (!map) throw new Error(`Unknown map "${mapId}" (known: ${Object.keys(MAPS).join(", ")})`);
+  useMap(map);
+  const s = {
+    hero, map,      // definitions
+    timeLeft: map.duration,
+    elapsed: 0,
+    finalSwarm: false,
+    swarmWave: 0,   // how many of the map's swarms have come
+    level: 1,
+    xp: 0,
+    xpNext: 35,
+    pendingLevelUps: 0,
+    gold: 0,
+    kills: 0,
+    chestOpened: 0,
+    miniBossesDefeated: 0, // which ones have come: mini1Spawned, mini2Spawned, ...
+    mainBossSummoned: false,
+    mainBossDefeated: false,
+    overchargeTimer: 0,
+    magnetTimer: 0,
+    portalProgress: 0,
+    player: {
+      x: map.spawn.x, y: terrainHeight(map.spawn.x, map.spawn.z), z: map.spawn.z,
+      vx: 0, vy: 0, vz: 0,
+      yaw: Math.PI, // -Z facing
+      hp: 0, shield: 0, shieldDelay: 0,
+      grounded: true, coyote: 0.12, jumpsLeft: 0,
+      sliding: false, slideTime: 0, slideCd: 0, slideDx: 0, slideDz: 0,
+      invuln: 0, flash: 0, walkPhase: 0, squashY: 1,
+      radius: hero.radius,
+    },
+    weapons: {
+      [hero.weapon]: { id: hero.weapon, lvl: 1, dmgMult: 1, spdMult: 1, sizeMult: 1, cdTimer: 0.35 },
+    },
+    tomes: {},
+    tomePower: {},
+    relics: {},
+    shrineBonus: {},
+    stats: {},
+    props: [],      // trees, rocks with collision
+    pots: [],       // breakable clay pots
+    shrines: [],    // Charge Shrines
+    chests: [],     // treasure chests (escalating cost or free golden)
+    enemies: [],    // foes, mini-bosses, main boss
+    altars: [],     // boss phase altars
+    projectiles: [], // player + enemy projectiles
+    slashes: [],    // sword slash arc meshes
+    bolts: [],      // lightning bolt FX
+    hazards: [],    // ground telegraphs: shockwave, lane, meteor
+    particles: [],  // low-poly cube bursts
+    gems: [],       // xp / gold / heart / powerup pickups
+    floats: [],     // floating damage numbers
+    spawnTimer: 0.6,
+    auraPulse: 0,
+    slideFireTimer: 0,
+    interactTarget: null,
+  };
+  recomputeStats(s);
+  s.player.hp = s.stats.maxHp;
+  s.player.jumpsLeft = s.stats.maxJumps;
+  generateWorld(s);
+  return s;
+}

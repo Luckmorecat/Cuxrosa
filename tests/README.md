@@ -3,9 +3,9 @@
 Nothing here is loaded by the game. The tests need Node and Playwright with Chromium; the game needs neither.
 
 ```
-node tests/run.js                     all tests, about 25 s
+node tests/run.js                     all tests, about 30 s
 node tests/run.js trace:              only names containing "trace:" (several filters are allowed, --list shows all names)
-node tests/run.js --game ../copy      test another copy of the game (a folder or an html file; or set CUXROSA_GAME)
+node tests/run.js --game ../copy      test another copy of the game (its folder, or an html page; or set CUXROSA_GAME)
 node tests/shots.js out/              save pictures of staged scenes
 ```
 
@@ -35,8 +35,8 @@ each. `--kind fx` limits checking and updating to one kind, which leaves the oth
 
 - Randomness that is only visual must not shift gameplay rolls: put new effect functions that call `Math.random` in
   `COSMETIC` in `lib/harness.js`, they then draw from a separate stream.
-- New weapons, foes, relics, tomes and blessings are picked up from the game's tables. They change what can be rolled,
-  so they need an update.
+- New weapons, foes, relics, tomes and blessings (`src/content`) are picked up from the game's tables. They change what
+  can be rolled, so they need an update. Mini-bosses are numbered in the order of `src/manifest.js`.
 - The numbers depend on the browser's maths. If only a new Chromium makes all traces fail, confirm that with an old
   commit, then update.
 
@@ -44,6 +44,13 @@ each. `--kind fx` limits checking and updating to one kind, which leaves the oth
 
 A test with an `xfail` entry is expected to fail in a specific way. Once the bug is fixed the runner reports `FIXED?` and
 fails: delete the `xfail` entry and the test guards the fix.
+
+## Loading and content (`load:*`, `content:*`)
+
+`load:*` breaks copies of the game (missing file, syntax error, forgotten comma in the manifest...) and checks what the page
+says. `load:version` fails when `css/` or `src/` changed but the version in `index.html` did not; `node tests/version.js` updates
+it. `content:*` checks the messages about wrong definitions, that a foe with an error leaves the run intact, and that a hero, a
+foe and a map (`lib/test-content.js`) need one new file and one line in the manifest.
 
 ## Pictures
 
@@ -59,6 +66,6 @@ diff -rq before after
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `bugs.test.js`, `shots.js`. In the page: `lib/freeze.js`
-(randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded
-runs), `lib/scenes.js` (the pictures). Shared Node code: `lib/game.js`.
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `bugs.test.js`, `shots.js`, `version.js`. In
+the page: `lib/freeze.js` (randomness and clock, before the game loads), `lib/harness.js` (driving and recording),
+`lib/scenarios.js` (the recorded runs), `lib/scenes.js` (the pictures). Shared Node code: `lib/game.js`.

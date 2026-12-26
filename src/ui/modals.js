@@ -1,0 +1,103 @@
+"use strict";
+
+/* Screens: start, upgrade cards, pause and the end of a run. */
+
+let pendingChoices = []; // the cards on screen
+let upgradeReadyAt = 0;
+
+function openUpgradeModal(kind) {
+  pendingChoices = kind === "shrine" ? rollShrineChoices() : rollUpgradeChoices(G);
+  if (!pendingChoices.length) return;
+  $("upgrade-title").textContent = kind === "shrine" ? "SHRINE BLESSING!" : `LEVEL ${G.level} UP!`;
+  $("upgrade-sub").textContent = kind === "shrine" ? `Pick 1 free blessing from the ${MAP.place} shrine` : `Pick 1 upgrade to power up ${G.hero.name}`;
+  const grid = $("upgrade-grid");
+  grid.innerHTML = pendingChoices.map((c, idx) => `
+    <button type="button" class="upg-card r-${c.rarity.id}" data-idx="${idx}">
+      <div class="upg-top">
+        <span class="upg-ico">${c.icon}</span>
+        <span class="upg-tag">${c.rarity.label}</span>
+      </div>
+      <div class="upg-name">${c.name}</div>
+      <div class="upg-kind">${c.kind === "weapon" ? "Weapon" : c.kind === "tome" ? "Tome" : "Blessing"}</div>
+      <div class="upg-desc">${c.desc}</div>
+      <div class="upg-key">Key [${idx + 1}]</div>
+    </button>
+  `).join("");
+  grid.querySelectorAll(".upg-card").forEach(btn => {
+    btn.addEventListener("click", () => pickUpgrade(Number(btn.dataset.idx)));
+  });
+  upgradeReadyAt = performance.now() + 160;
+  $("screen-upgrade").scrollTop = 0;
+  setModeUI("upgrade");
+}
+
+function pickUpgrade(idx, force = false) {
+  if (appMode !== "upgrade" || !pendingChoices[idx]) return;
+  if (!force && performance.now() < upgradeReadyAt) return;
+  applyUpgrade(G, pendingChoices[idx]);
+  setModeUI("play");
+  updateHUD();
+}
+
+function setModeUI(mode) {
+  appMode = mode;
+  if (mode !== "play") resetActiveInputs();
+  $("screen-start").classList.toggle("active", mode === "start");
+  $("screen-upgrade").classList.toggle("active", mode === "upgrade");
+  $("screen-pause").classList.toggle("active", mode === "pause");
+  $("screen-end").classList.toggle("active", mode === "end");
+  const playing = mode === "play" || mode === "upgrade" || mode === "pause";
+  $("hud").classList.toggle("active", playing);
+  $("touch-controls").classList.toggle("active", mode === "play");
+  touchDebugEl.classList.toggle("active", touchDebug && mode === "play");
+}
+
+// choice: { hero: id, map: id }, both optional (see DEFAULT_RUN)
+function startRun(choice) {
+  sfx.unlock();
+  G = freshState(choice);
+  camYaw = 0; camPitch = 0.44;
+  resetActiveInputs();
+  updateSlotsUI();
+  setModeUI("play");
+  showRunTexts();
+  showBanner(MAP.intro, "", 2.6);
+  updateHUD();
+}
+
+// The same hero and map once more.
+function restartRun() {
+  startRun({ hero: G.hero.id, map: G.map.id });
+}
+
+// Names and numbers of the current hero and map on the start, pause and end screens.
+function showRunTexts() {
+  const hero = G.hero, boss = BOSS_DEFS[MAP.mainBoss];
+  const foes = new Set(MAP.waves.flatMap((w) => Object.keys(w.foes)));
+  $("hero-icon").textContent = hero.icon;
+  $("hero-name").textContent = `${hero.name} — ${hero.title}`;
+  $("hero-weapon").textContent = WEAPONS[hero.weapon].name;
+  $("hero-perk").textContent = ` • ${hero.perk} • Passive: `;
+  $("hero-passive").textContent = hero.passive;
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  $("map-chips").innerHTML = [
+    `1 ${MAP.place[0].toUpperCase() + MAP.place.slice(1)} Map`,
+    count(foes.size, "Unique Foe", "Unique Foes"),
+    count(MAP.miniBosses.length, "Mini-Boss", "Mini-Bosses"),
+    `1 ${boss.phases.length + 1}-Phase Boss`,
+  ].map((chip) => `<span class="info-chip">${chip}</span>`).join("");
+  $("pause-sub").textContent = `Catch your breath, ${hero.name}.`;
+  $("end-boss-name").textContent = boss.shortName;
+}
+
+function finishRun(won) {
+  $("end-title").textContent = won ? "👑 VICTORY!" : "💀 BONKED!";
+  $("end-sub").textContent = won ? `You vanquished ${BOSS_DEFS[MAP.mainBoss].name} and saved ${MAP.name}!` : `${G.hero.name} fell in battle — try another build!`;
+  $("end-time").textContent = formatTime(G.elapsed);
+  $("end-lvl").textContent = String(G.level);
+  $("end-kills").textContent = String(G.kills);
+  $("end-gold").textContent = String(G.gold);
+  $("end-mini").textContent = `${G.miniBossesDefeated} / ${MAP.miniBosses.length}`;
+  $("end-boss").textContent = G.mainBossDefeated ? "Slain!" : G.mainBossSummoned ? "Alive" : "Unchallenged";
+  setModeUI("end");
+}
