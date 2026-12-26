@@ -67,6 +67,22 @@ says. `load:version` fails when `css/` or `src/` changed but the version in `ind
 it. `content:*` checks the messages about wrong definitions, that a foe with an error leaves the run intact, and that a hero, a
 foe and a map (`lib/test-content.js`) need one new file and one line in the manifest.
 
+## Renderer (`render:*`)
+
+These compare pictures inside the page: without instancing and without the height texture (what rare devices lack), with and
+without leaving out what is not in sight, before and after the graphics were lost, after a change of the graphics setting.
+`render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
+`render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground, in every light and setting;
+`SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.
+`render:zones-are-where-they-work` walks to the edge of each ring and looks whether the rules draw the line there, too.
+`render:wind-up-for-every-eye` looks at foes that are about to charge as somebody would who cannot tell red from green, and
+makes sure that nothing flashes more than three times per second. `render:states-can-be-seen` has a line for everything that
+tells the player something: add yours when you add a new state.
+
+- `env.open({ smooth: true })` switches smooth edges on. All other tests run without, because the simulated graphics card
+  takes four times as long with them.
+- The browser may throw a drawn picture away as soon as a script ends. Read pixels in the same task as `renderScene()`.
+
 ## Sandbox (`sandbox:*`)
 
 Checks that players never load it, that it opens from a file and from the web, that every scene, effect and model draws in
@@ -110,8 +126,8 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads.
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `sandbox.test.js`, `compare.test.js`,
-`time.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js`
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `sandbox.test.js`,
+`compare.test.js`, `time.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
 game that a test may break), `lib/results.js` (the maths of the benchmark).

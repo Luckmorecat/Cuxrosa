@@ -66,28 +66,6 @@ function mat4Mul(out, a, b) {
   return out;
 }
 
-// Compute T * Ry * Rx * Rz * S
-function mat4TRS(out, px, py, pz, rx, ry, rz, sx, sy, sz) {
-  const cx = Math.cos(rx), sinx = Math.sin(rx);
-  const cy = Math.cos(ry), siny = Math.sin(ry);
-  const cz = Math.cos(rz), sinz = Math.sin(rz);
-  // Ry * Rx
-  const r00 = cy * cz + siny * sinx * sinz;
-  const r01 = cx * sinz;
-  const r02 = -siny * cz + cy * sinx * sinz;
-  const r10 = -cy * sinz + siny * sinx * cz;
-  const r11 = cx * cz;
-  const r12 = siny * sinz + cy * sinx * cz;
-  const r20 = siny * cx;
-  const r21 = -sinx;
-  const r22 = cy * cx;
-  out[0] = r00 * sx; out[1] = r01 * sx; out[2] = r02 * sx; out[3] = 0;
-  out[4] = r10 * sy; out[5] = r11 * sy; out[6] = r12 * sy; out[7] = 0;
-  out[8] = r20 * sz; out[9] = r21 * sz; out[10] = r22 * sz; out[11] = 0;
-  out[12] = px; out[13] = py; out[14] = pz; out[15] = 1;
-  return out;
-}
-
 function projectToScreen(wx, wy, wz, vp, w, h) {
   const cx = vp[0]*wx + vp[4]*wy + vp[8]*wz + vp[12];
   const cy = vp[1]*wx + vp[5]*wy + vp[9]*wz + vp[13];

@@ -208,11 +208,11 @@ module.exports = [
       await addLoss(page);
       await page.click("#btn-play");
       const broken = await page.evaluate(async () => {
-        const build = buildAllModels;
+        const { sendModels } = engine;
         let first = true;
         // The card goes away again in the middle of the work
-        window.buildAllModels = (engine) => {
-          if (!first) return build(engine);
+        engine.sendModels = () => {
+          if (!first) return sendModels.call(engine);
           first = false;
           engine.gl.getExtension("WEBGL_lose_context").loseContext();
           throw new Error("test: nothing can be created");
@@ -236,7 +236,7 @@ module.exports = [
       const game = await env.open(), { page } = game;
       await addLoss(page);
       await page.evaluate(async () => {
-        window.buildAllModels = () => { throw new Error("no memory"); };
+        engine.sendModels = () => { throw new Error("no memory"); };
         await lose(); await giveBack();
       });
       const text = await fatal(game);

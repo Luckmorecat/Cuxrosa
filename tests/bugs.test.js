@@ -207,11 +207,10 @@ module.exports = [
   },
   {
     name: "bug:preserved-drawing-buffer",
-    xfail: { reason: "stage 4: preserveDrawingBuffer costs a full-screen copy per frame on phones and nothing needs it", match: /preserveDrawingBuffer is on/ },
     async run(env) {
       const { page } = await env.open();
       const on = await page.evaluate(() => engine.gl.getContextAttributes().preserveDrawingBuffer);
-      assert(!on, "preserveDrawingBuffer is on");
+      assert(!on, "preserveDrawingBuffer is on: that costs phones a copy of the whole picture per frame");
     },
   },
 ];

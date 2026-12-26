@@ -47,6 +47,7 @@ function updateAltars(s, dt) {
   if (allDone) finishBossAltars();
 }
 
+const PORTAL_REACH = 6.5; // the zone that is drawn around the portal is as large
 // Chests and the portal react to standing close, or to the button that appears (s.interactTarget).
 function updateInteractions(s, dt) {
   const p = s.player;
@@ -62,7 +63,7 @@ function updateInteractions(s, dt) {
       openChest(c);
     }
   }
-  if (!s.mainBossSummoned && Math.hypot(p.x - PORTAL_X, p.z - PORTAL_Z) < 6.5) {
+  if (!s.mainBossSummoned && Math.hypot(p.x - PORTAL_X, p.z - PORTAL_Z) < PORTAL_REACH) {
     s.interactTarget = { kind: "portal", label: `SUMMON ${BOSS_DEFS[MAP.mainBoss].shortName.toUpperCase()}` };
     s.portalProgress += dt / 1.5;
     if (s.portalProgress >= 1) summonMainBoss();

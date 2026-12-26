@@ -18,22 +18,109 @@ const PROPS = {};
 const WEAPONS = {};
 
 /* ---------- Models ----------
-   `model(mb)` adds shapes to a MeshBuilder, see render/mesh-builder.js. The model stands on y = 0 and faces +Z. */
-const MODEL_BUILDERS = {}; // name -> function
+   A model stands on y = 0 and faces +Z. Its left hand is at +X. There are two ways to write one.
 
-function defineModel(name, build) {
-  const model = { id: name };
-  contentFiles.set(model, currentFile());
-  if (MODEL_BUILDERS[name] || name === "terrain") contentProblem("model", model, "this name is already taken");
-  else MODEL_BUILDERS[name] = build;
+   1. A function that adds shapes to a MeshBuilder, see render/mesh-builder.js. That is all it takes: the outline, the soft
+      shading and a swaying walk come by themselves.
+
+        model(mb) {
+          mb.addBox(0, 0.6, 0, 0.8, 1.2, 0.5, "#16a34a");
+          mb.style({ line: 0, glow: 1 }); // eyes that shine
+          mb.addBox(0.15, 0.9, 0.26, 0.1, 0.1, 0.05, "#fde047");
+        }
+
+   2. Parts that move against each other, and a function that moves them:
+
+        model: {
+          parts: {
+            body: { build(mb) { ... } },
+            head: { on: "body", at: [0, 1.2, 0], build(mb) { ... } }, // shapes around the neck at 0, 0, 0
+            legL: { at: [0.2, 0.5, 0], build(mb) { ... } },           // shapes below the hip
+            legR: { at: [-0.2, 0.5, 0], same: "legL" },
+          },
+          pose(p, s) {
+            const swing = Math.sin(s.phase) * s.speed;
+            p.legL.rx = swing * 0.8; p.legR.rx = -swing * 0.8;
+            p.head.rx = -0.2 * s.windup;
+          },
+        }
+
+      Every picture starts from the parts as they are attached. pose() says how each is moved from there:
+        p.head.x y z        metres
+        p.head.rx ry rz     radians. rx > 0 nods forwards and swings a leg back, ry > 0 turns to the left hand, rz > 0 lifts
+                            the left side and lowers the right one. Applied in the order rz, rx, ry
+        p.head.sx sy sz     size, normal is 1. Always above 0: to mirror a part, use "same" and "turned"
+        p.head.hidden       true: not drawn, and neither is what hangs on it
+        p.head.squash(0.8)  flatter and wider, as if made of rubber; above 1 stretches it
+        p.whole             the same for the whole model, around the point between its feet
+      Stay near the resting place, about as far as the model is large: how much of a model can be in sight is worked out once
+      from its size at rest, so one that jumps far out of it disappears too early at the edge of the picture.
+      What s tells (0 to 1 unless it says otherwise):
+        time                seconds, for things that never stop
+        phase, speed        of walking: phase grows on and on, speed is 0 when it stands, 1 at its usual speed (at most 1.5)
+        windup              how far it has got with the wind-up of a charge, 0 if there is none
+        charging stunned shielded slowed      true or false
+        attack              1 at the moment of an attack, then down to 0. Of foes and bosses: whenever update() sets e.atkCd,
+                            and when they touch the hero and hurt him
+        hurt                1 when it is hit, then down to 0
+        airborne rising sliding               true or false, only of heroes
+        memory              an empty object at first, of this one foe only, for what a pose wants to remember
+        e                   the foe or hero itself, to be read only
+      A mistake in pose() is shown on screen, and the model stands still. */
+const PART_FORMAT = {
+  build: [FUNCTION],         // build(mb) adds the shapes. (0, 0, 0) is the point around which the part turns
+  same: [TEXT],              // instead of build: the shapes of that part above, for the other leg. It costs nothing extra
+  turned: [FLAG, false],     // its shapes half around, so that a left hand becomes a right one. Only its own: what hangs on
+                             // it, and how pose() turns it, stays the same as for a part that is not turned
+  on: [TEXT],                // hangs on that part above and moves with it. Without it: on the model itself
+  at: [PLACE, [0, 0, 0]],    // where, seen from the part that it hangs on
+  free: [FLAG, false],       // it moves with that part, but does not turn with it: a club that stays upright in the hand
+};
+const MODEL_FORMAT = { parts: tableOf(group(PART_FORMAT)), pose: [FUNCTION] };
+const MODEL = {
+  name: "a function (mb) { ... } or an object { parts: { ... }, pose(p, s) { ... } }",
+  check(v, path, say) {
+    if (typeof v === "function") return;
+    if (!isPlainObject(v)) { say(`"${path}" must be ${this.name}, but it is ${describe(v)}`); return; }
+    checkFields(v, MODEL_FORMAT, path + ".", say);
+    if (!isPlainObject(v.parts)) return;
+    const above = [];
+    for (const [id, part] of Object.entries(v.parts)) {
+      const at = `${path}.parts.${id}`;
+      if (!isPlainObject(part)) continue; // reported already
+      if (id === "whole") say(`"${at}": "whole" stands for the whole model in pose(), please take another name`);
+      if (!part.build === !part.same) say(`"${at}" needs either "build" or "same"`);
+      for (const field of ["same", "on"]) {
+        const other = part[field];
+        if (typeof other !== "string" || above.includes(other)) continue;
+        const near = nearest(other, above), later = other in v.parts;
+        say(`"${at}.${field}" names ${later ? `"${other}", which has to come before it` : `an unknown part "${other}"`}` + (near && !later ? `, did you mean "${near}"?` : ` (above it: ${above.join(", ") || "none"})`));
+      }
+      above.push(id);
+    }
+  },
+};
+const MODEL_BUILDERS = {}; // name -> { model: function or object, def: the definition that brought it }
+
+// For models that belong to no definition: defineModel("crown", (mb) => { ... })
+function defineModel(name, model) {
+  const def = { id: name };
+  contentFiles.set(def, currentFile());
+  MODEL.check(model, "model", (text) => contentProblem("model", def, text));
+  addModel(name, model, def);
+}
+function addModel(name, model, def) {
+  if (MODEL_BUILDERS[name] || name === "terrain") contentProblem("model", def, `the name "${name}" is already taken`);
+  else MODEL_BUILDERS[name] = { model, def };
 }
 // Every definition with a body: `mesh` is the name of its model. Leave out `model` to use the one of somebody else.
-const BODY = { model: [FUNCTION], mesh: [TEXT] };
+const BODY = { model: [MODEL], mesh: [TEXT] };
 function registerWithModel(kind, table, format, def) {
   register(kind, table, format, def);
   if (!def.mesh) def.mesh = def.id;
   // A copy like { ...FOE_DEFS.goblin, id: "hob" } brings a model that is already there
-  if (typeof def.model === "function" && MODEL_BUILDERS[def.mesh] !== def.model) defineModel(def.mesh, def.model);
+  const there = MODEL_BUILDERS[def.mesh];
+  if (def.model && !(there && there.model === def.model)) addModel(def.mesh, def.model, def);
   return def;
 }
 
@@ -136,7 +223,22 @@ const SCATTER = {
   clear: NUMBER,             // free space it needs around it
   tries: [POSITIVE, 400],    // give up after this many places that were not free
 };
-const THEME = { sky: COLOR };
+/* Light and colours. Only `sky` has to be given, the rest fits a sunny day. What `swarm` and `boss` leave out they take from
+   `day`. The game changes softly from one to the next. */
+const THEME = {
+  sky: COLOR,                // at the horizon. Far things fade into it, so it is also the colour of the fog
+  skyTop: [COLOR],           // above. Without it: a deeper shade of `sky`
+  sunColor: [COLOR], cloudColor: [COLOR],
+  sun: [PLACE],              // the way to the sun, for example [0.45, 0.8, 0.4]. Low suns make long dark sides
+  // A surface gets `light` where the sun shines and `shade` where it does not, plus skyLight from above and groundLight from below
+  light: [COLOR], shade: [COLOR], skyLight: [COLOR], groundLight: [COLOR],
+  rim: [COLOR],              // light along the edge of characters
+  saturation: [NUMBER], contrast: [NUMBER], // 1 is normal
+  corners: [SHARE],          // how dark the corners of the picture are
+};
+/* amount(x, y, z, slope): 0 is none, 1 is only this. It changes at 0.5. Let it rise over 2 metres or more: the ground is made of
+   squares of 2 metres, and a sudden step from 0 to 1 would show their corners. slope: 1 is flat, 0 a wall. */
+const GROUND_LAYER = { color: COLOR, amount: FUNCTION };
 const UNTIL = typeOf("a number above 0, or Infinity", (v) => v > 0);
 const MAP_FORMAT = {
   id: TEXT,
@@ -149,9 +251,14 @@ const MAP_FORMAT = {
   spawn: [group({ x: NUMBER, z: NUMBER }), { x: 0, z: 0 }],
   portal: group({ x: NUMBER, z: NUMBER, arena: POSITIVE }), // faces the spawn point. arena: radius of the boss fight around it
   height: FUNCTION,          // height(x, z) of the ground; flatten() and rim() in game/world.js help
-  groundColor: FUNCTION,     // groundColor(x, y, z, slope) -> [r, g, b]; slope 1 is flat, 0 is a wall
+  // How the ground looks. It is asked every 2 metres and is soft in between; path and rock have sharp edges
+  groundColor: FUNCTION,     // groundColor(x, y, z, slope) -> "#rrggbb" or [r, g, b]; slope 1 is flat, 0 is a wall
+  path: [group({ ...GROUND_LAYER, edge: COLOR })], // sand or stone with an edge around it
+  rock: [group(GROUND_LAYER)], // for steep places
+  patches: [SHARE, 1],       // how clear the lighter and darker patches are
+  grass: [FLAG, true],       // small blades
   themes: group({ day: group(THEME), swarm: group(THEME), boss: group(THEME) }), // normal play, final swarm, boss fight
-  fog: group({ high: RANGE, low: RANGE }), // starts and ends at this distance, per graphics setting
+  fog: RANGE,                // starts and ends at this distance, for example [42, 112]
   shrines: group({ angles: listOf(NUMBER), jitter: NUMBER, dist: RANGE }), // one per angle (radians)
   props: [listOf(group({ prop: TEXT, scale: RANGE, ...SCATTER })), []],    // trees, rocks: placed in this order
   pots: group(SCATTER),

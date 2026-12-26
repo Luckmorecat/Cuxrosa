@@ -79,7 +79,7 @@ module.exports = [
         ["forgotten in the manifest", replace("src/manifest.js", '  "src/content/foes/golem.js",\n', ""), /unknown foe "golem".*listed in src\/manifest\.js/s],
         ["syntax error", replace("src/content/foes/goblin.js", "defineFoe({", "defineFoe({{"), /src\/content\/foes\/goblin\.js has an error/],
         ["misspelled field", replace("src/content/foes/goblin.js", "speed: 8.4", "sped: 8.4"), /src\/content\/foes\/goblin\.js: foe "goblin": unknown field "sped", did you mean "speed"/],
-        ["broken model", replace("src/content/foes/goblin.js", "model(mb) {", 'model(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "goblin" has an error: undefined is not a colour/],
+        ["broken model", replace("src/content/foes/archer.js", "model(mb) {", 'model(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error: undefined is not a colour/],
         ["function that hides one of the game", replace("src/content/foes/goblin.js", "defineFoe({", "function killEnemy() {}\ndefineFoe({"), /goblin\.js replaces the function killEnemy\(\) of src\/game\/combat\.js/],
         ["the same helper in two files", (copy) => { for (const f of ["goblin", "archer"]) copy.edit(`src/content/foes/${f}.js`, '"use strict";', '"use strict";\nfunction eye(mb) {}'); }, /archer\.js replaces the function eye\(\) of src\/content\/foes\/goblin\.js/],
       ];
@@ -121,12 +121,15 @@ module.exports = [
         ["map", { height: () => {} }, /height\(.*\) returned undefined instead of a number/],
         ["map", { groundColor: () => "green" }, /"green" is not a colour/],
         ["map", { themes: { day: { sky: "blue" }, swarm: { sky: "#8c3b36" }, boss: { sky: "#3a2630" } } }, /"themes\.day\.sky" must be a colour.*but it is "blue"/],
+        ["map", { fog: { high: [42, 112], low: [30, 82] } }, /"fog" must be a range \[from, to\]/],
+        ["map", { path: () => ({ color: "#ffffff", edge: "#ffffff", amount: () => undefined }) }, /path\.amount\(\) returned undefined/],
+        ["map", { rock: () => ({ color: "#ffffff", amount: (x, y, z, slope) => { if (slope > 0.3) return 0; } }) }, /rock\.amount\(\) returned undefined/], // only on steep ground
         ["foe", { color: "#12345" }, /"color" must be a colour/],
         ["foe", { hp: "32" }, /"hp" must be a number above 0, but it is "32"/],
         ["foe", { mesh: "nothing", model: undefined }, /"mesh" names an unknown model "nothing"/],
       ];
       for (const [kind, change, want] of cases) {
-        const source = Object.entries(change).map(([k, v]) => `${k}: ${typeof v === "function" ? v : JSON.stringify(v)}`).join(", ");
+        const source = Object.entries(change).map(([k, v]) => `${k}: ${typeof v !== "function" ? JSON.stringify(v) : ["path", "rock"].includes(k) ? `(${v})()` : v}`).join(", ");
         const said = await page.evaluate(`(() => {
           contentProblems.length = 0;
           const [table, define, good] = "${kind}" === "map" ? [MAPS, defineMap, "sunlit-valley"] : [FOE_DEFS, defineFoe, "goblin"];
@@ -163,6 +166,85 @@ module.exports = [
         return { problems: contentProblems, player: [G.player.x, G.player.z].map(Math.round), king: [G.enemies[0].x, G.enemies[0].z].map(Math.round) };
       });
       assert.deepEqual(middle, { problems: [], player: [18, 0], king: [4, 0] });
+    },
+  },
+  {
+    name: "content:model-checks", // what the files get wrong is said with the name of the part
+    async run(env) {
+      const { page, errors } = await env.open(frozen);
+      const said = (model) => page.evaluate(`(() => {
+        contentProblems.length = 0;
+        defineFoe({ ...FOE_DEFS.archer, id: "bad", mesh: "bad", model: ${model} });
+        const found = contentProblems.splice(0);
+        if (!found.length) try { buildModel("bad", MODEL_BUILDERS.bad.model, []); } catch (err) { found.push((err.part ? "part " + err.part + ": " : "") + err.message); }
+        delete FOE_DEFS.bad; delete MODEL_BUILDERS.bad;
+        return found.join("\\n");
+      })()`);
+      const box = 'build(mb) { mb.addBox(0, 1, 0, 1, 1, 1, "#ffffff"); }';
+      const cases = {
+        '"goblin"': /^\(not in a file\): foe "bad": "model" must be a function \(mb\) .* or an object \{ parts/,
+        "{}": /missing field "model\.parts"/,
+        "{ parts: {} }": /"model\.parts" must be an object/,
+        [`{ part: { body: { ${box} } } }`]: /unknown field "model\.part", did you mean "parts"\?[^]*missing field "model\.parts"/,
+        [`{ parts: { body: { ${box}, att: [0, 1, 0] } } }`]: /unknown field "model\.parts\.body\.att", did you mean "at"/,
+        [`{ parts: { body: { ${box}, at: [0, 1] } } }`]: /"model\.parts\.body\.at" must be a place \[x, y, z\], but it is \[0,1\]/,
+        "{ parts: { body: { at: [0, 1, 0] } } }": /"model\.parts\.body" needs either "build" or "same"/,
+        [`{ parts: { body: { ${box} }, head: { on: "bodi", ${box} } } }`]: /"model\.parts\.head\.on" names an unknown part "bodi", did you mean "body"/,
+        [`{ parts: { head: { on: "body", ${box} }, body: { ${box} } } }`]: /"model\.parts\.head\.on" names "body", which has to come before it/,
+        [`{ parts: { legL: { ${box} }, legR: { same: "leg" } } }`]: /"model\.parts\.legR\.same" names an unknown part "leg", did you mean "legL"/,
+        [`{ parts: { whole: { ${box} } } }`]: /"whole" stands for the whole model/,
+        [`{ parts: { body: { ${box} } }, pose: "walk" }`]: /"model\.pose" must be a function, but it is "walk"/,
+        "(mb) => {}": /^it has no shapes$/,
+        "(mb) => mb.addBox(0, 1, 0, 1, 1, 1, 'red')": /"red" is not a colour/,
+        "(mb) => mb.addBall(0, 1, 0, 1, 1, '1 m', '#ffffff')": /a corner is at \(.*NaN.*\), but it needs three numbers/,
+        "(mb) => mb.style({ glos: 1 })": /style\(\): unknown field "glos", did you mean "gloss"/,
+        "(mb) => mb.style({ gloss: 3 })": /style\(\): "gloss" must be a number from 0 to 1, but it is 3/,
+        "(mb) => mb.style(1)": /style\(\) needs an object/,
+        [`{ parts: { body: { ${box} }, head: { build(mb) { mb.addOcta(0, 1, 0, 1, 1, 1); } } } }`]: /^part head: undefined is not a colour/,
+      };
+      for (const [model, want] of Object.entries(cases)) assert.match(await said(model), want, model);
+      for (const model of ["{ same: 'archer' }", "null"]) assert.notEqual(await said(model), "", model);
+      assert.equal(await said(`{ parts: { body: { ${box} }, head: { on: "body", at: [0, 1, 0], ${box} }, legL: { ${box} }, legR: { same: "legL", turned: true } }, pose(p, s) { p.legL.rx = 1; } }`), "");
+      errors.length = 0;
+    },
+  },
+  {
+    name: "content:mistakes-in-a-pose",
+    async run(env) {
+      const { page, errors } = await env.open(frozen);
+      const NEEDS = {
+        "p.tail.rx = 1;": /pose\(\) has an error: Cannot set properties of undefined \(setting 'rx'\) \(its parts: body, head\)/,
+        "p.head.rx = s.sped * 2;": /pose\(\) has an error: head\.rx is NaN/,
+        "p.whole.y = undefined;": /pose\(\) has an error: whole\.y is undefined/,
+        "'use strict'; p.head.rotZ = 1;": /pose\(\) has an error: Cannot add property rotZ, object is not extensible/,
+        "p.head.sx = -1;": /pose\(\) has an error: head\.sx is -1, but a size must be above 0/,
+        "p.whole.sy = 0;": /pose\(\) has an error: whole\.sy is 0, but a size must be above 0/,
+      };
+      for (const [code, want] of Object.entries(NEEDS)) {
+        const out = await page.evaluate((code) => {
+          document.querySelectorAll(".content-note").forEach((n) => n.remove());
+          __T.begin(3);
+          const box = (mb) => mb.addBox(0, 0.5, 0, 1, 1, 1, "#ffffff"), name = "wrong" + Object.keys(FOE_DEFS).length;
+          defineFoe({ ...FOE_DEFS.archer, id: name, mesh: name, model: { parts: { body: { build: box }, head: { on: "body", at: [0, 1, 0], build: box } }, pose: new Function("p", "s", code) } });
+          models = buildAllModels(engine);
+          spawnFoe(name, G.player.x + 3, G.player.z);
+          for (let i = 0; i < 5; i++) { stepGameplay(1 / 60); renderScene(); }
+          return { name, foes: G.enemies.length, mode: appMode, drawn: engine.stats.instances, notes: [...document.querySelectorAll(".content-note")].map((n) => n.textContent) };
+        }, code);
+        assert.deepEqual([out.foes, out.mode, out.notes.length], [1, "play", 1], code);
+        assert.match(out.notes[0], want);
+        assert.match(out.notes[0], new RegExp(`^[^:]+: model "${out.name}": pose`), "says where and which");
+      }
+      // The file, for models of the game
+      const file = await page.evaluate(() => {
+        document.querySelectorAll(".content-note").forEach((n) => n.remove());
+        models.goblin.pose = (p) => { p.tail.rx = 1; };
+        spawnFoe("goblin", G.player.x + 3, G.player.z);
+        renderScene();
+        return document.querySelector(".content-note").textContent;
+      });
+      assert.match(file, /^src\/content\/foes\/goblin\.js: model "goblin": pose\(\) has an error/);
+      errors.length = 0;
     },
   },
   {
@@ -304,7 +386,7 @@ module.exports = [
           return { valleyNumbers, islandNumbers: numbers, valley: first[0] === again[0], island: first[1] === again[1], differ: first[0] !== first[1], defs: before === defs(), restart: [G.hero.id, G.map.id] };
         });
         assert.deepEqual(out, {
-          valleyNumbers: [74, 0, -52, 38, 44 * 44], islandNumbers: [44, 24, 4, 22, 29 * 29], // squares of about 4 x 4 over the arena and 14 around it
+          valleyNumbers: [74, 0, -52, 38, 88 * 88], islandNumbers: [44, 24, 4, 22, 58 * 58], // squares of about 2 x 2 over the arena and 14 around it
           valley: true, island: true, differ: true, defs: true, restart: ["test-hero", "test-island"],
         });
       });

@@ -66,8 +66,6 @@
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   }
-  const models = new Map();
-
   Sandbox.probe = {
     count,
     gpuName,
@@ -83,15 +81,7 @@
     qualityTitle: (id) => QUALITIES[id].label,
     quality: () => engine.quality,
     setQuality: (id) => { if (id !== engine.quality) useQuality(id); },
-    // Size and triangles of a model as it is defined, without shadow and other additions
-    model(name) {
-      if (models.has(name)) return models.get(name);
-      const mb = new MeshBuilder(), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-      MODEL_BUILDERS[name](mb);
-      mb.pos.forEach((v, i) => { min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); });
-      const info = { tris: mb.pos.length / 9, min, max };
-      models.set(name, info);
-      return info;
-    },
+    // Size, triangles and names of the parts of a model as it is defined, without outline, shadow and other additions
+    model: (name) => ({ tris: models[name].tris, min: models[name].min, max: models[name].max, parts: models[name].parts.map((p) => p.name) }),
   };
 }

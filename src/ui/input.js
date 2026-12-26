@@ -52,7 +52,6 @@ let touchDebug = false;
 const touchDebugEvents = [];
 const joyBase = $("joy-base"), joyKnob = $("joy-knob");
 const btnJump = $("btn-jump"), btnSlide = $("btn-slide");
-const glCanvas = $("gl-canvas");
 const touchDebugEl = $("touch-debug");
 
 function logTouch(tag) {

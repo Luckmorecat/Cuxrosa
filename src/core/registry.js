@@ -22,12 +22,14 @@ const isNumber = (v) => Number.isFinite(v);
 
 const NUMBER = typeOf("a number", isNumber);
 const POSITIVE = typeOf("a number above 0", (v) => isNumber(v) && v > 0);
+const SHARE = typeOf("a number from 0 to 1", (v) => isNumber(v) && v >= 0 && v <= 1);
 const TEXT = typeOf("a text", (v) => typeof v === "string" && v !== "");
 const FUNCTION = typeOf("a function", (v) => typeof v === "function");
 const FLAG = typeOf("true or false", (v) => typeof v === "boolean");
 const isColor = (v) => /^#[0-9a-f]{6}$/i.test(v) || (Array.isArray(v) && v.length === 3 && v.every((c) => c >= 0 && c <= 1));
 const COLOR = typeOf(`a colour, "#rrggbb" or [r, g, b] with parts from 0 to 1`, isColor, toRgb);
 const RANGE = typeOf("a range [from, to]", (v) => Array.isArray(v) && v.length === 2 && v.every(isNumber) && v[0] <= v[1]);
+const PLACE = typeOf("a place [x, y, z]", (v) => Array.isArray(v) && v.length === 3 && v.every(isNumber));
 const oneOf = (...values) => typeOf(values.map((v) => `"${v}"`).join(" or "), (v) => values.includes(v));
 const listOf = (type) => ({
   name: `a list, each entry ${type.name}`,

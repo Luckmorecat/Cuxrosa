@@ -50,7 +50,7 @@ function renderOverlay(isMenu) {
       continue;
     }
     if (e.hp < e.maxHp || e.elite) {
-      const ep = projectToScreen(e.x, e.y + e.hTop + 0.45, e.z, vp, w, h);
+      const ep = projectToScreen(e.x, e.y + e.hTop + (e.elite ? ABOVE_CROWN : ABOVE_HEAD), e.z, vp, w, h);
       if (ep.inFront && ep.visible) {
         const bw = e.elite ? 42 : 30;
         fxCtx.fillStyle = "rgba(15,23,32,0.8)";
@@ -96,7 +96,10 @@ function drawProgressRing(sp, prog, col, label) {
   fxCtx.textAlign = "center";
   fxCtx.textBaseline = "middle";
   fxCtx.fillText(Math.round(prog * 100) + "%", sp.x, sp.y);
-  if (label) {
+  if (label) { // with a dark edge, it may stand in front of a bright beam or the sky
+    fxCtx.strokeStyle = "rgba(12,18,26,0.85)";
+    fxCtx.lineWidth = 3;
+    fxCtx.strokeText(label, sp.x, sp.y - 28);
     fxCtx.fillText(label, sp.x, sp.y - 28);
   }
 }

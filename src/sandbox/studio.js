@@ -7,20 +7,25 @@
     grass: ["#4ea84e", "#58b052"], stone: ["#b9ad8c", "#c6b894"], dark: ["#2b3442", "#333d4d"], light: ["#dfe5ec", "#eef2f6"],
   };
   const { day, swarm, boss } = MAPS[DEFAULT_RUN.map].themes;
-  const SKIES = { day, swarm, boss, dark: { ...day, sky: hexToRgb("#141a24") }, light: { ...day, sky: hexToRgb("#dde6ef") } };
+  const plain = (sky) => ({ ...day, sky: hexToRgb(sky), skyTop: hexToRgb(sky), cloudColor: hexToRgb(sky) });
+  const SKIES = { day, swarm, boss, dark: plain("#141a24"), light: plain("#dde6ef") };
   let ground = GROUNDS.grass;
 
   defineMap({
     ...MAPS[DEFAULT_RUN.map], // times, foes and bosses
     id: "studio", name: "Studio", label: "STUDIO", place: "studio", intro: "Flat ground for looking at things",
     // Large, with the portal hidden in the fog
-    radius: 150, spawn: { x: 0, z: 0 }, portal: { x: 0, z: -130, arena: 28 }, fog: { high: [80, 122], low: [80, 122] },
+    radius: 150, spawn: { x: 0, z: 0 }, portal: { x: 0, z: -130, arena: 28 }, fog: [80, 122],
     height: () => 0,
     // Tiles, so that turning and moving show
-    groundColor: (x, y, z) => ground[(Math.floor(x / 4) + Math.floor(z / 4)) & 1],
+    groundColor: () => ground[0],
+    path: { color: "#ffffff", edge: "#ffffff", amount: (x, y, z) => (Math.floor(x / 4) + Math.floor(z / 4)) & 1 }, // see dress()
+    rock: undefined, patches: 0, grass: false,
     shrines: { angles: [], jitter: 0, dist: [20, 30] }, props: [],
     pots: { count: 0, dist: [10, 60], clear: 1 }, chests: { count: 0, dist: [10, 60], clear: 1 },
   });
+
+  MAPS.studio.path.color = MAPS.studio.path.edge = hexToRgb(ground[1]);
 
   function dress(groundName, skyName) {
     const map = MAPS.studio;
@@ -28,6 +33,7 @@
     const wanted = GROUNDS[groundName] || GROUNDS.grass;
     if (ground === wanted) return;
     ground = wanted;
+    map.path.color = map.path.edge = hexToRgb(ground[1]);
     if (MAP === map) rebuildTerrain();
   }
 
@@ -83,6 +89,15 @@
       title: "Charge", kinds: ["foe", "boss"],
       set(e, t, dt) { e.state = "charge"; e.stateTimer = 0.5; walk(e, 24); e.bob += dt * 4.5; },
     },
+    attack: {
+      title: "Attack", kinds: ["hero", "foe", "boss"],
+      set(o, t) {
+        const left = 1 - loop(t, 0.8);
+        if (o.def) o.atkCd = left; // it starts again: an attack
+        else if (left > 0.75) G.slashes = [{ x: o.x, y: o.y + 1.15, z: o.z, yaw: o.yaw, range: 6.2, life: left * 0.8 - 0.6, maxLife: 0.2 }];
+      },
+    },
+    rest: { title: "No pose", kinds: ["hero", "foe", "boss"], set() {} }, // the parts as they are attached, see changeGame() in main.js
     stunned: { title: "Stunned", kinds: ["main"], set(e) { e.state = "stunned"; e.stunTimer = 1; } },
     shield: { title: "Shield", kinds: ["main"], set(e) { e.state = "shielded"; e.shielded = true; } },
     rage: { title: "Last phase", kinds: ["main"], set(e, t, dt) { e.phase = e.def.phases.length + 1; e.bob += dt * 4.5; } },
@@ -131,6 +146,7 @@
       if (o.turn) yaw += dt * 0.7;
       if (shown.kind === "prop" || shown.kind === "model") { body.ry = yaw; return; }
       Object.assign(body, { yaw, vx: 0, vz: 0, vy: 0, y: 0, flash: 0, squashY: 1, grounded: true, sliding: false });
+      G.slashes = [];
       if (body.def) {
         Object.assign(body, { state: "chase", stateTimer: 0, shielded: false, phase: 1, slowTimer: o.slowed ? 1 : 0 });
         if (body.def.hover) body.y = body.def.hover.height;

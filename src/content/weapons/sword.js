@@ -35,7 +35,18 @@ defineWeapon({
   },
 });
 
+// A crescent, 3.25 from the hero to its edge. Its inside fades out, see render/fx.js
 defineModel("swordSlash", (mb) => {
-  mb.addRing(0, 0, 0, 1.15, 3.1, 10, "#fef3c7", -1.15, 2.3);
-  mb.addRing(0, 0.04, 0, 2.1, 3.25, 10, "#fde047", -1.05, 2.1);
+  const steps = 18, outside = 3.25;
+  const band = (width, color, y) => {
+    const point = (i, deep) => {
+      const u = i / steps, a = (u - 0.5) * 2.5, r = outside - deep * width * Math.sin(u * Math.PI) ** 0.6;
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    };
+    for (let i = 0; i < steps; i++) mb.addQuad(point(i, 1), point(i + 1, 1), point(i + 1, 0), point(i, 0), color);
+  };
+  mb.style({ glow: (x, y, z) => (outside - Math.hypot(x, z)) / 1.9 });
+  band(1.9, "#c7e6ff", 0);
+  mb.style({ glow: 0 });
+  band(0.5, "#ffffff", 0.03);
 });

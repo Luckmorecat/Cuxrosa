@@ -34,7 +34,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   fs.mkdirSync(out, { recursive: true });
   let failed = 0;
   for (const s of chosen) {
-    const g = await openGame(browser, game, { frozen: true, context: s.phone ? PHONE : DESKTOP });
+    const g = await openGame(browser, game, { frozen: true, smooth: true, context: s.phone ? PHONE : DESKTOP });
     try {
       // No CSS transitions: a picture must not depend on how long the page has been open.
       await g.page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });

@@ -14,7 +14,12 @@ const IN_STEPS = {
   "enemies.slowTimer": "a colour, on or off",
   "enemies.hp": "its bar jumps with every hit",
   "auraPulse": "a glow that fades within 0.4 s",
+  "enemies.vx": "how far the legs swing, from the speed: at most 0.6 degrees per step", "enemies.vz": "the same",
+  "player.vx": "the same", "player.vz": "the same", "player.vy": "up or down: another pose of the hero",
+  "enemies.windupTime": "how long a wind-up lasts, set when it begins",
 };
+// Drawn smoothly, but now and then they start again from the beginning
+const STARTS_AGAIN = { "enemies.stateTimer": "with every wind-up and charge" };
 // Lists of G that are never drawn, with the reason
 const NOT_DRAWN = {};
 
@@ -225,7 +230,7 @@ module.exports = [
       });
       const unseen = Object.keys(lists).filter((list) => !lists[list] && !NOT_DRAWN[list]);
       assert.deepEqual(unseen, [], "Nothing of these lists of G was drawn in this test. Put something of it into the scene effects-heavy (src/sandbox/scenes.js), or list it in NOT_DRAWN");
-      const rough = Object.keys(read).filter((path) => !IN_STEPS[path] && (read[path].steps || read[path].jumps && !read[path].smooth));
+      const rough = Object.keys(read).filter((path) => !IN_STEPS[path] && (read[path].steps > (STARTS_AGAIN[path] ? read[path].smooth / 10 : 0) || read[path].jumps && !read[path].smooth));
       assert.deepEqual(rough, [], "These numbers are drawn and change, but they move in steps of 1/60 s. Add them to SMOOTH in src/render/smooth.js, or to IN_STEPS with a reason");
       // It would find nothing if nothing moved
       const moving = Object.keys(read).filter((path) => read[path].smooth > 20).map((path) => path.split(".")[0]);

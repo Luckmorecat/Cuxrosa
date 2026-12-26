@@ -29,9 +29,16 @@ defineWeapon({
   },
 });
 
-// Jagged vertical lightning bolt
+// Jagged, from the sky to the ground: a white core in a yellow glow
 defineModel("bolt", (mb) => {
-  mb.addBox( 0.0, 2.5, 0, 0.28, 3.0, 0.28, "#fef08a", 0, 0,  0.22);
-  mb.addBox( 0.35, 5.2, 0, 0.30, 3.0, 0.30, "#bae6fd", 0, 0, -0.25);
-  mb.addBox(-0.15, 8.2, 0, 0.34, 3.5, 0.34, "#ffffff", 0, 0,  0.18);
+  const path = [[0, 0, 0], [0.45, 1.7, 0.1], [-0.35, 2.9, -0.1], [0.3, 5, 0.15], [-0.4, 6.3, 0], [0.15, 9, 0]];
+  const line = (thick, color) => path.slice(1).forEach(([x, y, z], i) => {
+    const [x0, y0, z0] = path[i], corners = (cx, cy, cz) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [cx + a * thick, cy, cz + b * thick]);
+    const low = corners(x0, y0, z0), high = corners(x, y, z);
+    for (let k = 0; k < 4; k++) mb.addQuad(low[(k + 1) % 4], low[k], high[k], high[(k + 1) % 4], color);
+  });
+  mb.style({ glow: 0.65 });
+  line(0.3, "#fde047");
+  mb.style({ glow: 0 });
+  line(0.1, "#ffffff");
 });

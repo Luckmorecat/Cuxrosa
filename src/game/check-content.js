@@ -19,11 +19,12 @@ function checkContent() {
 }
 
 /* A mistake that only shows during a run, in update(), onDeath() or fire(). It must not freeze the game, so the caller
-   catches it. It is shown once per definition. */
-const reported = new Set();
+   catches it. It is shown once per definition; what draws a foe (kind "model") counts apart from what it does. */
+const reported = new Map(); // definition -> kinds
 function reportMistake(kind, def, where, err) {
-  if (reported.has(def)) return;
-  reported.add(def);
+  const kinds = reported.get(def) || [];
+  if (kinds.includes(kind)) return;
+  reported.set(def, [...kinds, kind]);
   console.error(err); // says the line
   showNote(contentProblem(kind, def, `${where} has an error: ${err.message}`));
 }
@@ -74,8 +75,14 @@ function checkMap(map) {
       for (let z = -map.radius; z <= map.radius; z += map.radius / 4) {
         const y = map.height(x, z);
         if (!Number.isFinite(y)) throw new Error(`height() returned ${describe(y)} instead of a number`);
-        for (const slope of [1, 0.5]) toRgb(map.groundColor(x, y, z, slope));
+        for (const slope of [1, 0.75, 0.5, 0.25, 0]) {
+          toRgb(map.groundColor(x, y, z, slope));
+          for (const layer of ["path", "rock"]) {
+            const amount = map[layer] ? map[layer].amount(x, y, z, slope) : 0;
+            if (!Number.isFinite(amount)) throw new Error(`${layer}.amount() returned ${describe(amount)} instead of a number`);
+          }
+        }
       }
     }
-  } catch (err) { say(`height() or groundColor() has an error: ${err.message}`); }
+  } catch (err) { say(`the ground has an error: ${err.message}`); }
 }

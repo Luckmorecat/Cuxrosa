@@ -101,6 +101,7 @@
   function count(entry, length) {
     const start = prepare(entry), every = Math.floor(75 / length.counted), list = {};
     for (let i = 0; i < 15; i++) tick();
+    renderScene(); // the first one also gets rid of the light of the scene before
     for (let i = 0; i < length.counted * every; i++) {
       camYaw = start + i / (length.counted * every) * Math.PI * 2;
       tick();
@@ -120,8 +121,8 @@
   const watched = [
     [document, "visibilitychange", () => { if (document.hidden) disturb("the page was hidden"); }], // it gets no pictures then
     [window, "resize", () => disturb("the window changed its size")],
-    // Nothing is drawn or counted then
-    [glCanvas, "webglcontextlost", () => { end = new Error("The browser took the graphics away during the benchmark. Please start it again."); }],
+    // Nothing is drawn or counted then. The canvas may be another one after a change of the settings, so the page listens
+    [document, "webglcontextlost", () => { end = new Error("The browser took the graphics away during the benchmark. Please start it again."); }],
     // The hero must not walk, nor a shortcut open another scene. The Stop button still works with the keyboard
     [window, "keydown", (e) => e.stopImmediatePropagation()],
   ];

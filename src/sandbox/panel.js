@@ -84,6 +84,7 @@
           alive && section("Animation",
             pick(poses.map((id) => [id, viewer.POSES[id].title]), poses.includes(o().pose) ? o().pose : "idle",
               (pose) => Sandbox.set({ pose })),
+            m.info.parts.length > 1 && pick([["", "All parts"], ...m.info.parts.map((id) => [id, id])], o().part || "", (part) => Sandbox.set({ part: part || undefined })),
             row(toggle("Hit flash", "flash"), m.kind !== "hero" && toggle("Slowed", "slowed"), m.kind === "foe" && toggle("Elite", "elite"))),
           section("View", row(toggle("Turn", "turn"), toggle("Scale", "ruler"), m.kind !== "hero" && toggle("Hero beside it", "buddy"))),
           Object.entries(groups).map(([title, options]) => section(title, pick(options, o().model, (model) => Sandbox.set({ model })))),

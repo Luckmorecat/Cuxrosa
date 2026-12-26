@@ -51,6 +51,7 @@
       write: String, restage: true,
     },
     pose: { ...oneOf(() => Object.keys(viewer.POSES)), restage: true, keep: true }, // some need more room
+    part: { read: String, write: String }, // only that one is drawn
     elite: { ...flag(), restage: true, keep: true }, buddy: { ...flag(), restage: true, keep: true },
     flash: { ...flag(), keep: true }, slowed: { ...flag(), keep: true }, turn: { ...flag(), keep: true }, ruler: { ...flag(), keep: true },
     ground: { ...oneOf(() => viewer.GROUNDS), keep: true }, sky: { ...oneOf(() => viewer.SKIES), keep: true },
@@ -68,7 +69,7 @@
       immortal: choices.includes("foes") || choices.includes("show"), cards: !s.play && id !== "upgrade-cards",
       play: Boolean(s.play), hud: Boolean(s.hud), sound: false,
       dist: undefined, pitch: undefined, yaw: undefined, load: 1,
-      model: undefined, pose: "idle", elite: false, buddy: false, flash: false, slowed: false,
+      model: undefined, pose: "idle", part: undefined, elite: false, buddy: false, flash: false, slowed: false,
       turn: true, ruler: true, ground: "grass", sky: "day",
       ui: true, bench: undefined,
     };
@@ -113,7 +114,7 @@
     Sandbox.seed(o.seed === undefined ? seed : o.seed);
     Sandbox.clock = 1000;
     for (const k in keys) keys[k] = false;
-    shakeAmt = 0; hudTick = 0; menuTime = 0; camDist = 17.5; camManualCooldown = 0;
+    shakeAmt = 0; hudTick = 0; menuTime = 0; fxTime = 0; fxSeed = 1; camDist = 17.5; camManualCooldown = 0;
     SETTINGS.autoCam.use(o.play && defaultAutoCam);
     const wanted = o.scene === "model" ? choice : { ...choice, ...(o.hero && { hero: o.hero }), ...(o.map && { map: o.map }) };
     startRun(wanted);
@@ -141,6 +142,7 @@
     if (o.scene === "model") {
       const m = viewer.find(o.model || "") || viewer.MODELS[0];
       o.model = viewer.nameOf(m);
+      if (!Sandbox.probe.model(m.def.mesh).parts.includes(o.part)) o.part = undefined;
       viewer.dress(o.ground, o.sky);
       const place = viewer.stage(m, o, begin);
       focus = place.focus;
@@ -195,7 +197,7 @@
   // Returns whether the scene has moved on: not always in slow motion, see guarded() in main.js
   function tick(dt) {
     Sandbox.clock += dt * 1000;
-    if (o.scene === "model") { viewer.update(dt, o); return true; }
+    if (o.scene === "model") { passFxTime(dt); viewer.update(dt, o); return true; }
     while (o.cards && appMode === "upgrade") pickUpgrade(0, true);
     return advance(dt) > 0 || appMode !== "play";
   }
@@ -258,7 +260,7 @@
   }
 
   /* ---------- Camera ---------- */
-  const HALF_VIEW = Math.tan(29 * Math.PI / 180); // the game looks through 58 degrees, see renderScene()
+  const HALF_VIEW = Math.tan(29 * Math.PI / 180); // the game looks through 58 degrees, see engine.js
   function placeSandboxCamera() {
     const flat = Math.cos(camPitch) * camDist;
     view.atX = focus.x; view.atY = focus.y; view.atZ = focus.z;
@@ -266,6 +268,13 @@
     view.z = focus.z + Math.cos(camYaw) * flat;
     view.y = Math.max(terrainHeight(view.x, view.z) + 0.3, focus.y + Math.sin(camPitch) * camDist);
   }
+  // The model that is looked at: without a pose, or with a single part of it
+  const isWatched = (rig) => o.scene === "model" && rig === models[viewer.shown.def.mesh];
+  const showPose = (game) => (rig, state) => game(rig, isWatched(rig) && o.pose === "rest" ? null : state);
+  const showParts = (game) => (rig) => {
+    game(rig);
+    if (rig.poses[o.part] && isWatched(rig)) for (const part of rig.parts) part.hidden = part.name !== o.part;
+  };
   /* Moves the picture into the part of the window that the panel leaves free: a shifted lens, the camera stays where it is.
      Relies on the game calling mat4Perspective() for the main camera only. */
   function makeRoom(projection) {
@@ -331,6 +340,8 @@
     wrap("hitPause", (game) => (...args) => { if (!Sandbox.busy) game(...args); }); // every picture of the benchmark takes a step
     wrap("placeCamera", (game) => () => { if (focus) placeSandboxCamera(); else game(); });
     wrap("mat4Perspective", (game) => (out, ...args) => { game(out, ...args); makeRoom(out); return out; });
+    wrap("runPose", showPose);
+    wrap("arrange", showParts);
     wrap("hurtPlayer", (game) => (dmg) => { if (!o.god) game(dmg); });
     wrap("killEnemy", (game) => (e) => { if (o.immortal) e.hp = e.maxHp; else game(e); });
     wrap("updateEnemies", (game) => (dt) => {

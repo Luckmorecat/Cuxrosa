@@ -1,0 +1,77 @@
+"use strict";
+
+/* Everything that lies on the ground: shadows, rings, danger zones. The graphics card lays the marks over the hills, see
+   MARK_VERTEX in shaders.js; here it only gets their place and size.
+
+   Warnings look the same in every graphics setting, and each has exactly the size of what it warns of. Red, orange and yellow
+   on the ground mean danger. What helps the hero is blue, white, violet or green, and lies below everything that can hurt him.
+
+   What the numbers of an instance mean here:
+     x, z, yaw, kind     half width (ring: inner radius), half length (outer radius), progress, life
+     seed, strength (fire: how much larger than its circle it is), lean, height (the last two only for devices that cannot bend marks: how the ground lies there)
+     tint: main colour, flash: opacity, glow: colour of the bright lines */
+const MARK = { zone: 1, aura: 2, shockwave: 3, meteor: 4, fire: 5, blast: 6, lane: 7, border: 8 };
+const markNumbers = new Float32Array(12);
+
+// Skips what is out of sight. `reach`: radius in which it lies, around the middle or around (atX, atZ)
+function putMark(mesh, kind, x, z, yaw, a, b, reach, progress, life, seed, strength, color, opacity, bright, atX = x, atZ = z) {
+  const y = groundAt(atX, atZ), m = markNumbers;
+  if (!engine.inSight(atX, y, atZ, reach + 1.5)) return;
+  m[0] = x; m[1] = z; m[2] = yaw; m[3] = kind;
+  m[4] = a; m[5] = b; m[6] = progress; m[7] = life;
+  m[8] = seed; m[9] = strength; m[10] = m[11] = 0;
+  if (!engine.canBend) lean(m, atX, y, atZ, reach / 2);
+  engine.put(mesh, PLAIN, m, packBytes(color[0] / 2, color[1] / 2, color[2] / 2, opacity), packBytes(bright[0], bright[1], bright[2], 0));
+}
+
+/* The flat mark in `m` gets the lean and height that fit the ground best, measured `d` metres around the middle. Both slopes go
+   into one number: 12 bits each, from -2 to 2. */
+function lean(m, x, y, z, d) {
+  const e = groundAt(x + d, z), w = groundAt(x - d, z), s = groundAt(x, z + d), n = groundAt(x, z - d);
+  const bits = (slope) => Math.round(clamp(slope + 2, 0, 3.99) * 1024), a = bits((e - w) / (2 * d)), b = bits((s - n) / (2 * d));
+  m[10] = a * 4096 + b;
+  m[11] = y * 0.5 + (e + w + s + n) * 0.125 - (x - m[0]) * (a / 1024 - 2) - (z - m[1]) * (b / 1024 - 2); // below the point that it turns around
+}
+
+const SHADOW = [0.1, 0.1, 0.26];
+function putShadow(x, z, radius, opacity = 0.42) {
+  putMark(engine.marks.shadow, 0, x, z, 0, radius, radius, radius, 0, 0, 0, 0, SHADOW, opacity, DARK);
+}
+
+// Round marks. Large ones are drawn as a ring, so that their empty middle costs nothing
+function putRound(kind, x, z, r, progress, life, seed, strength, color, opacity, bright) {
+  putMark(engine.marks.patch, kind, x, z, 0, r, r, r, progress, life, seed, strength, color, opacity, bright);
+}
+function putRing(kind, x, z, inside, outside, color, opacity, bright) {
+  const { ring, arc } = engine.marks, from = Math.max(0, inside);
+  if (engine.canBend) { putMark(ring, kind, x, z, 0, from, outside, outside, 0, 1, 0, 0, color, opacity, bright); return; }
+  // Too large to be flat as a whole: short pieces, each as the ground lies there
+  const middle = (from + outside) / 2, reach = outside * ARC + outside - from;
+  for (let i = 0; i < ARCS; i++) {
+    const yaw = i * ARC;
+    putMark(arc, kind, x, z, yaw, from, outside, reach, 0, 1, 0, 0, color, opacity, bright, x + Math.sin(yaw) * middle, z + Math.cos(yaw) * middle);
+  }
+}
+
+const DANGER = { fill: [1, 0.16, 0.1], bright: [1, 0.86, 0.6] };
+const WAVE = { fill: [1, 0.3, 0.05], bright: [1, 0.8, 0.16] };
+const MAGIC_FIRE = { fill: [0.58, 0.26, 1], bright: [0.97, 0.88, 1] }; // of the hero
+
+const FLAMES = 1.25; // the longest flames leave the circle of a burning patch by that much, others stay inside
+
+const HELPS_HERO = ["firepatch", "blast"]; // they only hurt foes
+function putHazards(list) {
+  for (let i = 0; i < list.length; i++) if (HELPS_HERO.includes(list[i].kind)) putHazard(list[i]);
+  for (let i = 0; i < list.length; i++) if (!HELPS_HERO.includes(list[i].kind)) putHazard(list[i]);
+}
+function putHazard(h) {
+  if (h.delay && h.delay > 0) return;
+  const left = h.maxLife ? clamp(h.life / h.maxLife, 0, 1) : 1;
+  if (h.kind === "shockwave") putRing(MARK.shockwave, h.x, h.z, h.r - WAVE_REACH, h.r + WAVE_REACH, WAVE.fill, 1, WAVE.bright);
+  else if (h.kind === "lane") {
+    const half = h.len / 2;
+    putMark(engine.marks.lane, MARK.lane, h.x + Math.sin(h.ang) * half, h.z + Math.cos(h.ang) * half, h.ang, h.width / 2, half, half + h.width, 1 - left, left, 0, 0, DANGER.fill, 1, DANGER.bright);
+  } else if (h.kind === "meteor") putRound(MARK.meteor, h.x, h.z, h.r, 1 - left, left, 0, 0, DANGER.fill, 1, DANGER.bright);
+  else if (h.kind === "blast") putRound(MARK.blast, h.x, h.z, h.r, 1 - left, left, 0, 0, MAGIC_FIRE.fill, 1, MAGIC_FIRE.bright);
+  else if (h.kind === "firepatch") putMark(engine.marks.patch, MARK.fire, h.x, h.z, 0, h.r * FLAMES, h.r * FLAMES, h.r * FLAMES, 1 - left, left, (h.x * 0.37 + h.z * 0.71) % 1, FLAMES, MAGIC_FIRE.fill, 1, MAGIC_FIRE.bright);
+}

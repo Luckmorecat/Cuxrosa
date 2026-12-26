@@ -1,215 +1,594 @@
 "use strict";
 
-/* The WebGL renderer: one shader program, one draw call per mesh. No dependencies. */
+/* The renderer: everything that talks to WebGL. scene.js decides what is in the picture, this file draws it with few calls.
+
+   Every mesh of every model lies in one block of memory on the graphics card. During a picture, put() collects instances:
+   "this mesh, here, with this colour". send() sorts them by mesh and hands them over in one go; then every mesh is drawn once,
+   with all its instances. So a crowd of 100 foes takes as many calls as a crowd of 5.
+
+   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawSky()  drawGlowing() */
+
+const LINES_END = 55; // metres away, there dark outlines have faded
+/* What the graphics settings change. Fog, foes and everything that warns of danger are the same in all of them.
+     lines, shadows   for characters (with shots and pickups) and for things that stand around: up to that many metres away.
+                      Outlines that say something, like that of an elite, are there at any distance, see drawModel() */
+const LOOKS = {
+  high: {
+    antialias: true, pixelRatio: 1.5, defines: ["FANCY", "GRADE", "CLOUDS"],
+    lines: { character: LINES_END, thing: LINES_END }, shadows: { character: Infinity, thing: 60 },
+  },
+  low: {
+    antialias: false, pixelRatio: 1, defines: [],
+    lines: { character: LINES_END, thing: 0 }, shadows: { character: Infinity, thing: 0 },
+  },
+};
+const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres, and pixels of the page
+const LINES_FADE = [LINES_END - 14, LINES_END - 2];   // in between they fade. Done a little early, because large models reach nearer than their middle
+const FIELD_OF_VIEW = 58 * Math.PI / 180, NEAREST = 0.5, FURTHEST = 220;
+
+// How an instance is drawn: a model with or without its outline, or see-through
+const LINED = 0, PLAIN = 1, GLOWING = 2, PASSES = 3;
+const MOST_INSTANCES = 2048, INSTANCE_WORDS = 14, INSTANCE_BYTES = INSTANCE_WORDS * 4;
+const ARCS = 96, ARC = 2 * Math.PI / ARCS;
+const PORTION = 64;       // instances are sent in multiples of that
+const STREAM_BUFFERS = 3; // in turns: writing to one that a picture still needs would make the browser wait
+const FIRST_INSTANCE_SLOT = 4;
+
+/* Uniforms by name, for all programs. `when`: how often the value changes. A new one needs nothing else. */
+const UNIFORMS = {
+  uVP: { when: "frame", set: (gl, at, e) => gl.uniformMatrix4fv(at, false, e.vp) },
+  uEye: { when: "frame", set: (gl, at, e) => gl.uniform3f(at, e.eyeX, e.eyeY, e.eyeZ) },
+  uTime: { when: "frame", set: (gl, at) => gl.uniform1f(at, fxTime) },
+  uLine: { when: "frame", set: (gl, at, e) => gl.uniform4f(at, LINE.width, LINE.least * e.pixelRatio, LINE.most * e.pixelRatio, e.pixel) },
+  uInk: { when: "once", set: (gl, at) => gl.uniform2f(at, LINES_FADE[0], 1 / (LINES_FADE[1] - LINES_FADE[0])) },
+  uPixel: { when: "frame", set: (gl, at, e) => gl.uniform1f(at, e.pixel) },
+  // The direction that a pixel of the sky looks into is uRayZ + x * uRayX + y * uRayY. The sandbox shifts the lens, that is what p[8] and p[9] are for
+  uRayX: { when: "frame", set: (gl, at, { view: v, proj: p }) => gl.uniform3f(at, v[0] / p[0], v[4] / p[0], v[8] / p[0]) },
+  uRayY: { when: "frame", set: (gl, at, { view: v, proj: p }) => gl.uniform3f(at, v[1] / p[5], v[5] / p[5], v[9] / p[5]) },
+  uRayZ: {
+    when: "frame",
+    set(gl, at, { view: v, proj: p }) {
+      const x = p[8] / p[0], y = p[9] / p[5];
+      gl.uniform3f(at, v[0] * x + v[1] * y - v[2], v[4] * x + v[5] * y - v[6], v[8] * x + v[9] * y - v[10]);
+    },
+  },
+  uGrade: {
+    when: "light",
+    set(gl, at, e) {
+      const { now } = lighting, i = THEME_COLORS.length * 3;
+      gl.uniform4f(at, now[i], now[i + 1], now[i + 2], 1 / e.canvas.height);
+    },
+  },
+  uSun: {
+    when: "light",
+    set(gl, at) { // half-way between two themes it would be too short
+      const { now } = lighting, i = THEME_COLORS.indexOf("sun") * 3, l = Math.hypot(now[i], now[i + 1], now[i + 2]) || 1;
+      gl.uniform3f(at, now[i] / l, now[i + 1] / l, now[i + 2] / l);
+    },
+  },
+  uHalf: { when: "light", set: (gl, at, e) => gl.uniform2f(at, e.canvas.width / 2, e.canvas.height / 2) },
+  uFog: { when: "map", set: (gl, at) => gl.uniform2f(at, MAP.fog[0], 1 / Math.max(1, MAP.fog[1] - MAP.fog[0])) },
+  uGrid: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3f(at, g.size, g.square, g.half) },
+  uHeights: { when: "map", set: (gl, at, { ground: g }) => gl.uniform2f(at, g.low, g.range) },
+  uGround: { when: "map", set: (gl, at, { ground: g }) => gl.uniform2f(at, g.patches, g.blades) },
+  uPath: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3fv(at, g.path) },
+  uPathEdge: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3fv(at, g.edge) },
+  uRock: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3fv(at, g.rock) },
+  uHeight: { when: "once", set: (gl, at) => gl.uniform1i(at, 0) }, // number of the texture unit
+  uNoise: { when: "once", set: (gl, at) => gl.uniform1i(at, 1) },
+  uHull: { when: "once", set: (gl, at) => gl.uniform1f(at, 0) },
+};
+// The colours of the theme: uSky, uLight...
+for (const key of THEME_COLORS.filter((k) => k !== "sun")) {
+  const i = THEME_COLORS.indexOf(key) * 3;
+  UNIFORMS["u" + key[0].toUpperCase() + key.slice(1)] = { when: "light", set: (gl, at) => { const { now } = lighting; gl.uniform3f(at, now[i], now[i + 1], now[i + 2]); } };
+}
+
+// Four numbers from 0 to 1 in the 32 bits of one, for colours
+function packBytes(r, g, b, a) {
+  const byte = (v) => v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5 | 0;
+  return byte(r) | byte(g) << 8 | byte(b) << 16 | byte(a) << 24;
+}
+
 class Engine {
-  constructor(canvas) {
+  /* watchCanvas(canvas) is called for every canvas that is used: smooth edges can only be chosen when a canvas is new, so a
+     change of the settings may put another one in its place. */
+  constructor(canvas, watchCanvas = () => {}) {
     this.canvas = canvas;
-    const opts = { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true };
-    const gl = canvas.getContext("webgl", opts) || canvas.getContext("experimental-webgl", opts) || canvas.getContext("webgl2", opts);
-    if (!gl) throw new Error("WebGL not supported");
-    this.gl = gl;
-    this.quality = "high";
-    this.viewW = 1;
-    this.viewH = 1;
+    this.watchCanvas = watchCanvas;
+    this.gl = null;     // from the first setQuality() on
+    this.lost = false;  // the browser has taken the graphics away, see ui/interruptions.js
+    this.quality = "";
+    this.look = null;   // entry of LOOKS
+    this.smooth = false; // did the context ask for smooth edges?
+    // For tests: without them the renderer does what it does on devices that cannot do it, or draws what is out of sight
+    this.use = { instancing: true, heightTexture: true, culling: true };
+
+    this.viewW = this.viewH = 1;
+    this.pixelRatio = 1;
     this.proj = new Float32Array(16);
     this.view = new Float32Array(16);
     this.vp = new Float32Array(16);
-    this.model = new Float32Array(16);
+    this.eyeX = this.eyeY = this.eyeZ = 0;
+    this.pixel = 0; // world units per pixel at distance 1
+    this.planes = new Float32Array(20); // left, right, bottom, top, near: a, b, c, d of ax + by + cz + d >= 0
+    this.frame = 0;
+
+    // What belongs to the content stays here, so that it can be handed to a new graphics card
+    this.packed = null; // all models, see loadModels()
+    this.ground = null; // see groundMesh() in terrain.js
+    this.meshes = [];   // the index of a mesh is its id
+    this.modelsFrom = 0;
+    this.mapVersion = 0;
+    this.makeMarks();
+    this.makeRoom();
+
+    // Instances of the picture, as they come and sorted by mesh
+    this.instances = 0;
+    this.warned = false;
+    const room = () => new ArrayBuffer(MOST_INSTANCES * INSTANCE_BYTES), coming = room(), sorted = room();
+    this.comingFloats = new Float32Array(coming); this.comingWords = new Int32Array(coming);
+    this.sortedFloats = new Float32Array(sorted); this.sortedBytes = new Uint8Array(sorted); this.sortedWords = new Int32Array(sorted);
+    this.batchOf = new Uint16Array(MOST_INSTANCES); // mesh * PASSES + pass
+    this.portions = Array.from({ length: MOST_INSTANCES / PORTION }, (_, i) => new Uint8Array(sorted, 0, (i + 1) * PORTION * INSTANCE_BYTES));
     this.drawCalls = 0;
-    this.lost = false; // the browser has taken the graphics away, see ui/interruptions.js
-    this.setup();
+    this.stats = { instances: 0, outOfSight: 0 };
   }
 
-  // Everything that lives on the graphics card, apart from the meshes. Runs again after the graphics were lost.
-  setup() {
-    const gl = this.gl;
-    const vsSrc = `
-      attribute vec3 aPos;
-      attribute vec3 aNorm;
-      attribute vec3 aCol;
-      uniform mat4 uVP;
-      uniform mat4 uModel;
-      uniform vec3 uInvScale;
-      uniform vec3 uCamPos;
-      varying vec3 vNorm;
-      varying vec3 vCol;
-      varying float vDist;
-      void main() {
-        vec4 worldPos = uModel * vec4(aPos, 1.0);
-        gl_Position = uVP * worldPos;
-        vNorm = normalize(mat3(uModel) * (aNorm * uInvScale));
-        vCol = aCol;
-        vDist = length(worldPos.xyz - uCamPos);
-      }
-    `;
-    const fsSrc = `
-      precision mediump float;
-      varying vec3 vNorm;
-      varying vec3 vCol;
-      varying float vDist;
-      uniform vec3 uSunDir;
-      uniform vec3 uFogCol;
-      uniform float uFogNear;
-      uniform float uFogFar;
-      uniform vec3 uTint;
-      uniform float uFlash;
-      uniform vec3 uEmissive;
-      uniform float uAlpha;
-      void main() {
-        vec3 n = normalize(vNorm);
-        if (!gl_FrontFacing) n = -n;
-        float ndl = max(dot(n, uSunDir), 0.0);
-        float hemi = n.y * 0.5 + 0.5;
-        vec3 ambient = mix(vec3(0.32, 0.36, 0.42), vec3(0.68, 0.78, 0.90), hemi);
-        vec3 col = vCol * uTint * (ambient * 0.72 + vec3(1.0, 0.96, 0.86) * ndl * 0.78);
-        col += uEmissive;
-        col = mix(col, vec3(1.0, 1.0, 1.0), uFlash);
-        float fog = clamp((vDist - uFogNear) / max(1.0, uFogFar - uFogNear), 0.0, 1.0);
-        col = mix(col, uFogCol, fog);
-        gl_FragColor = vec4(col, uAlpha);
-      }
-    `;
-
-    const compile = (type, src) => {
-      const sh = gl.createShader(type);
-      gl.shaderSource(sh, src);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-        throw new Error("Shader error: " + gl.getShaderInfoLog(sh));
-      }
-      return sh;
-    };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      throw new Error("Program link error: " + gl.getProgramInfoLog(prog));
+  /* ---------- Settings, canvas, context ---------- */
+  setQuality(id) {
+    this.quality = id;
+    this.look = LOOKS[id];
+    // While the graphics are away nothing can be made. They come back with the edges that they had
+    if (!this.lost) {
+      const fits = this.gl && this.smooth === this.look.antialias;
+      if (fits || !this.open()) this.makePrograms();
     }
-    this.prog = prog;
-    gl.useProgram(prog);
-
-    this.loc = {
-      aPos: gl.getAttribLocation(prog, "aPos"),
-      aNorm: gl.getAttribLocation(prog, "aNorm"),
-      aCol: gl.getAttribLocation(prog, "aCol"),
-      uVP: gl.getUniformLocation(prog, "uVP"),
-      uModel: gl.getUniformLocation(prog, "uModel"),
-      uInvScale: gl.getUniformLocation(prog, "uInvScale"),
-      uCamPos: gl.getUniformLocation(prog, "uCamPos"),
-      uSunDir: gl.getUniformLocation(prog, "uSunDir"),
-      uFogCol: gl.getUniformLocation(prog, "uFogCol"),
-      uFogNear: gl.getUniformLocation(prog, "uFogNear"),
-      uFogFar: gl.getUniformLocation(prog, "uFogFar"),
-      uTint: gl.getUniformLocation(prog, "uTint"),
-      uFlash: gl.getUniformLocation(prog, "uFlash"),
-      uEmissive: gl.getUniformLocation(prog, "uEmissive"),
-      uAlpha: gl.getUniformLocation(prog, "uAlpha"),
-    };
-    gl.enableVertexAttribArray(this.loc.aPos);
-    gl.enableVertexAttribArray(this.loc.aNorm);
-    gl.enableVertexAttribArray(this.loc.aCol);
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-    const sdLen = Math.hypot(0.45, 0.82, 0.35);
-    gl.uniform3f(this.loc.uSunDir, 0.45 / sdLen, 0.82 / sdLen, 0.35 / sdLen);
-    this.boundMesh = null;
     this.resize();
   }
-
-  setQuality(q) {
-    this.quality = q;
-    this.resize();
+  /* Opens the context and fills it. If there is one already, the new one gets a canvas of its own and takes over when all is
+     in place. Returns false if that does not work, for example because the browser is short of memory: then the old one goes
+     on, with the edges that it has. */
+  open() {
+    const old = this.gl && { ...this }, canvas = old ? old.canvas.cloneNode(false) : this.canvas;
+    if (old) canvas.width = canvas.height = 1; // resize() comes later, until then both need memory
+    const options = { antialias: this.look.antialias, alpha: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false };
+    const gl = canvas.getContext("webgl", options) || canvas.getContext("experimental-webgl", options);
+    if (!gl) {
+      if (old) return false;
+      throw new Error("WebGL not supported");
+    }
+    const drop = (unused) => { const away = unused.getExtension("WEBGL_lose_context"); if (away) away.loseContext(); }; // otherwise its memory is only free when the browser finds the time
+    this.canvas = canvas;
+    this.gl = gl;
+    this.smooth = this.look.antialias;
+    try {
+      this.setup();
+      if (old && gl.isContextLost()) throw new Error("The new graphics were lost at once");
+    } catch (err) {
+      if (!old) throw err;
+      console.error(err);
+      Object.assign(this, old); // setup() only puts new things in the place of others
+      drop(gl);
+      return false;
+    }
+    if (old) {
+      old.canvas.replaceWith(canvas);
+      drop(old.gl);
+    }
+    this.watchCanvas(canvas);
+    return true;
   }
-
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const dprCap = this.quality === "high" ? 1.5 : 1.0;
-    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
-    this.viewW = w;
-    this.viewH = h;
-    this.canvas.width = Math.max(1, Math.floor(w * dpr));
-    this.canvas.height = Math.max(1, Math.floor(h * dpr));
+    this.viewW = window.innerWidth;
+    this.viewH = window.innerHeight;
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.look.pixelRatio);
+    this.canvas.width = Math.max(1, Math.floor(this.viewW * this.pixelRatio));
+    this.canvas.height = Math.max(1, Math.floor(this.viewH * this.pixelRatio));
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    for (const id in this.programs) this.programs[id].light = -1; // uGrade and uHalf
   }
 
-  uploadMesh(pos, norm, col) {
-    const gl = this.gl;
-    const mk = (arr) => {
-      const b = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      gl.bufferData(gl.ARRAY_BUFFER, arr instanceof Float32Array ? arr : new Float32Array(arr), gl.STATIC_DRAW);
-      return b;
+  // Makes everything that lives on the graphics card. Runs again for a new canvas and after the graphics were lost.
+  setup() {
+    const { gl } = this;
+    this.instanced = this.use.instancing ? gl.getExtension("ANGLE_instanced_arrays") : null; // the one from before does not work any more
+    this.canBend = this.use.heightTexture && gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0;
+    this.made = {}; // programs by name and switches
+    this.makePrograms();
+    this.stream = Array.from({ length: STREAM_BUFFERS }, () => this.makeBuffer(gl.ARRAY_BUFFER, MOST_INSTANCES * INSTANCE_BYTES, gl.DYNAMIC_DRAW));
+    this.markBuffers = this.replaceBuffers(null, this.markShapes);
+    this.noise = this.makeTexture(1, NOISE_SIZE, noisePixels(), gl.LINEAR, gl.REPEAT);
+    this.modelBuffers = this.groundBuffers = this.heightTexture = null;
+    if (this.packed) this.sendModels();
+    if (this.ground) this.sendTerrain();
+    // Slots stay switched on all the time; a program only looks at those that it uses
+    for (let i = 0; i < FIRST_INSTANCE_SLOT; i++) gl.enableVertexAttribArray(i);
+    if (this.instanced) {
+      for (let i = 0; i < INSTANCE.length; i++) { gl.enableVertexAttribArray(FIRST_INSTANCE_SLOT + i); this.instanced.vertexAttribDivisorANGLE(FIRST_INSTANCE_SLOT + i, 1); }
+      this.useStream();
+      this.useBatch(0); // nothing can be drawn while a slot has no buffer, not even the ground, which has no instances
+    } else for (let i = 0; i < INSTANCE.length; i++) gl.disableVertexAttribArray(FIRST_INSTANCE_SLOT + i);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // colours come multiplied with their opacity
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+  }
+  makeBuffer(target, data, usage) {
+    const { gl } = this, buffer = gl.createBuffer();
+    gl.bindBuffer(target, buffer);
+    gl.bufferData(target, data, usage);
+    return buffer;
+  }
+  makeTexture(unit, size, pixels, filter, wrap) {
+    const { gl } = this, texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, filter);
+    for (const way of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, way, wrap);
+    return texture;
+  }
+
+  /* ---------- Programs ----------
+     this.programs: the ones for the current settings. Others of the same context are kept. A setting with other edges has a
+     context of its own, so its programs are made anew each time. */
+  makePrograms() {
+    const switches = [...this.look.defines, ...(this.canBend ? ["VTF"] : [])], key = switches.join();
+    this.programs = this.made[key] || (this.made[key] = Object.fromEntries(Object.entries(PROGRAMS).map(([name, source]) => [name, this.makeProgram(name, source, switches)])));
+  }
+  makeProgram(name, { vertex, fragment, attributes }, switches) {
+    const { gl } = this, program = gl.createProgram(), head = switches.map((s) => `#define ${s}\n`).join("");
+    const shaders = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, head + source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      return shader;
+    });
+    attributes.forEach((attribute, slot) => { if (attribute) gl.bindAttribLocation(program, slot, attribute); });
+    gl.linkProgram(program);
+    // Asking only once saves waiting for every single shader
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`The program "${name}" does not work: ${[gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join(" ")}`);
+    for (const shader of shaders) gl.deleteShader(shader); // the program keeps what it needs
+
+    const uniforms = { once: [], map: [], light: [], frame: [] }, places = {};
+    for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+      const id = gl.getActiveUniform(program, i).name, at = gl.getUniformLocation(program, id);
+      if (!UNIFORMS[id]) throw new Error(`The program "${name}" wants ${id}, which is not in UNIFORMS`);
+      uniforms[UNIFORMS[id].when].push({ at, set: UNIFORMS[id].set });
+      places[id] = at;
+    }
+    gl.useProgram(program);
+    this.setUniforms(uniforms.once);
+    return { program, uniforms, places, map: -1, light: -1, frame: -1 }; // the last three: for which map, light and picture the uniforms are
+  }
+  // Uniforms that seldom change, for all programs at once
+  updatePrograms() {
+    for (const name in this.programs) {
+      const p = this.programs[name], newMap = p.map !== this.mapVersion, newLight = p.light !== lighting.version;
+      if (!newMap && !newLight) continue;
+      this.gl.useProgram(p.program);
+      if (newMap) { p.map = this.mapVersion; this.setUniforms(p.uniforms.map); }
+      if (newLight) { p.light = lighting.version; this.setUniforms(p.uniforms.light); }
+    }
+  }
+  useProgram(name) {
+    const p = this.programs[name];
+    this.gl.useProgram(p.program);
+    if (p.frame !== this.frame) { p.frame = this.frame; this.setUniforms(p.uniforms.frame); }
+    return p;
+  }
+  setUniforms(list) { for (let i = 0; i < list.length; i++) list[i].set(this.gl, list[i].at, this); }
+
+  /* ---------- Meshes ---------- */
+  /* Takes the meshes of all models, as MeshBuilder.bake() returns them, and gives each its place. Replaces the ones before.
+     Returns the meshes for put(). */
+  loadModels(list) {
+    let corners = 0, count = 0;
+    for (const baked of list) { corners += baked.count; count += baked.indices.length; }
+    if (corners > 65536) throw new Error(`All models together have ${corners} corners, but there is only room for 65536. Which are the largest? The model viewer of the sandbox shows their triangles`);
+    const vertices = new Uint8Array(corners * VERTEX_BYTES), indices = new Uint16Array(count);
+    this.meshes.length = this.modelsFrom;
+    let corner = 0, first = 0;
+    const meshes = list.map((baked) => {
+      vertices.set(new Uint8Array(baked.vertices), corner * VERTEX_BYTES);
+      for (let i = 0; i < baked.indices.length; i++) indices[first + i] = baked.indices[i] + corner;
+      const mesh = this.addMesh(first, baked.indices.length);
+      corner += baked.count; first += baked.indices.length;
+      return mesh;
+    });
+    this.packed = { vertices, indices };
+    this.sendModels();
+    this.makeRoom();
+    return meshes;
+  }
+  addMesh(first, count) {
+    const mesh = { id: this.meshes.length, first, count }; // first and count of its indices
+    this.meshes.push(mesh);
+    return mesh;
+  }
+  makeRoom() {
+    const batches = this.meshes.length * PASSES;
+    this.batchSize = new Uint16Array(batches);
+    this.batchFrom = new Uint16Array(batches);
+    this.batchNext = new Uint16Array(batches);
+  }
+  replaceBuffers(old, { vertices, indices }) {
+    const { gl } = this;
+    if (old) { gl.deleteBuffer(old.vertices); gl.deleteBuffer(old.indices); }
+    return { vertices: this.makeBuffer(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW), indices: this.makeBuffer(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW) };
+  }
+  sendModels() { this.modelBuffers = this.replaceBuffers(this.modelBuffers, this.packed); }
+
+  // The ground of a map, see groundMesh()
+  loadTerrain(ground) {
+    this.ground = ground;
+    this.mapVersion++;
+    this.sendTerrain();
+  }
+  sendTerrain() {
+    const { gl } = this;
+    this.groundBuffers = this.replaceBuffers(this.groundBuffers, this.ground);
+    if (this.heightTexture) gl.deleteTexture(this.heightTexture);
+    this.heightTexture = this.makeTexture(0, this.ground.size + 1, heightPixels(this.ground), gl.NEAREST, gl.CLAMP_TO_EDGE);
+  }
+
+  // The flat grids for marks on the ground, and the triangle for the sky. They are the first meshes, before those of the models.
+  makeMarks() {
+    const corners = [], indices = [];
+    const grid = (nx, ny, corner) => {
+      const base = corners.length / 4, first = indices.length;
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) corners.push(...corner(i / nx, j / ny));
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i, b = a + nx + 1; indices.push(a, b, b + 1, a, b + 1, a + 1); }
+      return this.addMesh(first, indices.length - first);
     };
-    return {
-      vboPos: mk(pos),
-      vboNorm: mk(norm),
-      vboCol: mk(col),
-      count: pos.length / 3,
+    const patch = (nx, ny) => grid(nx, ny, (u, v) => [u * 2 - 1, v * 2 - 1, 0, 0]);
+    this.marks = {
+      shadow: patch(4, 4), patch: patch(10, 10), lane: patch(3, 16),
+      ring: grid(96, 1, (u, v) => [Math.sin(u * 2 * Math.PI), Math.cos(u * 2 * Math.PI), v, 1]),
+      arc: grid(2, 1, (u, v) => [Math.sin((u - 0.5) * ARC), Math.cos((u - 0.5) * ARC), v, 1]), // a piece of a ring, see putRing()
     };
+    const { shadow, patch: large, lane, ring, arc } = this.marks;
+    this.markOrder = [{ program: "shadow", mesh: shadow }, ...[large, ring, arc, lane].map((mesh) => ({ program: "mark", mesh }))];
+    this.skyFrom = corners.length / 4;
+    corners.push(-1, -1, 0, 0, 3, -1, 0, 0, -1, 3, 0, 0);
+    this.modelsFrom = this.meshes.length;
+    this.markShapes = { vertices: new Float32Array(corners), indices: new Uint16Array(indices) };
   }
 
-  freeMesh(mesh) {
-    for (const buffer of [mesh.vboPos, mesh.vboNorm, mesh.vboCol]) this.gl.deleteBuffer(buffer);
-    if (this.boundMesh === mesh) this.boundMesh = null;
+  /* ---------- A picture ---------- */
+  beginFrame({ x, y, z, atX, atY, atZ }) {
+    const { gl, vp, proj, planes } = this;
+    this.frame++;
+    this.updatePrograms();
+    this.drawCalls = this.instances = this.stats.outOfSight = 0;
+    mat4Perspective(proj, FIELD_OF_VIEW, this.viewW / Math.max(1, this.viewH), NEAREST, FURTHEST);
+    mat4LookAt(this.view, x, y, z, atX, atY, atZ);
+    mat4Mul(vp, proj, this.view);
+    this.eyeX = x; this.eyeY = y; this.eyeZ = z;
+    this.pixel = 2 / (this.canvas.height * proj[5]);
+    for (let i = 0; i < 5; i++) {
+      const axis = i >> 1, sign = i & 1 ? -1 : 1;
+      let l = 0;
+      for (let k = 0; k < 4; k++) { const v = vp[k * 4 + 3] + sign * vp[k * 4 + axis]; planes[i * 4 + k] = v; if (k < 3) l += v * v; }
+      l = Math.sqrt(l);
+      for (let k = 0; k < 4; k++) planes[i * 4 + k] /= l;
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); // the sky covers what is left
   }
 
-  beginFrame(camX, camY, camZ, tgtX, tgtY, tgtZ, fogRgb, fogNear, fogFar, fovDeg) {
-    const gl = this.gl;
-    this.drawCalls = 0;
-    this.boundMesh = null;
-    gl.clearColor(fogRgb[0], fogRgb[1], fogRgb[2], 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(this.prog);
-    const aspect = this.viewW / Math.max(1, this.viewH);
-    mat4Perspective(this.proj, (fovDeg || 58) * Math.PI / 180, aspect, 0.5, 220);
-    mat4LookAt(this.view, camX, camY, camZ, tgtX, tgtY, tgtZ);
-    mat4Mul(this.vp, this.proj, this.view);
-    gl.uniformMatrix4fv(this.loc.uVP, false, this.vp);
-    gl.uniform3f(this.loc.uCamPos, camX, camY, camZ);
-    gl.uniform3f(this.loc.uFogCol, fogRgb[0], fogRgb[1], fogRgb[2]);
-    gl.uniform1f(this.loc.uFogNear, fogNear);
-    gl.uniform1f(this.loc.uFogFar, fogFar);
+  // Can a ball at this place be in the picture?
+  inSight(x, y, z, radius) {
+    if (!this.use.culling) return true;
+    const { planes: p } = this;
+    for (let i = 0; i < 20; i += 4) {
+      if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -radius) { this.stats.outOfSight++; return false; }
+    }
+    return true;
+  }
+  distanceTo(x, y, z) {
+    const dx = x - this.eyeX, dy = y - this.eyeY, dz = z - this.eyeZ;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+
+  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: LINED, PLAIN or GLOWING. color and shine: iTint and iGlow of
+     the shaders, from packBytes(). What the numbers mean is up to the shader, see drawModel(), drawGlow() and putMark(). */
+  put(mesh, pass, rows, color, shine) {
+    const i = this.instances;
+    if (i === MOST_INSTANCES) {
+      if (!this.warned) console.warn(`More than ${MOST_INSTANCES} things in one picture, the last ones are left out`);
+      this.warned = true;
+      return;
+    }
+    this.instances = i + 1;
+    this.batchOf[i] = mesh.id * PASSES + pass;
+    const f = i * INSTANCE_WORDS, floats = this.comingFloats;
+    for (let k = 0; k < 12; k++) floats[f + k] = rows[k];
+    this.comingWords[f + 12] = color; this.comingWords[f + 13] = shine;
+  }
+
+  // Sorts the instances by mesh and hands them to the graphics card.
+  send() {
+    const { batchSize, batchFrom, batchNext, batchOf, comingWords, sortedWords, instances, gl } = this;
+    this.stats.instances = instances;
+    batchSize.fill(0);
+    for (let i = 0; i < instances; i++) batchSize[batchOf[i]]++;
+    for (let b = 0, at = 0; b < batchSize.length; b++) { batchFrom[b] = batchNext[b] = at; at += batchSize[b]; }
+    for (let i = 0; i < instances; i++) {
+      const from = i * INSTANCE_WORDS, to = batchNext[batchOf[i]]++ * INSTANCE_WORDS;
+      for (let k = 0; k < INSTANCE_WORDS; k++) sortedWords[to + k] = comingWords[from + k]; // whole numbers: colours read as floats could change
+    }
+    if (!this.instanced || !instances) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.stream[this.frame % STREAM_BUFFERS]);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.portions[Math.ceil(instances / PORTION) - 1]);
+  }
+
+  useModelLayout(buffers) {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.vertices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indices);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, VERTEX_BYTES, 0);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, VERTEX_BYTES, 12);
+    gl.vertexAttribPointer(2, 4, gl.BYTE, true, VERTEX_BYTES, 16);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, VERTEX_BYTES, 20);
+  }
+  useMarkLayout() {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.markBuffers.vertices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.markBuffers.indices);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+  }
+  // From now on useBatch() reads instances. Comes after a layout, which binds another buffer
+  useStream() { if (this.instanced) this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.stream[this.frame % STREAM_BUFFERS]); }
+  useBatch(from) {
+    if (!this.instanced) return;
+    const { gl } = this, at = from * INSTANCE_BYTES;
+    gl.vertexAttribPointer(4, 4, gl.FLOAT, false, INSTANCE_BYTES, at);
+    gl.vertexAttribPointer(5, 4, gl.FLOAT, false, INSTANCE_BYTES, at + 16);
+    gl.vertexAttribPointer(6, 4, gl.FLOAT, false, INSTANCE_BYTES, at + 32);
+    gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, INSTANCE_BYTES, at + 48);
+    gl.vertexAttribPointer(8, 4, gl.UNSIGNED_BYTE, true, INSTANCE_BYTES, at + 52);
+  }
+  drawInstances(mesh, from, count) {
+    const { gl } = this;
+    if (this.instanced) {
+      this.instanced.drawElementsInstancedANGLE(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, mesh.first * 2, count);
+      this.drawCalls++;
+      return;
+    }
+    // About 1 device in 5000 has to draw them one by one
+    const f = this.sortedFloats, b = this.sortedBytes;
+    for (let i = from; i < from + count; i++) {
+      const w = i * INSTANCE_WORDS, c = w * 4 + 48;
+      for (let k = 0; k < 3; k++) gl.vertexAttrib4f(4 + k, f[w + k * 4], f[w + k * 4 + 1], f[w + k * 4 + 2], f[w + k * 4 + 3]);
+      for (let k = 0; k < 2; k++) gl.vertexAttrib4f(7 + k, b[c + k * 4] / 255, b[c + k * 4 + 1] / 255, b[c + k * 4 + 2] / 255, b[c + k * 4 + 3] / 255);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, mesh.first * 2);
+      this.drawCalls++;
+    }
+  }
+
+  drawTerrain() {
+    const { gl } = this;
+    this.useProgram("terrain");
+    this.useModelLayout(this.groundBuffers);
+    gl.drawElements(gl.TRIANGLES, this.ground.count, gl.UNSIGNED_SHORT, 0);
+    this.drawCalls++;
+  }
+
+  // Right after the ground and before everything else, so that nobody who stands on a mark is tinted by it.
+  drawMarks() {
+    const { gl, batchSize, batchFrom } = this;
+    this.useMarkLayout();
+    this.useStream();
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    // Flat marks would sink into the hills. Rather seen through a hill than not at all
+    if (!this.canBend) gl.disable(gl.DEPTH_TEST);
+    for (let i = 0; i < this.markOrder.length; i++) {
+      const { program, mesh } = this.markOrder[i], batch = mesh.id * PASSES + PLAIN, count = batchSize[batch];
+      if (!count) continue;
+      this.useProgram(program);
+      this.useBatch(batchFrom[batch]);
+      this.drawInstances(mesh, batchFrom[batch], count);
+    }
+    if (!this.canBend) gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
 
-  setTransparentPass(on) {
-    const gl = this.gl;
-    if (on) {
-      gl.enable(gl.BLEND);
-      gl.depthMask(false);
-    } else {
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
+  drawModels() {
+    const { gl, batchSize, batchFrom, meshes } = this, hull = this.useProgram("model").places.uHull;
+    this.useModelLayout(this.modelBuffers);
+    this.useStream();
+    for (let id = this.modelsFrom; id < meshes.length; id++) {
+      const batch = id * PASSES, lined = batchSize[batch + LINED], all = lined + batchSize[batch + PLAIN];
+      if (!all) continue;
+      const mesh = meshes[id], from = batchFrom[batch];
+      this.useBatch(from);
+      this.drawInstances(mesh, from, all);
+      if (!lined) continue;
+      gl.uniform1f(hull, 1);
+      gl.cullFace(gl.FRONT);
+      this.drawInstances(mesh, from, lined);
+      gl.cullFace(gl.BACK);
+      gl.uniform1f(hull, 0);
     }
   }
 
-  drawMesh(mesh, px, py, pz, rx, ry, rz, sx, sy, sz, tint, flash, emissive, alpha) {
-    const gl = this.gl;
-    if (this.boundMesh !== mesh) {
-      this.boundMesh = mesh;
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vboPos);
-      gl.vertexAttribPointer(this.loc.aPos, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vboNorm);
-      gl.vertexAttribPointer(this.loc.aNorm, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vboCol);
-      gl.vertexAttribPointer(this.loc.aCol, 3, gl.FLOAT, false, 0, 0);
-    }
-    mat4TRS(this.model, px, py, pz, rx, ry, rz, sx, sy, sz);
-    gl.uniformMatrix4fv(this.loc.uModel, false, this.model);
-    gl.uniform3f(this.loc.uInvScale, 1 / (Math.abs(sx) || 1), 1 / (Math.abs(sy) || 1), 1 / (Math.abs(sz) || 1));
-    if (tint) gl.uniform3f(this.loc.uTint, tint[0], tint[1], tint[2]);
-    else gl.uniform3f(this.loc.uTint, 1, 1, 1);
-    gl.uniform1f(this.loc.uFlash, flash || 0);
-    if (emissive) gl.uniform3f(this.loc.uEmissive, emissive[0], emissive[1], emissive[2]);
-    else gl.uniform3f(this.loc.uEmissive, 0, 0, 0);
-    gl.uniform1f(this.loc.uAlpha, alpha === undefined ? 1 : alpha);
-    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  // After everything solid: only the pixels that are left cost something.
+  drawSky() {
+    const { gl } = this;
+    this.useProgram("sky");
+    this.useMarkLayout();
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.drawArrays(gl.TRIANGLES, this.skyFrom, 3);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LESS);
     this.drawCalls++;
   }
+
+  // Meshes that shine through, in the order of their models. More programs for effects can follow here.
+  drawGlowing() {
+    const { gl, batchSize, batchFrom, meshes } = this;
+    let started = false;
+    for (let id = this.modelsFrom; id < meshes.length; id++) {
+      const batch = id * PASSES + GLOWING, count = batchSize[batch];
+      if (!count) continue;
+      if (!started) {
+        started = true;
+        this.useProgram("glow");
+        this.useModelLayout(this.modelBuffers);
+        this.useStream();
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+      }
+      this.useBatch(batchFrom[batch]);
+      this.drawInstances(meshes[id], batchFrom[batch], count);
+    }
+    if (!started) return;
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+}
+
+/* Clouds of chance for effects: red soft, green billowing, blue fine, alpha streaks along x. It repeats itself without a seam. */
+const NOISE_SIZE = 128;
+function noisePixels() {
+  let seed = 1234567;
+  const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  // Random values on n x n points, softly joined. With m points along x instead of n: stretched
+  const grid = (n) => {
+    const at = Float32Array.from({ length: n * n }, chance), soft = (t) => t * t * (3 - 2 * t);
+    return (x, y, m = n) => {
+      const u = x * m / NOISE_SIZE, v = y * n / NOISE_SIZE, i = Math.floor(u), j = Math.floor(v), a = soft(u - i), b = soft(v - j);
+      const j0 = (j % n) * n, j1 = ((j + 1) % n) * n, i0 = i % m, i1 = (i + 1) % m;
+      return lerp(lerp(at[j0 + i0], at[j0 + i1], a), lerp(at[j1 + i0], at[j1 + i1], a), b);
+    };
+  };
+  const rough = grid(8), middle = grid(16), fine = grid(32), streaks = grid(64), pixels = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4);
+  const cells = 6, cell = NOISE_SIZE / cells, points = Array.from({ length: cells * cells }, (_, i) => [(i % cells + chance()) * cell, (Math.floor(i / cells) + chance()) * cell]);
+  const nearest = (x, y) => { // distance to the nearest point, looking only at the cells around
+    const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
+    let best = Infinity;
+    for (let j = cy - 1; j <= cy + 1; j++) {
+      for (let i = cx - 1; i <= cx + 1; i++) {
+        const p = points[(j + cells) % cells * cells + (i + cells) % cells];
+        const dx = p[0] + Math.floor(i / cells) * NOISE_SIZE - x, dy = p[1] + Math.floor(j / cells) * NOISE_SIZE - y;
+        best = Math.min(best, dx * dx + dy * dy);
+      }
+    }
+    return Math.sqrt(best);
+  };
+  for (let y = 0; y < NOISE_SIZE; y++) {
+    for (let x = 0; x < NOISE_SIZE; x++) {
+      const i = (y * NOISE_SIZE + x) * 4, m = middle(x, y), f = fine(x, y);
+      pixels[i] = 255 * clamp((rough(x, y) * 0.55 + m * 0.3 + f * 0.15 - 0.2) / 0.6, 0, 1);
+      pixels[i + 1] = 255 * clamp(clamp(1 - nearest(x, y) / 17, 0, 1) * 0.8 + m * 0.3 - 0.05, 0, 1);
+      pixels[i + 2] = 255 * f;
+      pixels[i + 3] = 255 * (streaks(x, y, 4) * 0.7 + fine(x, y, 8) * 0.3);
+    }
+  }
+  return pixels;
 }

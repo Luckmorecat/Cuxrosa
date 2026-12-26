@@ -201,7 +201,11 @@ canvas#gl-canvas, canvas#fx-canvas {
   color: #fef3c7;
   text-shadow: 0 1px 3px rgba(0,0,0,0.9);
   white-space: nowrap;
+  background: rgba(12,16,22,0.72);
+  border-radius: 6px;
+  padding: 1px 8px;
 }
+#wave-label:empty { display: none; }
 #boss-bar-wrap {
   display: none;
   position: fixed;
@@ -761,6 +765,9 @@ canvas#gl-canvas, canvas#fx-canvas {
   #btn-jump { width: 74px; height: 74px; }
   #btn-slide { width: 60px; height: 60px; }
   #btn-interact { bottom: calc(156px + var(--safe-b)); }
+}
+@media (max-width: 430px) {
+  .slot-strip { max-width: 124px; } /* three in a row, a fourth would lie under the name of the wave */
 }
 @media (max-width: 420px) {
   .start-title { font-size: 26px; }

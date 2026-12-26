@@ -43,9 +43,10 @@ async function launch() {
 /* Opens the game in a fresh context. Options:
    frozen   replace randomness, clock and frame loop (freeze.js) and add the harness; nothing moves by itself
    url      open this address instead of the file, for example the file with something after it
+   smooth   with smooth edges, if the graphics setting has them. Four times as slow in software, so only for pictures
    context  extra Playwright context options (viewport, hasTouch...)
    `errors` collects console errors, exceptions, failed and off-site requests. */
-async function openGame(browser, gameFile, { frozen = false, url, context: ctxOpts = {} } = {}) {
+async function openGame(browser, gameFile, { frozen = false, smooth = false, url, context: ctxOpts = {} } = {}) {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
@@ -59,6 +60,10 @@ async function openGame(browser, gameFile, { frozen = false, url, context: ctxOp
     if (!r.url().startsWith(home) && !/^(data|blob):/.test(r.url())) errors.push("off-site request: " + r.url());
   });
   if (frozen) await page.addInitScript({ path: path.join(LIB, "freeze.js") });
+  if (!smooth) await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, options) { return getContext.call(this, type, options && { ...options, antialias: false }); };
+  });
   await page.goto(address);
   if (frozen) {
     // The scenes always come from this repository, also when another copy of the game is tested

@@ -4,8 +4,8 @@
   const RADIUS = 74;
   const PORTAL = { x: 0, z: -52, arena: 38 }; // on the northern hill
 
-  const GRASS_A = hexToRgb("#4ea84e"), GRASS_B = hexToRgb("#5bb352"), HILL_GRASS = hexToRgb("#71c354");
-  const STONE = hexToRgb("#c6b894"), ROCK = hexToRgb("#798089"), CLIFF = hexToRgb("#5c636d");
+  const GRASS = hexToRgb("#51a65c"), HILL_GRASS = hexToRgb("#8cc766"); // the higher, the more of the second
+  const toPortal = (x, z) => Math.hypot(x - PORTAL.x, z - PORTAL.z);
 
   defineMap({
     id: "sunlit-valley",
@@ -26,25 +26,33 @@
         Math.sin(x * 0.11 + z * 0.08) * 1.6 +
         Math.cos(x * 0.03 - z * 0.045) * 2.4
       ) * centerFlat;
-      h = flatten(h, Math.hypot(x - PORTAL.x, z - PORTAL.z), 16, 4.5);
+      h = flatten(h, toPortal(x, z), 16, 4.5);
       return rim(h, r, RADIUS);
     },
 
-    groundColor(x, y, z, slope) {
-      const r = Math.hypot(x, z);
-      if (r > 75 || slope < 0.78) return y > 8 ? CLIFF : ROCK;
-      if (r < 9 || Math.hypot(x - PORTAL.x, z - PORTAL.z) < 11) return STONE;
-      if (y > 2.2) return HILL_GRASS;
-      const wave = 0.5 + 0.5 * Math.sin(x * 0.085 + z * 0.07);
-      return [lerp(GRASS_A[0], GRASS_B[0], wave), lerp(GRASS_A[1], GRASS_B[1], wave), lerp(GRASS_A[2], GRASS_B[2], wave)];
+    groundColor(x, y) {
+      const k = clamp((y + 3) / 8, 0, 1);
+      return [0, 1, 2].map((i) => lerp(GRASS[i], HILL_GRASS[i], k));
     },
+    // Trodden earth in the middle and around the portal
+    path: { color: "#d8c594", edge: "#a88655", amount: (x, y, z) => Math.max(12.5 - Math.hypot(x, z), 14.5 - toPortal(x, z)) / 6 },
+    rock: { color: "#7f8cab", amount: (x, y, z, slope) => Math.max((Math.hypot(x, z) - 72) / 6, (0.7 - slope) * 14) },
 
     themes: {
-      day: { sky: "#6db8e8" },
-      swarm: { sky: "#8c3b36" },
-      boss: { sky: "#3a2630" },
+      day: { sky: "#a4d9f3", skyTop: "#3f9be8" },
+      // The sun goes down, and everything is after you
+      swarm: {
+        sky: "#e08a63", skyTop: "#7d2f52", sun: [0.55, 0.55, 0.45], sunColor: "#ffe3a0", cloudColor: "#ffc79a",
+        light: [0.98, 0.72, 0.56], shade: [0.4, 0.3, 0.46], skyLight: [0.32, 0.22, 0.26], groundLight: [0.2, 0.13, 0.14], rim: [0.62, 0.3, 0.18],
+        saturation: 1.08, contrast: 1.05, corners: 0.3,
+      },
+      boss: {
+        sky: "#5b4375", skyTop: "#1d1636", sun: [0.35, 0.8, 0.5], sunColor: "#ffb1c8", cloudColor: "#8d6bb0",
+        light: [0.74, 0.66, 0.82], shade: [0.28, 0.25, 0.46], skyLight: [0.24, 0.2, 0.36], groundLight: [0.17, 0.12, 0.18], rim: [0.45, 0.3, 0.65],
+        saturation: 1.05, contrast: 1.08, corners: 0.38,
+      },
     },
-    fog: { high: [42, 112], low: [30, 82] },
+    fog: [42, 112],
 
     shrines: { angles: [0.65, 2.45, 3.85, 5.55], jitter: 0.35, dist: [34, 48] }, // one per quadrant
     props: [

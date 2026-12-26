@@ -2,6 +2,8 @@
 
 /* Danger zones on the ground: shockwaves, charge lanes, meteors, burning patches and blasts. */
 
+const WAVE_REACH = 1.35; // a shockwave hits that far inside and outside of its radius. It is drawn as wide, see marks.js
+
 function updateHazards(dt) {
   const p = G.player;
   const pAbove = p.y - terrainHeight(p.x, p.z);
@@ -15,7 +17,7 @@ function updateHazards(dt) {
       h.r += h.speed * dt;
       const d = Math.hypot(p.x - h.x, p.z - h.z);
       // Player can JUMP over shockwaves cleanly!
-      if (!h.hit && Math.abs(d - h.r) < 1.35 && pAbove < 1.5) {
+      if (!h.hit && Math.abs(d - h.r) < WAVE_REACH && pAbove < 1.5) {
         h.hit = true;
         hurtPlayer(h.dmg);
       }

@@ -19,22 +19,28 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) lookA
    not affected, it never lived on the graphics card. Buttons work in the meantime, but nobody can fight in the dark: see
    advance() in main.js. */
 let graphicsTimer = 0;
+let glCanvas = null; // the one that shows the game, the engine may change it
 
-glCanvas.addEventListener("webglcontextlost", (e) => {
-  if (!engine) return; // while starting: init() reports it
+function watchCanvas(canvas) {
+  glCanvas = canvas;
+  canvas.addEventListener("webglcontextlost", graphicsLost);
+  canvas.addEventListener("webglcontextrestored", graphicsBack);
+}
+
+function graphicsLost(e) {
+  if (e.target !== engine.canvas) return; // a canvas that the engine has put away
   e.preventDefault(); // otherwise it is lost for good
   engine.lost = true;
   pauseRun();
   $("graphics-note").textContent = "The graphics were interrupted. One moment…";
   clearTimeout(graphicsTimer);
   graphicsTimer = setTimeout(() => { $("graphics-note").textContent = "The graphics do not come back. Please reload the page."; }, 10000);
-});
+}
 
-glCanvas.addEventListener("webglcontextrestored", () => {
-  if (!engine) return;
+function graphicsBack(e) {
+  if (e.target !== engine.canvas) return;
   try {
-    engine.setup();
-    models = buildAllModels(engine);
+    engine.setup(); // it still has all models and the ground
   } catch (err) {
     if (engine.gl.isContextLost()) return; // lost once more in between, both events come again
     console.error(err);
@@ -45,4 +51,4 @@ glCanvas.addEventListener("webglcontextrestored", () => {
   pauseRun(); // a card was picked in the meantime, or a run started
   clearTimeout(graphicsTimer);
   $("graphics-note").textContent = "";
-});
+}

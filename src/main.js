@@ -56,7 +56,9 @@ function advance(dt) {
 
   if (appMode === "start") {
     menuTime += dt;
+    passFxTime(dt);
   } else if (appMode === "play" && !engine.lost) { // nobody should have to play blind
+    passFxTime(dt);
     // At 60 pictures per second each one shows the end of a step, without any delay. After a hiccup this leads back there
     if (Number.isInteger(dt / TICK)) ahead = ahead < TICK * 0.02 ? 0 : ahead * 0.9;
     ahead -= dt;
@@ -77,7 +79,7 @@ function init() {
   if (contentProblems.length) { showFatal("Content error", ...contentProblems); return; }
   sfx = new SoundFX();
   try {
-    engine = new Engine(glCanvas);
+    engine = new Engine($("gl-canvas"), watchCanvas);
     useSettings();
     useMap(MAPS[DEFAULT_RUN.map]);
     models = buildAllModels(engine);
@@ -90,7 +92,7 @@ function init() {
     requestAnimationFrame((ts) => frame(ts)); // by name, the sandbox puts its own loop there
   } catch (err) {
     console.error("Cuxrosa init failed:", err);
-    showFatal(engine ? "Cuxrosa could not start" : "WebGL Error", String(err.message || err));
+    showFatal(engine && engine.gl ? "Cuxrosa could not start" : "WebGL Error", String(err.message || err));
   }
 }
 

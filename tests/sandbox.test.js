@@ -415,6 +415,7 @@ module.exports = [
           check(v.dropped >= 0 && v.dropped < 1 && v.over16 >= v.over33, where + "shares " + JSON.stringify(v));
           check(v.step > 0 || a.device.clockStep >= 0.1, where + "no time for a step");
           const { draws, tris, calls } = cell.counts;
+          check(cell.counts.created.max === 0 && cell.counts.uploads.max <= 1, where + "a picture makes something new " + JSON.stringify(cell.counts));
           check(draws.max > 0 && tris.max > 1000 && calls.max > draws.max, where + "counts " + JSON.stringify(cell.counts));
           const other = b.cells.find((x) => x.quality === cell.quality && x.scene === cell.scene);
           if (other) check(JSON.stringify(other.counts) === JSON.stringify(cell.counts), where + "the counts differ from run to run");
@@ -462,8 +463,9 @@ module.exports = [
     async run(env) {
       const { page } = await openSandbox(env, "?scene=lineup", { context: SMALL });
       const said = await page.evaluate(async () => {
-        const ext = engine.gl.getExtension("WEBGL_lose_context");
-        const lost = Sandbox.bench.run({ length: "test", scenes: ["foes-0", "foes-20"], qualities: ["low"], onProgress(done) { if (done === 1) ext.loseContext(); } })
+        let ext; // the benchmark changes the graphics setting, and that may change the canvas
+        const lose = () => { ext = engine.gl.getExtension("WEBGL_lose_context"); ext.loseContext(); };
+        const lost = Sandbox.bench.run({ length: "test", scenes: ["foes-0", "foes-20"], qualities: ["low"], onProgress(done) { if (done === 1) lose(); } })
           .then(() => "a result", (err) => err.message);
         const text = await lost;
         await new Promise((r) => setTimeout(r, 0));
@@ -471,7 +473,7 @@ module.exports = [
         ext.restoreContext();
         await back;
         const again = await Sandbox.bench.run({ length: "test", scenes: ["foes-0"], qualities: ["low"] });
-        return [text, again.cells[0].counts.draws.max > 50, engine.gl.getError()];
+        return [text, again.cells[0].counts.draws.max > 15, engine.gl.getError()];
       });
       assert.match(said[0], /took the graphics away/);
       assert.deepStrictEqual(said.slice(1), [true, 0], "the benchmark does not work after the graphics came back");

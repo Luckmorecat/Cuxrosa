@@ -27,7 +27,8 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **8 Stackable Chest Relics**: Springy Boots, Magnet Ring, Spiky Pauldrons, Turbo Greaves, Vampiric Fang, Bonk Charm, Lucky Clover, Aegis Bubble.
   - **Slope Sliding & Multi-Jump**: Downhill acceleration, bunny-hop momentum preservation, and airborne damage bonuses.
   - **Power-Ups & Final Swarm**: Magnet, Overcharge (2× attack speed), Mega Nuke, Roast Meat, and the endless Final Swarm when the 5:00 timer hits `0:00`.
-  - **Low-End Friendly**: Flat-shaded pure WebGL (~5,658 total asset triangles across all models), `HI`/`LO` graphics toggle adjusting DPR/fog/draw distance, procedural Web Audio SFX, and a camera-aligned circular minimap.
+  - **Cartoon Look**: Bands of light, dark outlines, soft shadows, stylised ground and clouds in pure WebGL. Light and colours change with the final swarm and the boss fight.
+  - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 50 draw calls. The `HI`/`LO` graphics toggle adjusts resolution, smooth edges, fine details and the outlines and shadows of scenery; how far you see, foes and everything that warns of danger are the same in both. Procedural Web Audio SFX and a camera-aligned circular minimap.
   - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
   - **Considerate**: Remembers graphics, sound and camera mode in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
 
@@ -54,7 +55,8 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 [https://luckmorecat.github.io/Cuxrosa/sandbox.html](https://luckmorecat.github.io/Cuxrosa/sandbox.html).
 
 - **Scenes**: crowds of 0 to 200 foes, every phase of the boss fight, the final swarm, a gallery of all effects, the map.
-- **Models**: every hero, foe, boss, prop and pickup on a turntable, in its poses, with its size and triangles.
+- **Models**: every hero, foe, boss, prop and pickup on a turntable, in its poses, as a whole or part by part, with its size
+  and triangles.
 - **Run**: pause, single steps, slow motion, foes that stand still, a hero who cannot be hurt, any foe or boss on demand,
   another hero, map or seed, and a jump to any moment of a run.
 - **Stats**: frame times, processor time, draw calls, triangles, everything that is alive.
@@ -82,7 +84,7 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 |---|---|
 | `src/content` | heroes, foes, bosses, maps, props, weapons, upgrades, models |
 | `src/game` | rules: state, stats, combat, spawning, the step of 1/60 s |
-| `src/render`, `src/audio` | WebGL engine, scene, motion between two steps, 2D overlay, minimap, sounds |
+| `src/render`, `src/audio` | WebGL engine and shaders, models, ground, light, marks on the ground, effects, motion between two steps, 2D overlay, minimap, sounds |
 | `src/ui` | HUD, screens, settings, input, what interrupts a run |
 | `src/core` | maths, the clock, checks of the content definitions |
 | `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
@@ -92,6 +94,10 @@ To add a hero, foe, boss, map or prop, create one file below `src/content` with 
 `{ }`, because all files share one scope. The formats are described in `src/game/definitions.js`, building blocks for foe
 behaviour are in `src/game/behaviors.js`, shapes for models in `src/render/mesh-builder.js`. Mistakes are reported on the
 screen and in the console with file, id and field.
+
+A model is a function that adds a few boxes and balls; outline, shading and a swaying walk come by themselves. For legs that
+walk and arms that swing it can have parts and a function that moves them, see "Models" in `src/game/definitions.js` and
+`src/content/foes/goblin.js`. A map brings its own ground, light, sky and fog.
 
 A new foe or boss appears once a map lists it. `__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with
 other content than the default.

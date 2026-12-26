@@ -43,7 +43,7 @@
     height: (x, z) => rim(flatten(Math.sin(x * 0.15) * 1.5, Math.hypot(x - PORTAL.x, z - PORTAL.z), 12, 2), Math.hypot(x, z), 44),
     groundColor: (x, y, z, slope) => slope < 0.75 ? "#8b5e3c" : "#e7c27d",
     themes: { day: { sky: "#fcd9a0" }, swarm: { sky: "#a33b2a" }, boss: { sky: "#3b1d3a" } },
-    fog: { high: [42, 112], low: [30, 82] },
+    fog: [42, 112],
     shrines: { angles: [2, 3.6], jitter: 0.2, dist: [20, 26] },
     props: [{ prop: "test-cactus", count: 15, dist: [8, 38], clear: 2, scale: [0.8, 1.4] }],
     pots: { count: 8, dist: [6, 36], clear: 1.5 },
