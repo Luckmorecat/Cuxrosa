@@ -68,10 +68,9 @@ function joyMetrics() {
   return { halfR: w * 0.5, maxR: w * 0.39 };
 }
 
+// The middle of the resting ring. Measured, because the CSS also keeps it clear of a camera cutout, for example in full screen
 function joyHomeCenter(halfR) {
-  const marginL = window.innerWidth <= 640 ? 22 : 28;
-  const marginB = window.innerWidth <= 640 ? 24 : 26;
-  return { cx: marginL + halfR, cy: window.innerHeight - marginB - halfR };
+  return { cx: joyBase.offsetLeft + halfR, cy: joyBase.offsetTop + halfR };
 }
 
 function clampJoyCenter(cx, cy, halfR) {
@@ -341,6 +340,8 @@ $("btn-interact").addEventListener("click", () => {
 });
 
 // UI Buttons
+// Those of the HUD do not take the keyboard when they are clicked. Otherwise Space would press them again on the next screen
+document.querySelector(".util-row").addEventListener("mousedown", (e) => e.preventDefault());
 $("btn-play").addEventListener("click", restartRun);
 $("btn-play-again").addEventListener("click", restartRun);
 $("btn-restart-pause").addEventListener("click", restartRun);

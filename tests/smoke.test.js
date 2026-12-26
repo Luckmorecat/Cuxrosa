@@ -296,6 +296,42 @@ module.exports = [
       await assertDrawn(page, "full screen");
     },
   },
+  {
+    name: "smoke:space-after-hud-buttons", // it must not press the button again that was clicked last
+    async run(env) {
+      const { page } = await env.open();
+      const look = () => page.evaluate(() => (window.look = () => [Boolean(document.fullscreenElement), sfx.muted, engine.quality, autoCam].join())());
+      await page.click("#btn-play"); await untilMode(page, "play");
+      for (const id of ["btn-full", "btn-sfx", "btn-gfx", "btn-cam"]) {
+        const before = await look();
+        await page.click("#" + id);
+        await page.waitForFunction((x) => window.look() !== x, before, { timeout: 5000 });
+        const chosen = await look();
+        await page.evaluate(() => __GAME__.triggerLevelUp());
+        await page.keyboard.press("Space"); await page.waitForTimeout(100);
+        assert.equal(await look(), chosen, `Space on the upgrade screen presses ${id}`);
+        await page.evaluate(() => pickUpgrade(0, true));
+      }
+    },
+  },
+  {
+    name: "smoke:joystick-beside-a-cutout", // where the CSS moves the ring, for example in full screen
+    async run(env) {
+      for (const viewport of [{ width: 390, height: 844 }, { width: 800, height: 360 }]) {
+        const { page } = await env.open({ context: { ...PHONE, viewport } });
+        await quietRun(page);
+        for (const [left, bottom] of [[0, 0], [44, 21]]) {
+          await page.evaluate(([l, b]) => { document.documentElement.style.setProperty("--safe-l", l + "px"); document.documentElement.style.setProperty("--safe-b", b + "px"); }, [left, bottom]);
+          const f = await fingers(page), [x, y] = await centre(page, "#joy-base"), where = `${viewport.width} wide, cutout ${left}, ${bottom}`;
+          await f.press(1, x, y);
+          assert.deepEqual(await page.evaluate(() => [inputState.joyX, inputState.joyY]), [0, 0], `${where}: a thumb on the middle of the ring moves the hero`);
+          await f.drag(1, x + 40, y);
+          await page.waitForFunction(() => inputState.joyX > 0.9, null, { timeout: 5000 }).catch(() => assert.fail(`${where}: the stick does not follow`));
+          await f.lift(1);
+        }
+      }
+    },
+  },
   // iPhones do not have it, frames may not use it
   ...["missing", "forbidden"].map((how) => ({
     name: "smoke:full-screen-" + how,
