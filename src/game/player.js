@@ -136,4 +136,6 @@ function movePlayer(s, dt) {
     p.grounded = false;
     p.coyote = Math.max(0, p.coyote - dt);
   }
+  // The camera follows him, so the whole picture would be gone
+  if (!Number.isFinite(p.x + p.y + p.z)) throw new Error(`The place of the hero is not a number: ${p.x}, ${p.y}, ${p.z}`);
 }

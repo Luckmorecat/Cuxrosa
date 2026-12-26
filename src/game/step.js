@@ -10,6 +10,7 @@ function stepGameplay(dt) {
   updateTimers(s, dt);
   updateTimeline(s);
   movePlayer(s, dt);
+  inputWasRead();
   touchPots(s);
   if (updateShrines(s, dt)) return;
   updateAltars(s, dt);

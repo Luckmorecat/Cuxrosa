@@ -26,8 +26,13 @@ function showToast(ico, title, desc) {
   $("relic-toast").classList.add("show");
   toastTimer = 2.7;
 }
+// What the badges of the power-ups say, 0: not active
+const buffSeconds = () => [Math.max(0, Math.ceil(G.overchargeTimer)), Math.max(0, Math.ceil(G.magnetTimer))];
+let buffsShown = "";
 function updateSlotsUI() {
   if (!G) return;
+  const [overcharge, magnet] = buffSeconds();
+  buffsShown = `${overcharge} ${magnet}`;
   const box = $("ui-slots");
   let html = "";
   for (const id in G.weapons) {
@@ -37,8 +42,8 @@ function updateSlotsUI() {
   for (const id in G.tomes) {
     html += `<span class="slot-badge tome">${TOMES[id].icon} ${G.tomes[id]}</span>`;
   }
-  if (G.overchargeTimer > 0) html += `<span class="slot-badge buff">⚡ ${Math.ceil(G.overchargeTimer)}s</span>`;
-  if (G.magnetTimer > 0) html += `<span class="slot-badge buff">🧲 ${Math.ceil(G.magnetTimer)}s</span>`;
+  if (overcharge) html += `<span class="slot-badge buff">⚡ ${overcharge}s</span>`;
+  if (magnet) html += `<span class="slot-badge buff">🧲 ${magnet}s</span>`;
   box.innerHTML = html;
 }
 
@@ -60,6 +65,7 @@ function updateHUD(fps) {
   $("ui-gold").textContent = `🪙 ${G.gold}`;
   $("ui-kills-num").textContent = String(G.kills);
   $("ui-chest-cost").textContent = `📦 ${chestCost(G)}g`;
+  if (buffSeconds().join(" ") !== buffsShown) updateSlotsUI(); // picked up, one second less, or over
 
   const tBox = $("timer-box");
   tBox.textContent = formatTime(G.timeLeft);

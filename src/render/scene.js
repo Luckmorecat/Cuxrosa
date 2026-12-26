@@ -2,6 +2,9 @@
 
 /* Draws one frame: the 3D scene, then the 2D overlay and the minimap on top. */
 
+// The only way to draw. Between two steps of the game, G holds the values for this very moment: see smooth.js.
+function renderScene() { if (!engine.lost) withSmoothState(drawScene); }
+
 const fxCanvas = document.getElementById("fx-canvas");
 const fxCtx = fxCanvas.getContext("2d");
 
@@ -36,7 +39,7 @@ function placeCamera() {
   view.y = Math.max(terrainHeight(view.x, view.z) + 2.4, view.atY + Math.sin(camPitch) * effDist) + sy;
 }
 
-function renderScene() {
+function drawScene() {
   const s = G;
   const isMenu = appMode === "start";
   placeCamera();

@@ -16,7 +16,13 @@ class Engine {
     this.vp = new Float32Array(16);
     this.model = new Float32Array(16);
     this.drawCalls = 0;
+    this.lost = false; // the browser has taken the graphics away, see ui/interruptions.js
+    this.setup();
+  }
 
+  // Everything that lives on the graphics card, apart from the meshes. Runs again after the graphics were lost.
+  setup() {
+    const gl = this.gl;
     const vsSrc = `
       attribute vec3 aPos;
       attribute vec3 aNorm;
@@ -111,6 +117,7 @@ class Engine {
     const sdLen = Math.hypot(0.45, 0.82, 0.35);
     gl.uniform3f(this.loc.uSunDir, 0.45 / sdLen, 0.82 / sdLen, 0.35 / sdLen);
     this.boundMesh = null;
+    this.resize();
   }
 
   setQuality(q) {

@@ -47,10 +47,12 @@ function miniBossDefeated(e, rewardMult) {
   dropPickup(e.x + 1.2, e.z, "gold", Math.round(e.gold * rewardMult));
   sfx.chest();
   shakeAmt = Math.max(shakeAmt, 0.7);
+  hitPause(LONG_STOP, true);
   showBanner(`☠ ${e.name} Defeated! FREE Golden Chest!`, "shrine", 2.8);
 }
 
 function mainBossDefeated() {
+  if (appMode === "end") return; // the hero fell in the same tick, by an earlier blow
   G.mainBossDefeated = true;
   G.altars = [];
   G.hazards = [];
@@ -89,6 +91,7 @@ function enterBossShieldPhase(boss, count) {
   }
   sfx.bossRoar();
   shakeAmt = 0.85;
+  hitPause(LONG_STOP, true); // his death needs none, it ends the run
   showBanner(`⚡ CAPTURE ${count} RUNIC ALTARS TO SHATTER SHIELD!`, "danger", 3.6);
 }
 

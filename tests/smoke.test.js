@@ -253,7 +253,7 @@ module.exports = [
     },
   },
   {
-    name: "smoke:busy-scene-renders",
+    name: "smoke:busy-scene-renders", slow: true,
     async run(env) {
       // Every foe, boss, pickup, projectile and hazard on screen at once, in every graphics setting.
       const { page } = await env.open();
@@ -270,7 +270,7 @@ module.exports = [
         await page.waitForFunction((x) => appMode !== "play" || G.elapsed > x + 1.5, t, { timeout: 20000 });
         await assertDrawn(page, "busy scene");
         if (await mode(page) === "upgrade") await page.keyboard.press("Digit1");
-        await page.click("#btn-gfx");
+        await page.evaluate(() => $("btn-gfx").click()); // not with the mouse, new cards may be in front of it by now
       }
     },
   },

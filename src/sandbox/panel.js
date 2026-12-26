@@ -423,7 +423,7 @@
 
   // Shows the options as they are now
   function refresh() {
-    if (!root || root.classList.contains("running")) return;
+    if (!root || !o() || root.classList.contains("running")) return; // no options: the window has changed before the first scene
     root.hidden = !o().ui;
     document.body.classList.toggle("sbx-open", o().ui && open);
     root.classList.toggle("closed", !open);

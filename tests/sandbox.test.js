@@ -12,6 +12,7 @@ const { withCopy, addTestContent } = require("./lib/copy.js");
 const DESKTOP = { viewport: { width: 1100, height: 600 } };
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
+const SCREENS = { phone: PHONE, sideways: SIDEWAYS, desktop: DESKTOP };
 const SMALL = { viewport: { width: 640, height: 360 } }; // for the benchmark, saves time
 
 // Opens sandbox.html?query from the file, or from `site`
@@ -80,7 +81,7 @@ module.exports = [
     },
   },
   {
-    name: "sandbox:every-scene",
+    name: "sandbox:every-scene", slow: true,
     async run(env) {
       const { page } = await openSandbox(env, "?pause=1");
       const [scenes, qualities] = await page.evaluate(() => [Object.keys(Sandbox.SCENES).filter((id) => Sandbox.SCENES[id].title), Sandbox.probe.qualities()]);
@@ -199,24 +200,25 @@ module.exports = [
       assert.deepStrictEqual([second.foes, second.options.speed], [7, 0.5]);
       const again = await openSandbox(env, link.slice(link.indexOf("?")));
       assert.deepStrictEqual(await again.page.evaluate(() => [G.enemies.length, G.enemies[0].x, { ...Sandbox.options }]), [second.foes, second.first, second.options]);
-
-      // Mistakes are named and do not stop anything
+    },
+  },
+  ...Object.entries(SCREENS).map(([screen, context]) => ({ // mistakes are named and do not stop anything
+    name: "sandbox:address-mistakes-" + screen,
+    async run(env) {
       const mistakes = {
         "foes=900": "foes=900 must be a number from 0 to 200", "nonsense=1": 'unknown option "nonsense"',
         "quality=ultra": "quality=ultra must be one of", "model=nobody": "model=nobody must be one of",
       };
-      for (const context of [PHONE, SIDEWAYS, DESKTOP]) {
-        const wrong = await openSandbox(env, "?scene=crowd&" + Object.keys(mistakes).join("&"), { context });
-        await wrong.page.evaluate(() => showNote("This foe has an error")); // mistakes in content files take the same way
-        for (const text of [...Object.values(mistakes), "This foe has an error"]) {
-          const note = wrong.page.locator("#sbx-problems button", { hasText: text });
-          await note.click({ timeout: 3000 }); // fails when something covers it
-          assert.strictEqual(await note.count(), 0);
-        }
-        assert.strictEqual((await options(wrong.page)).scene, "crowd");
+      const { page } = await openSandbox(env, "?scene=crowd&" + Object.keys(mistakes).join("&"), { context });
+      await page.evaluate(() => showNote("This foe has an error")); // mistakes in content files take the same way
+      for (const text of [...Object.values(mistakes), "This foe has an error"]) {
+        const note = page.locator("#sbx-problems button", { hasText: text });
+        await note.click({ timeout: 3000 }); // fails when something covers it
+        assert.strictEqual(await note.count(), 0);
       }
+      assert.strictEqual((await options(page)).scene, "crowd");
     },
-  },
+  })),
   {
     name: "sandbox:buttons-of-the-game",
     async run(env) {
@@ -241,6 +243,59 @@ module.exports = [
       await phone.page.locator("#btn-jump").click({ timeout: 3000 });
       await phone.page.locator("#btn-pause").click({ timeout: 3000 });
       assert(await phone.page.isVisible("#screen-pause"));
+    },
+  },
+  {
+    name: "sandbox:slow-motion",
+    async run(env) {
+      // Slow motion takes fewer steps and shows the moments in between; what a scene repeats comes once per step, not per picture
+      const { page } = await openSandbox(env, "?scene=effects");
+      const out = await page.evaluate(() => {
+        Sandbox.set({ pause: true });
+        const { SCENES } = Sandbox, { live } = SCENES.effects;
+        let lives = 0, steps = 0;
+        SCENES.effects.live = function (t) { lives++; live.call(this, t); };
+        const step = stepGameplay; window.stepGameplay = (dt) => { steps++; step(dt); };
+        const arrow = { kind: "arrow", fromPlayer: false, x: 0, y: terrainHeight(0, 40) + 1.2, z: 40, vx: 0, vz: -12, dmg: 0, life: 9, r: 0.1 }, seen = [];
+        G.projectiles.push(arrow);
+        const draw = drawScene; window.drawScene = () => { seen.push(arrow.z); };
+        for (let i = 0; i < 80; i++) { Sandbox.tick(1 / 60 / 8); renderScene(); }
+        window.drawScene = draw; window.stepGameplay = step; SCENES.effects.live = live;
+        const moves = seen.slice(1).map((z, i) => seen[i] - z).slice(8);
+        return { lives, steps, least: Math.min(...moves), most: Math.max(...moves) };
+      });
+      assert.deepStrictEqual([out.lives, out.steps], [10, 10]);
+      const want = 12 / 60 / 8;
+      assert(Math.abs(out.least - want) < 1e-6 && Math.abs(out.most - want) < 1e-6, `an arrow moves by ${out.least} to ${out.most} per picture, not by ${want}`);
+    },
+  },
+  {
+    name: "sandbox:broken-step-shows-a-message",
+    async run(env) {
+      // In slow motion most pictures have no step
+      const game = await openSandbox(env, "?scene=crowd&foes=3"), { page } = game;
+      await page.evaluate(() => { Sandbox.set({ speed: 0.3 }); window.updateGems = () => { throw new Error("no gems"); }; });
+      const text = await page.waitForFunction(() => document.getElementById("fatal-error")?.innerText, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => "");
+      assert.match(text, /has stopped[^]*no gems/, "the scene is frozen without a message");
+      assert.strictEqual(game.errors.length, 1, game.errors.join("\n"));
+      game.errors.length = 0;
+    },
+  },
+  {
+    name: "sandbox:window-changes-while-loading",
+    async run(env) {
+      const { page } = await openSandbox(env);
+      // The moment in which the panel waits for its style sheet
+      await page.addInitScript(() => {
+        const { append } = Element.prototype;
+        Element.prototype.append = function (...nodes) {
+          append.apply(this, nodes);
+          if (nodes.some((n) => /sandbox\.css/.test(n.href))) { window.dispatchEvent(new Event("resize")); window.resizedEarly = typeof Sandbox !== "undefined" && !Sandbox.options; }
+        };
+      });
+      await page.reload();
+      await page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready);
+      assert.strictEqual(await page.evaluate(() => window.resizedEarly), true, "the test came too late");
     },
   },
   {
@@ -302,53 +357,51 @@ module.exports = [
       assert.deepStrictEqual(jumped, [65, "play"]);
     },
   },
-  {
-    name: "sandbox:panel",
+  ...Object.entries(SCREENS).map(([screen, context]) => ({
+    name: "sandbox:panel-" + screen, slow: true,
     async run(env) {
-      for (const context of [PHONE, SIDEWAYS, DESKTOP]) {
-        const { page } = await openSandbox(env, "?scene=crowd&foes=5", { context });
-        const { width, height } = context.viewport;
-        const free = await page.evaluate(() => { const { right, bottom } = Sandbox.panel.cover(); return [innerWidth - right, innerHeight - bottom]; });
-        assert(free[0] >= Math.min(width, 380) && free[1] >= Math.min(height, 400), `the panel leaves only ${free} of ${width} x ${height}`);
-        const shape = await page.evaluate(() => { const p = document.getElementById("sbx-panel").getBoundingClientRect(); return [p.width, p.height].map(Math.round); });
-        assert.deepStrictEqual(shape, width > height ? [width - free[0], height] : [width, height - free[1]], "panel and camera disagree");
-        const tabs = await page.$$eval("#sbx-panel nav button", (list) => list.map((b) => b.textContent));
-        assert.strictEqual(tabs.length, 5);
-        // Presses everything once. Buttons are drawn anew after each press, so they are counted
-        for (const tab of tabs) {
-          await showPanel(page); // "Play a run" hides it on a phone
-          await press(page, tab);
-          const wide = await page.evaluate(() => {
-            const p = document.getElementById("sbx-panel").getBoundingClientRect(), b = document.getElementById("sbx-body");
-            return { inside: p.left >= 0 && p.right <= innerWidth + 0.5 && p.bottom <= innerHeight + 0.5, over: b.scrollWidth - b.clientWidth };
-          });
-          assert.deepStrictEqual(wide, { inside: true, over: 0 }, `${tab} at ${context.viewport.width} pixels`);
-          if (tab === "Benchmark") continue;
-          await page.evaluate((tab) => {
-            const list = () => [...document.querySelectorAll("#sbx-body button")];
-            const again = () => [...document.querySelectorAll("#sbx-panel nav button")].find((b) => b.textContent === tab).click();
-            for (let i = 0; i < Math.min(list().length, 60); i++) { if (!/copy link/i.test(list()[i].textContent)) list()[i].click(); again(); }
-          }, tab);
-          await page.waitForTimeout(50);
-        }
-        // Turning and closing
-        await page.evaluate(() => Sandbox.set({ scene: "lineup" }));
-        await showPanel(page);
-        const yaw = () => page.evaluate(() => camYaw);
-        const from = await yaw();
-        await page.mouse.move(150, 200); await page.mouse.down(); await page.mouse.move(210, 220, { steps: 4 }); await page.mouse.up();
-        assert.notStrictEqual(await yaw(), from, "dragging does not turn the camera");
-        await page.click('#sbx-panel [aria-label="Hide the panel"]');
-        assert(!await page.isVisible("#sbx-panel") && await page.isVisible("#sbx-pill"));
-        await page.click("#sbx-pill");
-        assert(await page.isVisible("#sbx-panel"));
-        await page.keyboard.press("h");
-        assert(!await page.isVisible("#sbx-panel") && !await page.isVisible("#sbx-pill"));
+      const { page } = await openSandbox(env, "?scene=crowd&foes=5", { context });
+      const { width, height } = context.viewport;
+      const free = await page.evaluate(() => { const { right, bottom } = Sandbox.panel.cover(); return [innerWidth - right, innerHeight - bottom]; });
+      assert(free[0] >= Math.min(width, 380) && free[1] >= Math.min(height, 400), `the panel leaves only ${free} of ${width} x ${height}`);
+      const shape = await page.evaluate(() => { const p = document.getElementById("sbx-panel").getBoundingClientRect(); return [p.width, p.height].map(Math.round); });
+      assert.deepStrictEqual(shape, width > height ? [width - free[0], height] : [width, height - free[1]], "panel and camera disagree");
+      const tabs = await page.$$eval("#sbx-panel nav button", (list) => list.map((b) => b.textContent));
+      assert.strictEqual(tabs.length, 5);
+      // Presses everything once. Buttons are drawn anew after each press, so they are counted
+      for (const tab of tabs) {
+        await showPanel(page); // "Play a run" hides it on a phone
+        await press(page, tab);
+        const wide = await page.evaluate(() => {
+          const p = document.getElementById("sbx-panel").getBoundingClientRect(), b = document.getElementById("sbx-body");
+          return { inside: p.left >= 0 && p.right <= innerWidth + 0.5 && p.bottom <= innerHeight + 0.5, over: b.scrollWidth - b.clientWidth };
+        });
+        assert.deepStrictEqual(wide, { inside: true, over: 0 }, `${tab} at ${context.viewport.width} pixels`);
+        if (tab === "Benchmark") continue;
+        await page.evaluate((tab) => {
+          const list = () => [...document.querySelectorAll("#sbx-body button")];
+          const again = () => [...document.querySelectorAll("#sbx-panel nav button")].find((b) => b.textContent === tab).click();
+          for (let i = 0; i < Math.min(list().length, 60); i++) { if (!/copy link/i.test(list()[i].textContent)) list()[i].click(); again(); }
+        }, tab);
+        await page.waitForTimeout(50);
       }
+      // Turning and closing
+      await page.evaluate(() => Sandbox.set({ scene: "lineup" }));
+      await showPanel(page);
+      const yaw = () => page.evaluate(() => camYaw);
+      const from = await yaw();
+      await page.mouse.move(150, 200); await page.mouse.down(); await page.mouse.move(210, 220, { steps: 4 }); await page.mouse.up();
+      assert.notStrictEqual(await yaw(), from, "dragging does not turn the camera");
+      await page.click('#sbx-panel [aria-label="Hide the panel"]');
+      assert(!await page.isVisible("#sbx-panel") && await page.isVisible("#sbx-pill"));
+      await page.click("#sbx-pill");
+      assert(await page.isVisible("#sbx-panel"));
+      await page.keyboard.press("h");
+      assert(!await page.isVisible("#sbx-panel") && !await page.isVisible("#sbx-pill"));
     },
-  },
+  })),
   {
-    name: "sandbox:benchmark",
+    name: "sandbox:benchmark", slow: true,
     async run(env) {
       const { page } = await openSandbox(env, "?scene=lineup&quality=low", { context: SMALL });
       const text = await page.evaluate(async () => {
@@ -375,8 +428,12 @@ module.exports = [
         return Sandbox.benchText(a, a);
       });
       assert(/Times: no clear difference\. Counts: the same\./.test(text), text);
-
-      // From the panel, with its table and the stop button
+    },
+  },
+  {
+    name: "sandbox:benchmark-panel", slow: true, // with its table and the stop button
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=lineup&quality=low", { context: SMALL });
       await press(page, "Benchmark");
       await page.evaluate(() => { Sandbox.panel.runBench("test"); });
       await page.waitForSelector("#sbx-panel .sbx-scroll table");
@@ -401,7 +458,27 @@ module.exports = [
     },
   },
   {
-    name: "sandbox:benchmark-disturbed",
+    name: "sandbox:benchmark-without-graphics",
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=lineup", { context: SMALL });
+      const said = await page.evaluate(async () => {
+        const ext = engine.gl.getExtension("WEBGL_lose_context");
+        const lost = Sandbox.bench.run({ length: "test", scenes: ["foes-0", "foes-20"], qualities: ["low"], onProgress(done) { if (done === 1) ext.loseContext(); } })
+          .then(() => "a result", (err) => err.message);
+        const text = await lost;
+        await new Promise((r) => setTimeout(r, 0));
+        const back = new Promise((r) => glCanvas.addEventListener("webglcontextrestored", () => setTimeout(r, 0), { once: true }));
+        ext.restoreContext();
+        await back;
+        const again = await Sandbox.bench.run({ length: "test", scenes: ["foes-0"], qualities: ["low"] });
+        return [text, again.cells[0].counts.draws.max > 50, engine.gl.getError()];
+      });
+      assert.match(said[0], /took the graphics away/);
+      assert.deepStrictEqual(said.slice(1), [true, 0], "the benchmark does not work after the graphics came back");
+    },
+  },
+  {
+    name: "sandbox:benchmark-disturbed", alone: true, // other work disturbs it, too
     async run(env) {
       const { page } = await openSandbox(env, "?scene=lineup", { context: SMALL });
       // Starts a run and does something during the last scene that is timed
@@ -442,7 +519,7 @@ module.exports = [
     },
   },
   {
-    name: "sandbox:benchmark-damaged-result",
+    name: "sandbox:benchmark-damaged-result", slow: true,
     async run(env) {
       const { page } = await openSandbox(env, "", { context: SMALL });
       await page.evaluate(() => Sandbox.panel.runBench("test"));
@@ -478,7 +555,7 @@ module.exports = [
     },
   },
   {
-    name: "sandbox:benchmark-command",
+    name: "sandbox:benchmark-command", alone: true, // starts a browser itself
     async run(env) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cuxrosa-bench-")), file = path.join(dir, "result.json");
       const bench = (...args) => new Promise((done) => {

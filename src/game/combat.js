@@ -49,6 +49,7 @@ function damageEnemy(e, rawDmg, kx, kz, knockPow, isAirborne) {
   const col = megaCrit ? "#f97316" : crit ? "#fde047" : "#f8fafc";
   addFloat(e.x + (Math.random() - 0.5) * 0.7, e.y + e.hTop + 0.4, e.z, (megaCrit ? "!!" : "") + dmg, col, crit || megaCrit);
   if (crit) sfx.crit(); else sfx.hit();
+  if (megaCrit && (e.elite || e.isMiniBoss || e.isMainBoss)) hitPause(SHORT_STOP);
 
   if (e.isMainBoss) checkBossPhase(e);
 
@@ -98,6 +99,7 @@ function hurtPlayer(rawDmg) {
     addFloat(p.x, p.y + 2.6, p.z, "-" + dmg, "#f87171", true);
     sfx.hurt();
     shakeAmt = Math.max(shakeAmt, 0.45);
+    if (dmg >= G.stats.maxHp * 0.2) hitPause(SHORT_STOP);
   } else {
     addFloat(p.x, p.y + 2.6, p.z, "BLOCKED", "#38bdf8", false);
   }
@@ -116,6 +118,7 @@ function hurtPlayer(rawDmg) {
 
   if (p.hp <= 0) {
     p.hp = 0;
+    if (appMode !== "play") return; // the thorns have just won the run
     sfx.gameover();
     finishRun(false);
   }

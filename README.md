@@ -27,7 +27,9 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **8 Stackable Chest Relics**: Springy Boots, Magnet Ring, Spiky Pauldrons, Turbo Greaves, Vampiric Fang, Bonk Charm, Lucky Clover, Aegis Bubble.
   - **Slope Sliding & Multi-Jump**: Downhill acceleration, bunny-hop momentum preservation, and airborne damage bonuses.
   - **Power-Ups & Final Swarm**: Magnet, Overcharge (2× attack speed), Mega Nuke, Roast Meat, and the endless Final Swarm when the 5:00 timer hits `0:00`.
-  - **Low-End Friendly**: Flat-shaded pure WebGL (~5,658 total asset triangles across all models), `HI`/`LO` graphics toggle adjusting DPR/fog/enemy caps, procedural Web Audio SFX, and a camera-aligned circular minimap.
+  - **Low-End Friendly**: Flat-shaded pure WebGL (~5,658 total asset triangles across all models), `HI`/`LO` graphics toggle adjusting DPR/fog/draw distance, procedural Web Audio SFX, and a camera-aligned circular minimap.
+  - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
+  - **Considerate**: Remembers graphics, sound and camera mode in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
 
 ## Controls
 
@@ -79,10 +81,10 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 | folder | holds |
 |---|---|
 | `src/content` | heroes, foes, bosses, maps, props, weapons, upgrades, models |
-| `src/game` | rules: state, stats, combat, spawning, the step of one frame |
-| `src/render`, `src/audio` | WebGL engine, scene, 2D overlay, minimap, sounds |
-| `src/ui` | HUD, screens, settings, input |
-| `src/core` | maths, checks of the content definitions |
+| `src/game` | rules: state, stats, combat, spawning, the step of 1/60 s |
+| `src/render`, `src/audio` | WebGL engine, scene, motion between two steps, 2D overlay, minimap, sounds |
+| `src/ui` | HUD, screens, settings, input, what interrupts a run |
+| `src/core` | maths, the clock, checks of the content definitions |
 | `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
 
 To add a hero, foe, boss, map or prop, create one file below `src/content` with a `define...()` call and add one line to

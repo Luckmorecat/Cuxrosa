@@ -19,7 +19,6 @@
     short: { rounds: 2, warm: 8, timed: 25, waits: 6, counted: 12 },
     test: { rounds: 1, warm: 2, timed: 6, waits: 1, counted: 12 },
   };
-  const TICK = 1 / 60;
   const SLOW = 1700; // ms: a visit that would take longer gets fewer frames
   const WAIT = 40, MOST_WAITS = 60; // ms and pictures: quick pictures are drawn more often, because the clock of a browser is coarse
   const { median } = Sandbox;
@@ -27,9 +26,9 @@
   /* ---------- Frames ---------- */
   const { realNow } = Sandbox;
   let wake = null;
-  let cancelled = false;
   const STOPPED = new Error("The benchmark was stopped.");
-  const unlessStopped = (wait) => async () => { const ts = await wait(); if (cancelled) throw STOPPED; return ts; };
+  let end = null; // the reason to stop, an Error
+  const unlessStopped = (wait) => async () => { const ts = await wait(); if (end) throw end; return ts; };
   // Both resolve with the time
   const nextPicture = unlessStopped(() => new Promise((resolve) => { wake = resolve; }));
   // Without waiting for the display, but the browser gets its turn in between
@@ -121,6 +120,8 @@
   const watched = [
     [document, "visibilitychange", () => { if (document.hidden) disturb("the page was hidden"); }], // it gets no pictures then
     [window, "resize", () => disturb("the window changed its size")],
+    // Nothing is drawn or counted then
+    [glCanvas, "webglcontextlost", () => { end = new Error("The browser took the graphics away during the benchmark. Please start it again."); }],
     // The hero must not walk, nor a shortcut open another scene. The Stop button still works with the keyboard
     [window, "keydown", (e) => e.stopImmediatePropagation()],
   ];
@@ -137,7 +138,7 @@
     const cells = qualities.flatMap((q) => scenes.map((entry) => ({ q, entry, visits: [] })));
     const total = cells.length * length.rounds;
     const progress = (done, text) => { if (o.onProgress) o.onProgress(done, total, text, [...disturbed]); };
-    disturbed = new Set(); cancelled = false;
+    disturbed = new Set(); end = null;
     for (const [where, event, listener] of watched) where.addEventListener(event, listener, true);
     Sandbox.busy = (ts) => { if (wake) { const go = wake; wake = null; go(ts); } };
     try {
@@ -234,5 +235,5 @@
     return out;
   }
 
-  Sandbox.bench = { run, disturb, cancel: () => { cancelled = true; }, SCENES: BENCH_SCENES, LENGTHS, overBudget };
+  Sandbox.bench = { run, disturb, cancel: () => { end = STOPPED; }, SCENES: BENCH_SCENES, LENGTHS, overBudget };
 }

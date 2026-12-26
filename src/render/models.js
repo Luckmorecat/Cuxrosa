@@ -61,6 +61,7 @@ function buildTerrainMesh(engine) {
 
 // A run on another map needs another ground; everything else stays.
 function rebuildTerrain() {
+  const ground = buildTerrainMesh(engine); // first, the map may have an error
   engine.freeMesh(models.terrain);
-  models.terrain = buildTerrainMesh(engine);
+  models.terrain = ground;
 }

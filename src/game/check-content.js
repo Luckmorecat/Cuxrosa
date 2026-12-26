@@ -18,6 +18,16 @@ function checkContent() {
   for (const map of Object.values(MAPS)) checkMap(map);
 }
 
+/* A mistake that only shows during a run, in update(), onDeath() or fire(). It must not freeze the game, so the caller
+   catches it. It is shown once per definition. */
+const reported = new Set();
+function reportMistake(kind, def, where, err) {
+  if (reported.has(def)) return;
+  reported.add(def);
+  console.error(err); // says the line
+  showNote(contentProblem(kind, def, `${where} has an error: ${err.message}`));
+}
+
 function checkMap(map) {
   const say = (text) => contentProblem("map", map, text);
   const findBoss = (field, id, role) => {

@@ -21,15 +21,8 @@ function addEnemy(def, x, z, own) {
   return e;
 }
 
-/* A mistake in update() or onDeath() must not freeze the game. It is shown once per definition. A foe whose update()
-   fails leaves the field, otherwise it would stand there invisible and immortal. */
-const reportedFoes = new Set();
-function reportFoe(e, where, err) {
-  if (reportedFoes.has(e.def)) return;
-  reportedFoes.add(e.def);
-  console.error(err); // says the line
-  showNote(contentProblem(e.def.role ? "boss" : "foe", e.def, `${where} has an error: ${err.message}`));
-}
+// A foe whose update() fails leaves the field, otherwise it would stand there invisible and immortal.
+const reportFoe = (e, where, err) => reportMistake(e.def.role ? "boss" : "foe", e.def, where, err);
 const FOE_NUMBERS = ["x", "z", "vx", "vz", "yaw", "lift", "atkCd", "stateTimer"]; // what update() may change
 function checkFoe(e) {
   // atkCd may be Infinity for a foe that never attacks

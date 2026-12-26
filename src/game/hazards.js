@@ -5,8 +5,10 @@
 function updateHazards(dt) {
   const p = G.player;
   const pAbove = p.y - terrainHeight(p.x, p.z);
-  for (let i = G.hazards.length - 1; i >= 0; i--) {
-    const h = G.hazards[i];
+  // When the main boss dies in here (by fire, by thorns), its fight is over and all hazards with it: G.hazards is a new list
+  const list = G.hazards;
+  for (let i = list.length - 1; i >= 0 && G.hazards === list; i--) {
+    const h = list[i];
     if (h.delay && h.delay > 0) { h.delay -= dt; continue; }
     h.life -= dt;
     if (h.kind === "shockwave") {
@@ -17,13 +19,13 @@ function updateHazards(dt) {
         h.hit = true;
         hurtPlayer(h.dmg);
       }
-      if (h.r >= h.maxR || h.life <= 0) G.hazards.splice(i, 1);
+      if (h.r >= h.maxR || h.life <= 0) list.splice(i, 1);
     } else if (h.kind === "meteor") {
       if (h.life <= 0) {
         spawnParticles(h.x, h.y + 0.5, h.z, [0.98, 0.38, 0.1], 12, 12, 0.45, 0.32);
         shakeAmt = Math.max(shakeAmt, 0.25);
         if (Math.hypot(p.x - h.x, p.z - h.z) < h.r && pAbove < 3.0) hurtPlayer(h.dmg);
-        G.hazards.splice(i, 1);
+        list.splice(i, 1);
       }
     } else if (h.kind === "firepatch") {
       h.tick -= dt;
@@ -36,9 +38,9 @@ function updateHazards(dt) {
           }
         }
       }
-      if (h.life <= 0) G.hazards.splice(i, 1);
+      if (h.life <= 0) list.splice(i, 1);
     } else {
-      if (h.life <= 0) G.hazards.splice(i, 1);
+      if (h.life <= 0) list.splice(i, 1);
     }
   }
 }

@@ -2,25 +2,49 @@
 
 /* Start-up, the frame loop and a small hook for tests and the console. */
 
-let lastTs = performance.now();
-let fpsFrames = 0, fpsAccum = 0, curFps = 60, hudTick = 0;
+const clock = new FrameClock(performance.now());
+let fpsFrames = 0, fpsSince = clock.last, curFps = 60, hudTick = 0;
 
-function frame(ts) {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) * 0.001));
-  lastTs = ts;
-  fpsFrames++; fpsAccum += dt;
-  if (fpsAccum >= 0.5) {
-    curFps = Math.round(fpsFrames / fpsAccum);
-    fpsFrames = 0; fpsAccum = 0;
+/* Does the work for one picture. The game survives a single error, but if it fails again and again, there has to be a message in
+   place of a frozen game. On fast displays there are pictures without a step: they work although every step fails. work()
+   returns false for them, so that they do not count as a success. */
+const MOST_FAILURES = 20;
+let failures = 0; // in a row
+function guarded(work) {
+  try { if (work() !== false) failures = 0; } catch (err) {
+    if (!failures++) console.error(err);
+    if (failures === MOST_FAILURES) showFatal("Cuxrosa has stopped", describeError(err), "Reload the page to start again.");
   }
-
-  advance(dt);
-  renderScene();
+}
+// With the file and line of the game, if the browser tells them
+function describeError(err) {
+  const place = /(src\/[\w./-]+\.js)[^\s)]*?:(\d+)/.exec(err.stack || "");
+  return (place ? `${place[1]}, line ${place[2]}: ` : "") + (err.message || err);
 }
 
-// Everything that moves on by itself. advance(1 / 60) is one tick; the sandbox calls it too, for slow motion and single steps.
+function frame(ts) {
+  if (failures >= MOST_FAILURES) return;
+  requestAnimationFrame(frame);
+  fpsFrames++;
+  if (ts - fpsSince >= 500) {
+    curFps = Math.round(fpsFrames / (ts - fpsSince) * 1000);
+    fpsFrames = 0; fpsSince = ts;
+  }
+
+  const dt = clock.next(ts);
+  guarded(() => {
+    const steps = advance(dt);
+    renderScene();
+    return steps > 0 || appMode !== "play";
+  });
+}
+
+/* Everything that moves on by itself: the picture shows a moment `dt` seconds later than the one before.
+   The rules only know steps of one TICK, so the game takes as many as it needs to reach that moment. The rest, `ahead`, is
+   less than a step; smooth.js draws the moment in between. advance(TICK) is exactly one step. The sandbox calls it, too, for
+   slow motion and single steps. Returns the number of steps. */
 function advance(dt) {
+  let steps = 0;
   if (bannerTimer > 0) {
     bannerTimer -= dt;
     if (bannerTimer <= 0) $("announce-banner").classList.remove("show");
@@ -32,11 +56,19 @@ function advance(dt) {
 
   if (appMode === "start") {
     menuTime += dt;
-  } else if (appMode === "play") {
-    stepGameplay(dt);
+  } else if (appMode === "play" && !engine.lost) { // nobody should have to play blind
+    // At 60 pictures per second each one shows the end of a step, without any delay. After a hiccup this leads back there
+    if (Number.isInteger(dt / TICK)) ahead = ahead < TICK * 0.02 ? 0 : ahead * 0.9;
+    ahead -= dt;
+    while (ahead < -TICK * 1e-6 && appMode === "play") {
+      ahead += TICK; steps++;
+      if (isBetweenSteps()) stepAndRemember(TICK); else stepGameplay(TICK);
+    }
+    if (ahead < 0 || appMode !== "play") ahead = 0; // a card, the end of the run: time stands still
     hudTick += dt;
     if (hudTick >= 0.08) { hudTick = 0; updateHUD(curFps); }
   }
+  return steps;
 }
 
 // Called by the loader (manifest.js) when every file has run.
@@ -46,13 +78,11 @@ function init() {
   sfx = new SoundFX();
   try {
     engine = new Engine(glCanvas);
-    engine.resize();
-    resizeFx();
+    useSettings();
     useMap(MAPS[DEFAULT_RUN.map]);
     models = buildAllModels(engine);
     G = freshState();
     showRunTexts();
-    $("btn-cam").textContent = autoCam ? "AUTO" : "FREE";
     setModeUI("start");
     $("btn-play").textContent = "PLAY";
     for (const id of ["btn-play", "btn-start-gfx", "btn-start-sfx"]) $(id).disabled = false;

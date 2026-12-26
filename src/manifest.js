@@ -4,11 +4,13 @@
    use this list, so a new file needs exactly one line here. Paths start at the folder that holds src/. */
 const GAME_FILES = [
   "src/core/math.js",
+  "src/core/clock.js",
   "src/core/registry.js",
   "src/audio/sound.js",
   "src/render/engine.js",
   "src/render/mesh-builder.js",
   "src/render/models.js",
+  "src/render/smooth.js",
   "src/render/scene.js",
   "src/render/overlay.js",
   "src/render/minimap.js",
@@ -35,6 +37,7 @@ const GAME_FILES = [
   "src/ui/modals.js",
   "src/ui/settings.js",
   "src/ui/input.js",
+  "src/ui/interruptions.js",
   // Content: the formats are in src/game/definitions.js. Within a kind, the order is the order of cards and line-ups.
   "src/content/upgrades.js",
   "src/content/models/landmarks.js",
@@ -131,6 +134,7 @@ function loadGame(extra = [], onReady = IN_SANDBOX ? () => { init(); Sandbox.sta
 
 // Covers the page with a readable message.
 function showFatal(title, ...lines) {
+  if (document.getElementById("fatal-error")) return; // the first problem is the cause of the others
   const box = document.createElement("div");
   box.id = "fatal-error";
   box.style.cssText = "position:fixed;inset:0;z-index:100;overflow:auto;padding:24px;color:#fff;background:#0f172a;font-family:sans-serif;user-select:text;-webkit-user-select:text";

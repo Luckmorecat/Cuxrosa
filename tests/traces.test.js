@@ -4,7 +4,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { openGame } = require("./lib/game.js");
+const { launch, openGame } = require("./lib/game.js");
 
 const DIR = path.join(__dirname, "golden");
 const goldenFile = (name, kind) => path.join(DIR, `${name}.${kind}.json`);
@@ -118,7 +118,7 @@ function compare(gold, now, kind) {
 }
 
 // With --ref: run both games again and compare every tick of the second in which they part.
-async function exactTick({ browser, game, ref }, name, kind, diff) {
+async function exactTick(browser, { game, ref }, name, kind, diff) {
   const w = { part: diff.part, from: (diff.second - 1) * 60, to: diff.second * 60 };
   const [a, b] = [await record(browser, ref, name, w), await record(browser, game, name, w)];
   for (let i = 0; i < Math.max(a.ticks.length, b.ticks.length); i++) {
@@ -130,16 +130,18 @@ async function exactTick({ browser, game, ref }, name, kind, diff) {
 }
 
 async function list(env) {
-  const { browser, game, opt } = env;
-  let probe;
-  try { probe = await openGame(browser, game, { frozen: true }); } catch (err) {
+  const { game, opt } = env;
+  const probe = await launch();
+  let names;
+  try {
+    const { page } = await openGame(probe, game, { frozen: true });
+    names = await page.evaluate(() => Object.keys(window.__T.traces));
+  } catch (err) {
     return [{ name: "trace:load", async run() { throw err; } }];
-  }
-  const names = await probe.page.evaluate(() => Object.keys(window.__T.traces));
-  await probe.close();
+  } finally { await probe.close(); }
   return names.map((name) => ({
     name: "trace:" + name,
-    async run() {
+    async run({ browser }) {
       const rec = await record(browser, game, name);
       const report = [], updated = [];
       for (const kind of opt.kinds) {
@@ -156,7 +158,7 @@ async function list(env) {
           continue;
         }
         let text = `[${kind}] ${diff.text}`;
-        if (diff.second) text += "\n" + (env.ref ? await exactTick(env, name, kind, diff) : "exact tick and field: add --ref <path to a good copy of the game>");
+        if (diff.second) text += "\n" + (env.ref ? await exactTick(browser, env, name, kind, diff) : "exact tick and field: add --ref <path to a good copy of the game>");
         report.push(text);
       }
       if (report.length) throw new Error(report.join("\n"));

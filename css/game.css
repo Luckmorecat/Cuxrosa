@@ -360,6 +360,25 @@ canvas#gl-canvas, canvas#fx-canvas {
 .toast-title { font-size: 13px; font-weight: 900; color: #fde68a; }
 .toast-desc { font-size: 12px; color: #e2e8f0; }
 
+/* The graphics card has lost everything, see ui/interruptions.js */
+#graphics-note {
+  position: fixed;
+  top: calc(12px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  z-index: 25; /* over the pause screen */
+  padding: 10px 16px;
+  border: 2px solid #38bdf8;
+  border-radius: 10px;
+  background: var(--panel-strong);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+#graphics-note:empty { display: none; }
+
 /* A mistake in a content file, for the developer: stays until it is clicked */
 .content-note {
   position: fixed;

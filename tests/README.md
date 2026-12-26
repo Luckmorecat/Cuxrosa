@@ -3,12 +3,16 @@
 Nothing here is loaded by the game. The tests need Node and Playwright with Chromium; the game needs neither.
 
 ```
-node tests/run.js                     all tests, about two minutes
+node tests/run.js                     all tests, about a minute
 node tests/run.js trace:              only names containing "trace:" (several filters are allowed, --list shows all names)
 node tests/run.js --game ../copy      test another copy of the game (its folder, or an html page; or set CUXROSA_GAME)
 node tests/shots.js out/              save pictures of staged scenes
 node tests/bench.js                   measure how much work a picture is
 ```
+
+The tests run side by side, by default four at a time, each with a page of its own; `--jobs 1` runs them one by one. A test marked
+`slow` starts first. One marked `alone` runs at the end with the machine to itself, because it measures time or starts a
+browser itself.
 
 If Playwright is installed globally and not found, run with `NODE_PATH="$(npm root -g)"`.
 
@@ -45,6 +49,16 @@ each. `--kind fx` limits checking and updating to one kind, which leaves the oth
 
 A test with an `xfail` entry is expected to fail in a specific way. Once the bug is fixed the runner reports `FIXED?` and
 fails: delete the `xfail` entry and the test guards the fix.
+
+## Time, settings and interruptions
+
+`time:*` shows pictures at 20 to 240 Hz with uneven times. It checks that the run is the same everywhere, that motion is even,
+that jumps do not smear, that short key presses and look input count, and that the short stop at a big hit is rare and changes
+nothing else. `time:everything-drawn-is-smooth` notes which numbers of `G` the renderer reads. It fails when one of them moves in
+steps of 1/60 s, or when a list of `G` never shows up in its scenes: then add it to `SMOOTH` (`src/render/smooth.js`), to
+the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` holds `settings:*` (kept, damaged or blocked storage), `graphics:*` (the browser takes the
+graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
+hidden or loses the focus). `rule:*` are decisions about the rules.
 
 ## Loading and content (`load:*`, `content:*`)
 
@@ -97,7 +111,7 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads.
 ## Files
 
 `run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `sandbox.test.js`, `compare.test.js`,
-`bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js` (randomness and clock, before the game loads),
-`lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs), `lib/scenes.js` (the pictures, from
-`src/sandbox/scenes.js`). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the game that a test may break),
-`lib/results.js` (the maths of the benchmark).
+`time.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js`
+(randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
+`lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
+game that a test may break), `lib/results.js` (the maths of the benchmark).

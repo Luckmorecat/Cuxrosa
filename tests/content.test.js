@@ -118,7 +118,7 @@ module.exports = [
         ["map", { shrines: { angles: [5.06], jitter: 0.35, dist: [12, 60] } }, /the shrine at angle 5\.06 can end up in the portal/], // only with its jitter
         ["map", { shrines: { angles: [1], jitter: 0, dist: [20, 80] } }, /"shrines\.dist" reaches outside/],
         ["map", { pots: { count: 5, dist: [72, 80], clear: 1 } }, /"pots\.dist" starts outside the arena/],
-        ["map", { height: () => {} }, /height\(\) returned undefined instead of a number/],
+        ["map", { height: () => {} }, /height\(.*\) returned undefined instead of a number/],
         ["map", { groundColor: () => "green" }, /"green" is not a colour/],
         ["map", { themes: { day: { sky: "blue" }, swarm: { sky: "#8c3b36" }, boss: { sky: "#3a2630" } } }, /"themes\.day\.sky" must be a colour.*but it is "blue"/],
         ["foe", { color: "#12345" }, /"color" must be a colour/],

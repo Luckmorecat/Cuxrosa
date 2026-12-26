@@ -8,7 +8,6 @@
   const SCENES = makeScenes(begin);
   SCENES.model = { title: "Model viewer", group: "Characters", options: ["model"] }; // see studio.js
   const { viewer, probe, realNow } = Sandbox;
-  const TICK = 1 / 60;
 
   /* ---------- Options ----------
      Every option can be given in the address: #sandbox?scene=crowd&foes=60. `restage`: a change starts the scene again.
@@ -114,9 +113,8 @@
     Sandbox.seed(o.seed === undefined ? seed : o.seed);
     Sandbox.clock = 1000;
     for (const k in keys) keys[k] = false;
-    shakeAmt = 0; hitstopTimer = 0; hudTick = 0; menuTime = 0; camDist = 17.5; camManualCooldown = 0;
-    autoCam = o.play && defaultAutoCam;
-    $("btn-cam").textContent = autoCam ? "AUTO" : "FREE";
+    shakeAmt = 0; hudTick = 0; menuTime = 0; camDist = 17.5; camManualCooldown = 0;
+    SETTINGS.autoCam.use(o.play && defaultAutoCam);
     const wanted = o.scene === "model" ? choice : { ...choice, ...(o.hero && { hero: o.hero }), ...(o.map && { map: o.map }) };
     startRun(wanted);
   }
@@ -185,7 +183,7 @@
     } else {
       Object.assign(o, known);
       if (known.dist !== undefined) camDist = known.dist;
-      if (known.play !== undefined) { autoCam = known.play && defaultAutoCam; if (known.play) { o.hud = true; focus = null; } }
+      if (known.play !== undefined) { SETTINGS.autoCam.use(known.play && defaultAutoCam); if (known.play) { o.hud = true; focus = null; } }
       applyLive();
     }
     if (o.play && (known.play || known.scene)) Sandbox.panel.makeWay();
@@ -194,13 +192,12 @@
   }
 
   /* ---------- Time ---------- */
+  // Returns whether the scene has moved on: not always in slow motion, see guarded() in main.js
   function tick(dt) {
     Sandbox.clock += dt * 1000;
-    if (o.scene === "model") { viewer.update(dt, o); return; }
+    if (o.scene === "model") { viewer.update(dt, o); return true; }
     while (o.cards && appMode === "upgrade") pickUpgrade(0, true);
-    if (SCENES[o.scene].live && appMode === "play") SCENES[o.scene].live(live);
-    live += dt;
-    advance(dt);
+    return advance(dt) > 0 || appMode !== "play";
   }
 
   // Plays `skip` ticks, some in every frame, so that the page stays alive.
@@ -214,19 +211,23 @@
   // Takes the place of frame() in main.js.
   let before = 0, frames = 0, single = false;
   function sandboxFrame(ts) {
+    if (failures >= MOST_FAILURES) return;
     requestAnimationFrame(sandboxFrame);
-    const gap = ts - before;
+    const gap = ts - before, time = clock.next(ts); // the clock of the game, so that motion looks the same
     before = ts;
-    if (Sandbox.busy) { Sandbox.busy(ts); return; }
+    if (Sandbox.busy) Sandbox.busy(ts); else guarded(() => picture(gap, time));
+  }
+  function picture(gap, time) {
+    let moved = o.pause;
     if (skip > 0) {
       skipAhead();
       renderScene();
       Sandbox.panel.skipping(skip * TICK);
-      return;
+      return true;
     }
     const a = realNow();
     if (single) tick(TICK);
-    else if (!o.pause) tick(clamp(gap / 1000, 0.001, 0.05) * o.speed);
+    else if (!o.pause) moved = tick(time * o.speed);
     single = false;
     const b = realNow();
     // WebGL calls are counted on every 20th frame, whose times are left out. Not without the panel, see benchmark.js
@@ -235,6 +236,7 @@
     for (let i = 1; i < o.load; i++) { probe.waitForGpu(); renderScene(); }
     drawLabels();
     Sandbox.panel.frame({ gap, step: b - a, render: c - b, counts });
+    return moved;
   }
 
   // Names of the effects in the gallery, and the scale beside a model
@@ -321,6 +323,12 @@
     const { wrap, asVisual } = Sandbox;
     window.frame = () => {}; // sandboxFrame() starts with the first scene, see open()
     for (const name of ["spawnParticles", "renderScene"]) wrap(name, asVisual);
+    wrap("stepGameplay", (game) => (dt) => {
+      if (SCENES[o.scene].live) SCENES[o.scene].live(live);
+      live += dt;
+      game(dt);
+    });
+    wrap("hitPause", (game) => (...args) => { if (!Sandbox.busy) game(...args); }); // every picture of the benchmark takes a step
     wrap("placeCamera", (game) => () => { if (focus) placeSandboxCamera(); else game(); });
     wrap("mat4Perspective", (game) => (out, ...args) => { game(out, ...args); makeRoom(out); return out; });
     wrap("hurtPlayer", (game) => (dmg) => { if (!o.god) game(dmg); });
@@ -337,6 +345,7 @@
     wrap("showNote", () => Sandbox.panel.problem); // the panel would cover it
     // The pause button of the HUD and Esc open the pause screen only while the game has the controls
     wrap("setModeUI", (game) => (mode) => { if (mode === "pause" && !o.play) set({ pause: !o.pause }); else game(mode); });
+    wrap("pauseRun", (game) => () => { if (o.play) game(); }); // scenes go on in the background
     // The HUD and the pause screen have buttons for graphics and sound, too
     document.addEventListener("click", (e) => {
       // Not e.target.closest(): the sound button has already replaced its picture, which was the target
@@ -393,6 +402,7 @@
     });
     Sandbox.ready = true;
     if (o.bench) Sandbox.panel.runBench(o.bench);
+    clock.next(realNow()); // loading was no part of the scene
     requestAnimationFrame(sandboxFrame);
   }
 }

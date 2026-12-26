@@ -5,8 +5,25 @@
 const keys = {};
 const inputState = { joyX: 0, joyY: 0, slideHeld: false, jumpQueue: 0 };
 
+/* A short press can begin and end before the game takes its next step. It must not get lost, so letting go waits until a step
+   has seen the press. `id`: the code of a key, or "slide" for the button. */
+const unread = new Set();    // pressed since the last step
+const letGoLater = new Map(); // id -> function
+function pressed(id) { unread.add(id); letGoLater.delete(id); }
+function released(id, letGo) {
+  if (appMode === "play" && unread.has(id)) letGoLater.set(id, letGo); else letGo();
+}
+// Called by every step after it has read keys and inputState.
+function inputWasRead() {
+  unread.clear();
+  if (!letGoLater.size) return;
+  for (const letGo of letGoLater.values()) letGo();
+  letGoLater.clear();
+}
+
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
+  if (!e.repeat) pressed(e.code);
   if (appMode === "play") {
     if (e.code === "Space") { e.preventDefault(); inputState.jumpQueue = 0.14; }
     if (e.code === "KeyP" || e.code === "Escape") setModeUI("pause");
@@ -18,14 +35,13 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "KeyP" || e.code === "Escape") setModeUI("play");
   }
 });
-window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+window.addEventListener("keyup", (e) => { released(e.code, () => { keys[e.code] = false; }); });
 
 // Suppress browser long-press menus, selection, and pinch/callout gestures during gameplay
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 window.addEventListener("selectstart", (e) => e.preventDefault());
 window.addEventListener("dragstart", (e) => e.preventDefault());
 window.addEventListener("wheel", (e) => { if (e.ctrlKey || appMode === "play") e.preventDefault(); }, { passive: false });
-document.addEventListener("visibilitychange", () => { if (document.hidden) resetActiveInputs(); });
 
 // Unified per-pointerId W3C Pointer Events Router (no shared TouchList pruning)
 let joyPtrId = null, joyPtrType = null, joyCx = 0, joyCy = 0, joyLastX = 0, joyLastY = 0;
@@ -150,7 +166,14 @@ function joyEnd() {
   joyResetVisuals();
 }
 
+function slideEnd() {
+  slidePtrId = null;
+  released("slide", () => { inputState.slideHeld = false; });
+  btnSlide.classList.remove("pressed");
+}
+
 function resetActiveInputs() {
+  inputWasRead(); // there will be no step for a while
   inputState.joyX = 0;
   inputState.joyY = 0;
   inputState.slideHeld = false;
@@ -202,6 +225,7 @@ window.addEventListener("pointerdown", (e) => {
     sfx.unlock();
     slidePtrId = e.pointerId;
     inputState.slideHeld = true;
+    pressed("slide");
     btnSlide.classList.add("pressed");
     logTouch(`D#${e.pointerId}(SLD)`);
   } else if (e.clientX < splitX) {
@@ -227,11 +251,7 @@ window.addEventListener("pointermove", (e) => {
   // Mouse-only stuck-button guard (NEVER apply e.buttons check to touch/pen on Android WebView)
   if (e.pointerType === "mouse" && (e.buttons & 1) === 0) {
     if (joyPtrType === "mouse") joyEnd();
-    if (e.pointerId === slidePtrId) {
-      slidePtrId = null;
-      inputState.slideHeld = false;
-      btnSlide.classList.remove("pressed");
-    }
+    if (e.pointerId === slidePtrId) slideEnd();
     if (e.pointerId === camPtrId) camPtrId = null;
     if (e.pointerId === jumpPtrId) {
       jumpPtrId = null;
@@ -301,9 +321,7 @@ function handlePointerEnd(e) {
     logTouch(`${isCancel ? "X" : "U"}#${e.pointerId}(C)`);
   }
   if (e.pointerId === slidePtrId) {
-    slidePtrId = null;
-    inputState.slideHeld = false;
-    btnSlide.classList.remove("pressed");
+    slideEnd();
     logTouch(`${isCancel ? "X" : "U"}#${e.pointerId}(SLD)`);
   }
   if (e.pointerId === jumpPtrId) {
@@ -334,11 +352,7 @@ $("btn-touch-debug").addEventListener("click", () => {
 });
 $("btn-resume").addEventListener("click", () => setModeUI("play"));
 $("btn-pause").addEventListener("click", () => setModeUI(appMode === "pause" ? "play" : "pause"));
-$("btn-cam").addEventListener("click", () => {
-  autoCam = !autoCam;
-  $("btn-cam").textContent = autoCam ? "AUTO" : "FREE";
-  camManualCooldown = 0;
-});
+$("btn-cam").addEventListener("click", () => choose("autoCam", !autoCam));
 $("btn-gfx").addEventListener("click", toggleQuality);
 $("btn-start-gfx").addEventListener("click", toggleQuality);
 $("btn-pause-gfx").addEventListener("click", toggleQuality);

@@ -18,7 +18,12 @@ function useMap(map) {
 }
 
 /* ---------- Ground ---------- */
-function terrainHeight(x, z) { return MAP.height(x, z); }
+function terrainHeight(x, z) {
+  const h = MAP.height(x, z);
+  // Not a number: whatever stands there would vanish without a word, and the whole picture with the hero
+  if (!Number.isFinite(h) && Number.isFinite(x + z)) throw new Error(`map "${MAP.id}": height(${x.toFixed(1)}, ${z.toFixed(1)}) returned ${describe(h)} instead of a number`);
+  return h;
+}
 
 function terrainNormal(x, z) {
   const e = 0.6;

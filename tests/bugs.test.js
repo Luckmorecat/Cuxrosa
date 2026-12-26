@@ -1,5 +1,5 @@
-/* Known bugs, written before their fix. `xfail` marks a test that is expected to fail, with the reason and the
-   failure it must show. When the bug is fixed the runner says so: delete the xfail entry, and the test guards the fix. */
+/* Bugs, written before their fix. `xfail` marks a test that is expected to fail, with the reason and the failure it must
+   show. When the bug is fixed the runner says so: delete the xfail entry, and the test guards the fix. */
 "use strict";
 const assert = require("assert");
 const { countColours } = require("./lib/game.js");
@@ -10,7 +10,6 @@ const slots = (page) => page.evaluate(() => document.getElementById("ui-slots").
 module.exports = [
   {
     name: "bug:king-dies-from-fire",
-    xfail: { reason: "stage 3: killEnemy() replaces G.hazards while updateHazards() is still walking through it", match: /threw: Cannot read properties of undefined/ },
     async run(env) {
       const { page } = await env.open(frozen);
       const out = await page.evaluate(() => {
@@ -30,7 +29,6 @@ module.exports = [
   },
   {
     name: "bug:king-dies-from-thorns",
-    xfail: { reason: "stage 3: same cause as bug:king-dies-from-fire, reached through Spiky Pauldrons", match: /threw: Cannot read properties of undefined/ },
     async run(env) {
       const { page } = await env.open(frozen);
       const out = await page.evaluate(() => {
@@ -49,9 +47,42 @@ module.exports = [
       assert.equal(out, "end true", out);
     },
   },
+  {
+    name: "bug:run-ends-twice",
+    async run(env) {
+      // Win and death in the same step: what happened first counts, the end screen must not change its mind
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        const ends = [], finish = finishRun;
+        window.finishRun = (won) => { ends.push(won); finish(won); };
+        const fight = () => {
+          __T.begin(1);
+          G.spawnTimer = 1e6; G.weapons = {};
+          summonMainBoss();
+          const k = G.enemies[0];
+          k.phase = 3; k.hp = 1; k.state = "stunned"; k.stunTimer = 5;
+          return k;
+        };
+        // Thorns kill the king with the blow that would have killed the hero
+        let king = fight();
+        G.relics.spiky = 1; recomputeStats(G);
+        G.player.hp = 1; G.player.x = king.x + 2; G.player.z = king.z;
+        hurtPlayer(500);
+        const thorns = ends.splice(0).join() + " " + document.getElementById("end-title").textContent.trim();
+        // The hero falls, and later in the step his fire kills the king
+        king = fight();
+        G.player.hp = 1; G.player.invuln = 0;
+        hurtPlayer(500);
+        damageEnemy(king, 999, 0, 0, 0, false);
+        const late = ends.splice(0).join() + " " + document.getElementById("end-title").textContent.trim();
+        return { thorns, late };
+      });
+      assert.match(out.thorns, /^true .*VICTORY/, "thorns: " + out.thorns);
+      assert.match(out.late, /^false .*BONKED/, "killed after the death: " + out.late);
+    },
+  },
   ...[["pow_overcharge", "⚡", 8], ["pow_magnet", "🧲", 6]].map(([kind, icon, secs]) => ({
     name: `bug:${kind.slice(4)}-badge`,
-    xfail: { reason: "stage 3: updateSlotsUI() is not called when a power-up is collected, runs down or ends", match: /badge/ },
     async run(env) {
       const { page } = await env.open(frozen);
       const play = (s) => page.evaluate((n) => { for (let i = 0; i < n; i++) __T.pump(50); }, s * 20); // the real frame loop, 50 ms a frame
@@ -70,7 +101,6 @@ module.exports = [
   })),
   {
     name: "bug:speed-depends-on-frame-rate",
-    xfail: { reason: "stage 3: stepGameplay() gets the raw frame time, so slow phones run farther and jump differently", match: /% (farther|less far)/ },
     async run(env) {
       const { page } = await env.open(frozen);
       const run = (fps) => page.evaluate((f) => {
@@ -93,9 +123,8 @@ module.exports = [
       }
     },
   },
-  ...[["high", false], ["low", true]].map(([quality, broken]) => ({
-    name: `${broken ? "bug" : "rule"}:foe-caps-${quality}`,
-    ...(broken ? { xfail: { reason: "the low graphics setting makes the game easier (caps 20/28); decided: the same 30/46 everywhere", match: /at most 20 foes/ } } : {}),
+  ...["high", "low"].map((quality) => ({
+    name: `rule:foe-caps-${quality}`, // what a device can draw must not decide how hard the game is
     async run(env) {
       const { page } = await env.open(frozen);
       const most = (elapsed) => page.evaluate(([q, el]) => {
@@ -118,7 +147,6 @@ module.exports = [
   })),
   {
     name: "bug:graphics-context-loss",
-    xfail: { reason: "stage 3: no webglcontextlost / webglcontextrestored handling, the picture never comes back", match: /stays lost/ },
     async run(env) {
       const { page } = await env.open();
       await page.evaluate(() => {
@@ -142,7 +170,6 @@ module.exports = [
   },
   {
     name: "bug:settings-forgotten",
-    xfail: { reason: "stage 3: graphics and sound settings are not saved", match: /forgotten/ },
     async run(env) {
       const { page } = await env.open();
       const labels = () => page.evaluate(() => ["btn-start-gfx", "btn-gfx", "btn-start-sfx"].map((id) => document.getElementById(id).textContent).join(" | ") + " | " + engine.quality + " | muted " + sfx.muted);
@@ -156,7 +183,6 @@ module.exports = [
   },
   {
     name: "bug:no-hitstop",
-    xfail: { reason: "stage 3: hitstopTimer is read but never set", match: /never pauses/ },
     async run(env) {
       const { page } = await env.open(frozen);
       const longest = await page.evaluate(() => {

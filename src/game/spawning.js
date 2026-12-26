@@ -68,13 +68,15 @@ function updateTimeline(s) {
   }
 }
 
+// Regular foes on the field at most. The same in every graphics setting: what a device can draw must not decide how hard it gets.
+const MOST_FOES = { normal: 30, finalSwarm: 46 };
+
 function updateSpawner(s, dt) {
   s.spawnTimer -= dt;
   if (s.spawnTimer > 0) return;
   const active = s.enemies.filter(e => !e.dead && !e.isMiniBoss && !e.isMainBoss).length;
   if (!s.mainBossSummoned) {
-    const max = engine.quality === "high" ? (s.finalSwarm ? 46 : 30) : (s.finalSwarm ? 28 : 20);
-    if (active >= max) return;
+    if (active >= (s.finalSwarm ? MOST_FOES.finalSwarm : MOST_FOES.normal)) return;
     spawnWaveFoe();
     const every = MAP.spawnEvery;
     s.spawnTimer = s.finalSwarm ? every.finalSwarm : every.start - (s.elapsed / MAP.duration) * (every.start - every.end);

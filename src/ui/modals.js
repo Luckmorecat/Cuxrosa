@@ -56,7 +56,7 @@ function setModeUI(mode) {
 function startRun(choice) {
   sfx.unlock();
   G = freshState(choice);
-  camYaw = 0; camPitch = 0.44;
+  camYaw = 0; camPitch = 0.44; ahead = 0; hitstopTimer = 0;
   resetActiveInputs();
   updateSlotsUI();
   setModeUI("play");
@@ -67,7 +67,10 @@ function startRun(choice) {
 
 // The same hero and map once more.
 function restartRun() {
-  startRun({ hero: G.hero.id, map: G.map.id });
+  try { startRun({ hero: G.hero.id, map: G.map.id }); } catch (err) {
+    console.error(err);
+    showFatal("The run could not start", describeError(err));
+  }
 }
 
 // Names and numbers of the current hero and map on the start, pause and end screens.

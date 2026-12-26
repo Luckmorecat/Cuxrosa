@@ -15,6 +15,8 @@ function updateWeapons(dt) {
     if (w.cdTimer > 0) continue;
     const effCd = def.cd / (w.spdMult * G.stats.atkSpeedMult * over);
     const shot = { p, count: 1 + G.stats.extraCount, dmg: def.baseDmg * w.dmgMult, airborne: !p.grounded };
-    w.cdTimer = def.fire(w, shot) === false ? 0.2 : effCd;
+    let fired = true;
+    try { fired = def.fire(w, shot); } catch (err) { reportMistake("weapon", def, "fire()", err); }
+    w.cdTimer = fired === false ? 0.2 : effCd;
   }
 }

@@ -7,11 +7,12 @@ let G = null; // current run
 let appMode = "start"; // start | play | upgrade | pause | end
 let bannerTimer = 0;
 let toastTimer = 0;
-let hitstopTimer = 0;
+let hitstopTimer = 0; // seconds without steps that are left, see hitPause()
+let ahead = 0; // seconds from the moment that is drawn to the end of the last step, see advance() in main.js
 let camYaw = 0; // camera orbits behind player; 0 looks toward -Z
 let camPitch = 0.44;
 let camDist = 17.5;
-let autoCam = Boolean((window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || (navigator.maxTouchPoints > 0));
+let autoCam = false; // turns with the hero, see settings.js
 let camManualCooldown = 0;
 let shakeAmt = 0;
 let menuTime = 0;
@@ -44,6 +45,7 @@ function freshState(choice) {
     overchargeTimer: 0,
     magnetTimer: 0,
     portalProgress: 0,
+    nextHitPause: 0, // `elapsed` from which on a smaller moment may stop the game again
     player: {
       x: map.spawn.x, y: terrainHeight(map.spawn.x, map.spawn.z), z: map.spawn.z,
       vx: 0, vy: 0, vz: 0,
