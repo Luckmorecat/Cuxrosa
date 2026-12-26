@@ -1,0 +1,86 @@
+{
+ "parts": [
+{"name": "xp",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 12","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"85.7143%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 12","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"85.7143%","pips":"2/0","button":"","boss":""}]},
+{"name": "gold",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 15","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"25 / 100","ui-gold":"🪙 15","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""}]},
+{"name": "heart",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"45 / 100","ui-gold":"🪙 3","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"47 / 100","ui-gold":"🪙 3","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""}]},
+{"name": "pow_magnet",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "0.12 banner show shrine: 🧲 MAGNET ACTIVE!",
+  "4.28 LEVEL 2 UP! weapon/lightning/common/new \"Lightning Rod: NEW! Calls jagged sky bolts onto enemies with AoE zap.\" ; weapon/firestaff/uncommon/new \"Firestaff: NEW! Launches explosive fireballs at the nearest foe.\" ; weapon/banana/uncommon/new \"Bananarang: NEW! Piercing golden boomerang that curves back to you.\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 2","ui-hp-text":"23 / 100","ui-gold":"🪙 9","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⚡ 1🧲 2s","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"16.129%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 2","ui-hp-text":"25 / 100","ui-gold":"🪙 9","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⚡ 1🧲 2s","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"16.129%","pips":"2/0","button":"","boss":""}]},
+{"name": "pow_overcharge",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "0.12 banner show shrine: ⚡ OVERCHARGE (2× ATK SPEED)!",
+  "4.95 LEVEL 2 UP! weapon/aura/common/new \"Bonk Aura: NEW! Pulsing damage & slow field around Sir Bonk.\" ; weapon/lightning/common/new \"Lightning Rod: NEW! Calls jagged sky bolts onto enemies with AoE zap.\" ; tome/luck/common/new \"Luck Tome: NEW! +10% Crit Chance & better rarity odds. (1×)\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 2","ui-hp-text":"23 / 100","ui-gold":"🪙 3","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💫 1⚡ 4s","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"1.6129%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 2","ui-hp-text":"100 / 100","ui-gold":"🪙 3","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💫 1⚡ 4s","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"1.6129%","pips":"2/0","button":"","boss":""}]},
+{"name": "pow_nuke",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "0.12 banner show danger: 💥 MEGA BONK NUKE!"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"43 / 100","ui-gold":"🪙 3","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"45 / 100","ui-gold":"🪙 3","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""}]},
+{"name": "pow_meat",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"63 / 100","ui-gold":"🪙 19","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"66 / 100","ui-gold":"🪙 19","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""}]},
+{"name": "pots",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "3.18 LEVEL 2 UP! weapon/sword/common \"Bonk Sword: Lv 1 → 2: +24% Dmg, +10% Speed/Size\" ; tome/agility/uncommon/new \"Agility Tome: NEW! +12% Move Speed & Jump Power. (1.30×)\" ; weapon/lightning/common/new \"Lightning Rod: NEW! Calls jagged sky bolts onto enemies with AoE zap.\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":1,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:59","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 17","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 34","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 2","ui-hp-text":"100 / 100","ui-gold":"🪙 34","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 2","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"1.6129%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 2","ui-hp-text":"100 / 100","ui-gold":"🪙 34","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 2","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"30.6452%","pips":"2/0","button":"active: CHEST (25g)","boss":""}]},
+{"name": "gem-merge",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":1,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:59","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""}]}
+ ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "cuxrosa",
+  "private": true,
+  "description": "Test scripts only. The game itself has no dependencies and no build step.",
+  "scripts": {
+    "test": "node tests/run.js",
+    "shots": "node tests/shots.js"
+  }
+}

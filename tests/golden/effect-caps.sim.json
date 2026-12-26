@@ -1,0 +1,33 @@
+{
+ "sections": ["world","env","player","weapons","tomes","tomePower","relics","shrineBonus","stats","foes","projectiles","hazards","gems","shrines","altars","chests","pots"],
+ "fields": {
+  "world": ["elapsed","timeLeft","finalSwarm","swarmWave","level","xp","xpNext","pendingLevelUps","gold","kills","chestOpened","miniBossesDefeated","mini1Spawned","mini2Spawned","mainBossSummoned","mainBossDefeated","overchargeTimer","magnetTimer","portalProgress","spawnTimer","slideFireTimer"],
+  "env": ["mode","camYaw","camManualCooldown","hitstopTimer","jumpQueue","interact","randomCalls"],
+  "player": ["x","y","z","vx","vy","vz","yaw","hp","shield","shieldDelay","grounded","coyote","jumpsLeft","sliding","slideTime","slideCd","slideDx","slideDz","invuln","walkPhase","radius"],
+  "weapons": ["id","lvl","dmgMult","spdMult","sizeMult","cdTimer"],
+  "tomes": ["k","v"],
+  "tomePower": ["k","v"],
+  "relics": ["k","v"],
+  "shrineBonus": ["k","v"],
+  "stats": ["k","v"],
+  "foes": ["type","x","z","hp","maxHp","dmg","speed","yaw","state","atkCd","elite","phase","shielded"],
+  "projectiles": ["kind","fromPlayer","x","y","z","vx","vz","dmg","splash","life","r","airborne","dirX","dirZ","speed","age","maxAge","size","hitSet"],
+  "hazards": ["kind","x","y","z","r","maxR","speed","dmg","hit","life","maxLife","delay","ang","len","width","tick"],
+  "gems": ["kind","val","x","y","z","vy","bob","magneted"],
+  "shrines": ["progress","used"],
+  "altars": ["x","z","r","progress","done"],
+  "chests": ["free","opened"],
+  "pots": ["left"]
+ },
+ "parts": [
+{"name": "overflow",
+ "hash": [
+  "eec55f e7a6fe 967fe2 073eab 000000 000000 000000 000000 faac15 ff17cb 000000 000000 000000 8c4891 000000 7d0153 6997d4",
+  "a48d9e e27539 f94086 c6a40c 000000 000000 000000 000000 5d659d 78d92d 000000 000000 000000 030f24 000000 a07ecc c2d347"],
+ "cp": [
+  {"t":0,"world":[[0,300,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,0.6]],"env":[["play",0,0,0,0,0,440]],"player":[[0,0,0,0,0,0,3.14,100,0,0,1,0.12,2,0,0,0,0,0,0,0,0.72]],"weapons":[["sword",1,1,1,1,0.35]],"stats":[["damageMult",1],["atkSpeedMult",1],["sizeMult",1],["extraCount"],["moveSpeed",12.5],["jumpPower",15.2],["maxJumps",2],["armor"],["critChance",0.08],["critDmg",1.8],["luck"],["pickupRadius",5.4],["maxHp",100],["maxShield"],["hpRegen",0.5],["aerialBonus",1],["lifesteal"],["knockMult",1],["rewardMult",1],["thorns"],["slideMult",1],["slideFire"]],"shrines":[[],[],[],[]],"chests":[[],[],[],[],[],[]],"pots":[[24]]},
+  {"t":1,"world":[[1,299,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,0.95]],"env":[["play",0,0,0,0,0,445]],"player":"=","weapons":[["sword",1,1,1,1,0.32]],"stats":"=","foes":[["goblin",-0.62,-26.99,32,32,9,8.4,0.02,"chase",1.9]],"shrines":"=","chests":"=","pots":"="},
+  {"t":2,"world":[[2,298,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,1.29]],"env":[["play",0,0,0,0,0,450]],"player":"=","weapons":[["sword",1,1,1,1,0.27]],"stats":"=","foes":[["goblin",-0.43,-18.68,32,32,9,8.4,0.02,"chase",1.9],["archer",36.23,2.66,40,40,12,6.8,-1.64,"chase",1.84]],"shrines":"=","chests":"=","pots":"="}],
+ "map": "2b3ac811"}
+ ]
+}

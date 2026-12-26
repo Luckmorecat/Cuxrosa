@@ -1,0 +1,105 @@
+{
+ "sections": [
+  "feel",
+  "sounds",
+  "foeLooks",
+  "slashes",
+  "bolts",
+  "floats",
+  "particles",
+  "spin"
+ ],
+ "fields": {
+  "feel": [
+   "shakeAmt",
+   "bannerTimer",
+   "toastTimer",
+   "squashY",
+   "flash",
+   "auraPulse"
+  ],
+  "sounds": [
+   "k",
+   "v"
+  ],
+  "foeLooks": [
+   "name",
+   "elite",
+   "mesh",
+   "scale",
+   "hTop",
+   "pCol",
+   "radius",
+   "xp",
+   "gold"
+  ],
+  "slashes": [
+   "x",
+   "y",
+   "z",
+   "yaw",
+   "range",
+   "life",
+   "maxLife"
+  ],
+  "bolts": [
+   "x",
+   "y",
+   "z",
+   "life",
+   "maxLife"
+  ],
+  "floats": [
+   "text",
+   "color",
+   "big"
+  ],
+  "particles": [
+   "count",
+   "x"
+  ],
+  "spin": []
+ },
+ "parts": [
+  {
+   "name": "overrun",
+   "hash": [
+    "8b60a4 000000 ab3a1f 000000 000000 000000 000000 000000",
+    "e8c3a3 000000 abaa68 000000 000000 000000 000000 000000",
+    "c84800 000000 f043bb 000000 000000 000000 000000 000000",
+    "590b0a 65b1e1 3972b0 000000 000000 ba79d6 000000 000000",
+    "005953 2ece19 09b2e5 000000 000000 db1a6a 000000 000000",
+    "cd037a 88c44a 14706f 000000 000000 b52ed1 000000 000000",
+    "ee0ed7 6d5211 d8c562 000000 000000 602457 000000 ff66c7",
+    "33156a 3da9d2 c50d75 000000 000000 648247 000000 9be4b9",
+    "81b63a c45713 6e42a4 000000 000000 5869a2 000000 04b015",
+    "28c67b 6d94fd e2f992 000000 000000 65acd2 000000 cdd106",
+    "0c6c46 8978ac 9cf539 000000 000000 905c1b 000000 53106a"
+   ],
+   "cp": [
+    {"t":0,"feel":[[0,2.6,0,1]],"particles":[[]]},
+    {"t":5,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["hurt",2]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Bone Archer",0,"archer",0.96,1.92,"0.92,0.92,0.88",0.75,14,6]],"floats":[["-9","#f87171",1]],"particles":"="},
+    {"t":10,"feel":"=","sounds":[["hurt",11]],"foeLooks":"=","floats":"=","particles":"="},
+    {"t":10.233333333333333,"feel":[[0.45,2.6,0,1,0.16]],"sounds":[["hurt",12],["gameover",1]],"foeLooks":"=","floats":[["-9","#f87171",1],["-9","#f87171",1]],"particles":"="}
+   ]
+  },
+  {
+   "name": "beaten-by-king",
+   "hash": [
+    "714ed4 98fc68 bea61b 371706 000000 000000 000000 000000",
+    "f1977d 1f45c8 8bd59a 786372 000000 000000 000000 000000",
+    "c69dbf af53e5 aeeada bd1803 000000 55ace4 000000 000000",
+    "bbc868 dff3d2 b6af0e d4d30e 000000 946186 000000 000000",
+    "f398b1 2ec465 c5a870 9d56bb 000000 0be069 000000 fa81a7",
+    "ef8a32 d739e6 d20c48 6c236e 000000 bd1533 83f1db 3d96a6",
+    "8831d7 633131 b2837c de2c47 000000 d44e49 498663 2a2744",
+    "97f693 4547f9 29b02e d2e495 000000 221ac4 7e8da9 70616d"
+   ],
+   "cp": [
+    {"t":0,"feel":[[1,3.2,0,1]],"sounds":[["bossRoar",1]],"foeLooks":[["The Obsidian King",0,"mainBoss",1.28,7.4,"0.96,0.52,0.12",2.5,500,300]],"particles":[[]]},
+    {"t":5,"feel":[[0.45,3.2,0,1,0.16]],"sounds":[["bossRoar",1],["slash",5],["hit",2],["hurt",4]],"foeLooks":[["The Obsidian King",0,"mainBoss",1.28,7.4,"0.96,0.52,0.12",2.5,500,300],["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4]],"floats":[["-9","#f87171",1],["-9","#f87171",1]],"particles":"="},
+    {"t":7.233333333333333,"feel":"=","sounds":[["bossRoar",1],["slash",8],["hit",5],["hurt",6],["crit",1],["xp",1],["gameover",1]],"foeLooks":"=","floats":[["-28","#f87171",1],["24","#f8fafc"],["-28","#f87171",1]],"particles":"="}
+   ]
+  }
+ ]
+}

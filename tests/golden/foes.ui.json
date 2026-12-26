@@ -1,0 +1,143 @@
+{
+ "parts": [
+{"name": "goblin",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"57 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"50 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"52 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:48","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"active: CHEST (25g)","boss":""},
+  {"t":14,"ui-lvl":"LV 1","ui-hp-text":"53 / 100","ui-gold":"🪙 0","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:46","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
+{"name": "goblin-elite",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "12.02 banner show shrine: 👑 Elite dropped a FREE Golden Chest!"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"42 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:48","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":14,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:46","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
+{"name": "archer",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"77 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"43 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"89 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:48","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":14,"ui-lvl":"LV 1","ui-hp-text":"90 / 100","ui-gold":"🪙 6","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:46","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"40%","pips":"2/1","button":"","boss":""}]},
+{"name": "archer-elite",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "12.02 banner show shrine: 👑 Elite dropped a FREE Golden Chest!",
+  "12.95 LEVEL 2 UP! tome/size/common/new \"Size Tome: NEW! +16% Attack Size & AoE. (1×)\" ; weapon/firestaff/common/new \"Firestaff: NEW! Launches explosive fireballs at the nearest foe.\" ; tome/might/common/new \"Might Tome: NEW! +18% Damage to all weapons. (1×)\" => 0",
+  "13.37 LEVEL 3 UP! tome/vitality/uncommon/new \"Vitality Tome: NEW! +25 Max HP, +1.2 HP/s Regen & heal 25. (1.30×)\" ; weapon/lightning/uncommon/new \"Lightning Rod: NEW! Calls jagged sky bolts onto enemies with AoE zap.\" ; tome/haste/common/new \"Haste Tome: NEW! +14% Attack Speed. (1×)\" => 1",
+  "13.53 toast show: 🥾 GOLDEN: Springy Boots - +1 Extra Jump & +15% Airborne Damage."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"69 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"55 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"57 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:48","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":14,"ui-lvl":"LV 3","ui-hp-text":"58 / 100","ui-gold":"🪙 36","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚡ 1📐 1","timer-box":"04:46","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"5.10204%","pips":"3/1","button":"","boss":""}]},
+{"name": "golem",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast show: 🥾 GOLDEN: Springy Boots - +1 Extra Jump & +15% Airborne Damage."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"82 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"84 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:48","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":14,"ui-lvl":"LV 1","ui-hp-text":"85 / 100","ui-gold":"🪙 0","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:46","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
+{"name": "golem-elite",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast show: 🥾 GOLDEN: Springy Boots - +1 Extra Jump & +15% Airborne Damage.",
+  "12.02 banner show shrine: 👑 Elite dropped a FREE Golden Chest!"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"47 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:48","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":14,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"5","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:46","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
+{"name": "mini-boss-1",
+ "log": [
+  "0.02 banner show danger: ⚠ MINI-BOSS: GROMMASH THE IRON BOAR!",
+  "0.02 toast show: 🥾 GOLDEN: Springy Boots - +1 Extra Jump & +15% Airborne Damage.",
+  "30.02 banner show shrine: ☠ Grommash the Iron Boar Defeated! FREE Golden Chest!"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"80 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"active: CHEST (25g)","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":16,"ui-lvl":"LV 1","ui-hp-text":"62 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:44","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":24,"ui-lvl":"LV 1","ui-hp-text":"44 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:36","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"active: CHEST (25g)","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":32,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:28","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
+{"name": "mini-boss-2",
+ "log": [
+  "0.02 banner show danger: ⚠ MINI-BOSS: PYRO-LICH VEX!",
+  "0.02 toast show: 🥾 GOLDEN: Springy Boots - +1 Extra Jump & +15% Airborne Damage.",
+  "30.02 banner show shrine: ☠ Pyro-Lich Vex Defeated! FREE Golden Chest!",
+  "30.90 LEVEL 3 UP! tome/luck/uncommon/new \"Luck Tome: NEW! +10% Crit Chance & better rarity odds. (1.30×)\" ; weapon/banana/uncommon/new \"Bananarang: NEW! Piercing golden boomerang that curves back to you.\" ; tome/haste/common/new \"Haste Tome: NEW! +14% Attack Speed. (1×)\" => 0",
+  "30.92 LEVEL 3 UP! tome/might/common/new \"Might Tome: NEW! +18% Damage to all weapons. (1×)\" ; tome/size/common/new \"Size Tome: NEW! +16% Attack Size & AoE. (1×)\" ; tome/luck/rare \"Luck Tome: Lv 1 → 2: +10% Crit Chance & better rarity odds. (1.65×)\" => 1",
+  "31.08 toast show: ✨ GOLDEN: Lucky Clover - +15% Luck & +20% Gold / XP gain."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 100% | "},
+  {"t":8,"ui-lvl":"LV 1","ui-hp-text":"93 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 100% | "},
+  {"t":16,"ui-lvl":"LV 1","ui-hp-text":"97 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:44","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 100% | "},
+  {"t":24,"ui-lvl":"LV 1","ui-hp-text":"83 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:36","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"active: CHEST (25g)","boss":"PYRO-LICH VEX | MINI-BOSS | 100% | "},
+  {"t":32,"ui-lvl":"LV 3","ui-hp-text":"87 / 100","ui-gold":"🪙 180","ui-kills-num":"7","ui-chest-cost":"📦 25g","ui-slots":"🍀 1📐 1","timer-box":"04:28","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"94.898%","pips":"2/1","button":"","boss":""}]},
+{"name": "king-phase-1",
+ "log": [
+  "0.02 banner show danger: 👑 THE OBSIDIAN KING AWAKENS!",
+  "0.02 toast show: ✨ GOLDEN: Lucky Clover - +15% Luck & +20% Gold / XP gain."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"75 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"53 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+  {"t":15,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:45","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+  {"t":20,"ui-lvl":"LV 1","ui-hp-text":"51 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:40","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+  {"t":25,"ui-lvl":"LV 1","ui-hp-text":"73 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:35","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+  {"t":26,"ui-lvl":"LV 1","ui-hp-text":"73 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:34","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "}]},
+{"name": "king-phase-2",
+ "log": [
+  "0.02 banner show danger: 👑 THE OBSIDIAN KING AWAKENS!",
+  "0.02 toast show: ✨ GOLDEN: Lucky Clover - +15% Luck & +20% Gold / XP gain."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"75 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"77 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "},
+  {"t":15,"ui-lvl":"LV 1","ui-hp-text":"52 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:45","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "},
+  {"t":20,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:40","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "},
+  {"t":25,"ui-lvl":"LV 1","ui-hp-text":"50 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:35","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "},
+  {"t":26,"ui-lvl":"LV 1","ui-hp-text":"50 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:34","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 2 | 100% | "}]},
+{"name": "king-phase-3",
+ "log": [
+  "0.02 banner show danger: 👑 THE OBSIDIAN KING AWAKENS!",
+  "0.02 toast show: ✨ GOLDEN: Lucky Clover - +15% Luck & +20% Gold / XP gain.",
+  "7.20 toast show: 🫧 Aegis Bubble - +30 Regenerating Shield."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 31","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"78 / 100 (+30)","ui-gold":"🪙 6","ui-kills-num":"0","ui-chest-cost":"📦 45g","ui-slots":"","timer-box":"04:50","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "},
+  {"t":15,"ui-lvl":"LV 1","ui-hp-text":"63 / 100","ui-gold":"🪙 6","ui-kills-num":"0","ui-chest-cost":"📦 45g","ui-slots":"","timer-box":"04:45","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "},
+  {"t":20,"ui-lvl":"LV 1","ui-hp-text":"65 / 100 (+12)","ui-gold":"🪙 6","ui-kills-num":"0","ui-chest-cost":"📦 45g","ui-slots":"","timer-box":"04:40","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "},
+  {"t":25,"ui-lvl":"LV 1","ui-hp-text":"100 / 100 (+3)","ui-gold":"🪙 6","ui-kills-num":"0","ui-chest-cost":"📦 45g","ui-slots":"","timer-box":"04:35","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "},
+  {"t":26,"ui-lvl":"LV 1","ui-hp-text":"100 / 100 (+11)","ui-gold":"🪙 6","ui-kills-num":"0","ui-chest-cost":"📦 45g","ui-slots":"","timer-box":"04:34","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 3 | 100% | "}]},
+{"name": "recycled",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast show: 🫧 Aegis Bubble - +30 Regenerating Shield."],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":1,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:59","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"92 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":5,"ui-lvl":"LV 1","ui-hp-text":"74 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""}]}
+ ]
+}

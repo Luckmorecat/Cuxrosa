@@ -1,0 +1,81 @@
+/* Finds Playwright and the game, opens pages. Shared by run.js and shots.js. */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const { pathToFileURL } = require("url");
+
+const LIB = __dirname;
+
+function loadPlaywright() {
+  for (const name of ["playwright", "playwright-core", "@playwright/test"]) {
+    try { return require(name); } catch (err) { if (err.code !== "MODULE_NOT_FOUND") throw err; }
+  }
+  console.error([
+    "The tests need Playwright, which was not found.",
+    "  - installed globally?  NODE_PATH=\"$(npm root -g)\" node tests/run.js",
+    "  - not installed?       npm install -g playwright && npx playwright install chromium",
+    "The game itself does not need it.",
+  ].join("\n"));
+  process.exit(2);
+}
+
+// --game <index.html or folder>, else CUXROSA_GAME, else this repository.
+function resolveGame(flag) {
+  const given = flag || process.env.CUXROSA_GAME || path.join(LIB, "..", "..");
+  let file = path.resolve(given);
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+  if (!fs.existsSync(file)) { console.error(`Game not found: ${file}`); process.exit(2); }
+  return file;
+}
+
+async function launch() {
+  const { chromium } = loadPlaywright();
+  try {
+    // Software WebGL, so results do not depend on the machine's graphics card.
+    return await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  } catch (err) {
+    console.error("Chromium did not start. If it is missing: npx playwright install chromium\n" + err.message.split("\n")[0]);
+    process.exit(2);
+  }
+}
+
+/* Opens the game in a fresh context. Options:
+   frozen   replace randomness, clock and frame loop (freeze.js) and add the harness; nothing moves by itself
+   url      open this address instead of the file
+   context  extra Playwright context options (viewport, hasTouch...)
+   `errors` collects console errors, exceptions, failed and off-site requests. */
+async function openGame(browser, gameFile, { frozen = false, url, context: ctxOpts = {} } = {}) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const address = url || pathToFileURL(gameFile).href;
+  const errors = [];
+  page.on("pageerror", (e) => errors.push("exception: " + e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+  page.on("requestfailed", (r) => errors.push("request failed: " + r.url()));
+  page.on("request", (r) => {
+    const home = url ? new URL(url).origin : "file://";
+    if (!r.url().startsWith(home) && !/^(data|blob):/.test(r.url())) errors.push("off-site request: " + r.url());
+  });
+  if (frozen) await page.addInitScript({ path: path.join(LIB, "freeze.js") });
+  await page.goto(address);
+  if (frozen) {
+    for (const f of ["harness.js", "scenarios.js", "scenes.js"]) await page.addScriptTag({ path: path.join(LIB, f) });
+    if (errors.length) { await context.close(); throw new Error("the game did not load cleanly:\n" + errors.join("\n")); }
+  }
+  return { page, context, errors, close: () => context.close() };
+}
+
+// Draws one frame and counts its different colours. A blank or broken scene has only a handful, a good one 1000+.
+// Reads the pixels in the same task as the drawing, so it does not need preserveDrawingBuffer.
+const countColours = (page) => page.evaluate(() => {
+  renderScene();
+  const gl = engine.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const seen = new Set();
+  for (let i = 0; i < px.length; i += 4 * 7) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
+  return seen.size;
+});
+
+module.exports = { resolveGame, launch, openGame, countColours };

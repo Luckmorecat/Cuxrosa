@@ -1,0 +1,31 @@
+{
+ "parts": [
+  {
+   "name": "overrun",
+   "log": [
+    "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+    "0.02 toast : 🎁 Relic - Effect",
+    "10.23 END 💀 BONKED! | Sir Bonk fell in battle — try another build! | 00:10 | 1 | 0 | 0 | 0 / 2 | Unchallenged"
+   ],
+   "cp": [
+    {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+    {"t":5,"ui-lvl":"LV 1","ui-hp-text":"83 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+    {"t":10,"ui-lvl":"LV 1","ui-hp-text":"5 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:50","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+    {"t":10.233333333333333,"ui-lvl":"LV 1","ui-hp-text":"0 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:49","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""}
+   ]
+  },
+  {
+   "name": "beaten-by-king",
+   "log": [
+    "0.02 banner show danger: 👑 THE OBSIDIAN KING AWAKENS!",
+    "0.02 toast : 🎁 Relic - Effect",
+    "7.23 END 💀 BONKED! | Sir Bonk fell in battle — try another build! | 00:07 | 1 | 1 | 0 | 0 / 2 | Alive"
+   ],
+   "cp": [
+    {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 100% | "},
+    {"t":5,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:55","wave-label":"BOSS ARENA","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 99.5% | "},
+    {"t":7.233333333333333,"ui-lvl":"LV 1","ui-hp-text":"0 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:52","wave-label":"BOSS ARENA","timerClass":"","xp":"28.5714%","pips":"2/0","button":"","boss":"THE OBSIDIAN KING | PHASE 1 | 98% | "}
+   ]
+  }
+ ]
+}

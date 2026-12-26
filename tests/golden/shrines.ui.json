@@ -1,0 +1,65 @@
+{
+ "parts": [
+{"name": "s_jump",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "6.60 SHRINE BLESSING! shrine/s_crit/rare \"Sharp Edge: +15% Crit Chance & +25% Crit Damage.\" ; shrine/s_heal/rare \"Vital Spring: Restore 45% HP & gain +20 Max HP.\" ; shrine/s_weapon/rare \"Forge Blessing: Free upgrade to a random equipped weapon!\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"77 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"61 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/0","button":"","boss":""},
+  {"t":9,"ui-lvl":"LV 1","ui-hp-text":"62 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:51","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"3/3","button":"","boss":""}]},
+{"name": "s_heal",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "3.52 SHRINE BLESSING! shrine/s_speed/rare \"Windstrider: +20% Move Speed & Slide Power.\" ; shrine/s_crit/rare \"Sharp Edge: +15% Crit Chance & +25% Crit Damage.\" ; shrine/s_magnet/rare \"Greedy Aura: +35% Pickup Range & +20% Gold.\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"113 / 120","ui-gold":"🪙 4","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/0","button":"","boss":""},
+  {"t":9,"ui-lvl":"LV 1","ui-hp-text":"114 / 120","ui-gold":"🪙 4","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:51","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/2","button":"","boss":""}]},
+{"name": "s_speed",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "3.52 SHRINE BLESSING! shrine/s_magnet/rare \"Greedy Aura: +35% Pickup Range & +20% Gold.\" ; shrine/s_speed/rare \"Windstrider: +20% Move Speed & Slide Power.\" ; shrine/s_weapon/rare \"Forge Blessing: Free upgrade to a random equipped weapon!\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"84 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":9,"ui-lvl":"LV 1","ui-hp-text":"85 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:51","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/2","button":"","boss":""}]},
+{"name": "s_crit",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "3.52 SHRINE BLESSING! shrine/s_speed/rare \"Windstrider: +20% Move Speed & Slide Power.\" ; shrine/s_weapon/rare \"Forge Blessing: Free upgrade to a random equipped weapon!\" ; shrine/s_crit/rare \"Sharp Edge: +15% Crit Chance & +25% Crit Damage.\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"84 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/0","button":"","boss":""},
+  {"t":9,"ui-lvl":"LV 1","ui-hp-text":"85 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:51","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/2","button":"","boss":""}]},
+{"name": "s_magnet",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "3.52 SHRINE BLESSING! shrine/s_crit/rare \"Sharp Edge: +15% Crit Chance & +25% Crit Damage.\" ; shrine/s_heal/rare \"Vital Spring: Restore 45% HP & gain +20 Max HP.\" ; shrine/s_weapon/rare \"Forge Blessing: Free upgrade to a random equipped weapon!\" => 0"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"84 / 100","ui-gold":"🪙 5","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"34.2857%","pips":"2/0","button":"","boss":""},
+  {"t":9,"ui-lvl":"LV 1","ui-hp-text":"85 / 100","ui-gold":"🪙 15","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:51","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"34.2857%","pips":"2/2","button":"","boss":""}]},
+{"name": "s_weapon",
+ "log": [
+  "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
+  "0.02 toast : 🎁 Relic - Effect",
+  "3.52 SHRINE BLESSING! shrine/s_weapon/rare \"Forge Blessing: Free upgrade to a random equipped weapon!\" ; shrine/s_speed/rare \"Windstrider: +20% Move Speed & Slide Power.\" ; shrine/s_crit/rare \"Sharp Edge: +15% Crit Chance & +25% Crit Damage.\" => 0",
+  "3.53 banner show shrine: 🔥 Firestaff Lv 2!"],
+ "cp": [
+  {"t":0,"ui-lvl":"LV 1","ui-hp-text":"40 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":3,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 1","timer-box":"04:57","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"84 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 2","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""},
+  {"t":9,"ui-lvl":"LV 1","ui-hp-text":"85 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🔥 2","timer-box":"04:51","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/2","button":"","boss":""}]}
+ ]
+}

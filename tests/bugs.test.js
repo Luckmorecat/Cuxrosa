@@ -1,0 +1,191 @@
+/* Known bugs, written before their fix. `xfail` marks a test that is expected to fail, with the reason and the
+   failure it must show. When the bug is fixed the runner says so: delete the xfail entry, and the test guards the fix. */
+"use strict";
+const assert = require("assert");
+const { countColours } = require("./lib/game.js");
+
+const frozen = { frozen: true };
+const slots = (page) => page.evaluate(() => document.getElementById("ui-slots").textContent);
+
+module.exports = [
+  {
+    name: "bug:king-dies-from-fire",
+    xfail: { reason: "stage 3: killEnemy() replaces G.hazards while updateHazards() is still walking through it", match: /threw: Cannot read properties of undefined/ },
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        __T.begin(1);
+        G.spawnTimer = 1e6; G.weapons = {};
+        G.player.x = PORTAL_X; G.player.z = PORTAL_Z + 25;
+        summonMainBoss();
+        const k = G.enemies[0];
+        k.phase = 3; k.hp = 1;
+        const blast = () => ({ kind: "blast", x: 0, y: 0, z: 0, r: 1, life: 5, maxLife: 5 });
+        G.hazards.push(blast(), blast(), { kind: "firepatch", x: k.x, y: k.y, z: k.z, r: 3, life: 1, maxLife: 1, tick: 0 });
+        try { stepGameplay(1 / 60); } catch (e) { return "threw: " + e.message; }
+        return appMode + " " + G.mainBossDefeated;
+      });
+      assert.equal(out, "end true", out);
+    },
+  },
+  {
+    name: "bug:king-dies-from-thorns",
+    xfail: { reason: "stage 3: same cause as bug:king-dies-from-fire, reached through Spiky Pauldrons", match: /threw: Cannot read properties of undefined/ },
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        __T.begin(1);
+        G.spawnTimer = 1e6; G.weapons = {};
+        G.relics.spiky = 1; recomputeStats(G);
+        G.player.x = PORTAL_X; G.player.z = PORTAL_Z + 8; G.player.y = terrainHeight(G.player.x, G.player.z);
+        summonMainBoss();
+        const k = G.enemies[0], p = G.player;
+        k.phase = 3; k.hp = 1; k.state = "stunned"; k.stunTimer = 5;
+        const blast = () => ({ kind: "blast", x: 0, y: 0, z: 0, r: 1, life: 5, maxLife: 5 });
+        G.hazards.push(blast(), blast(), { kind: "meteor", x: p.x, y: p.y, z: p.z, r: 4, life: 0.001, maxLife: 1, dmg: 10 });
+        try { stepGameplay(1 / 60); } catch (e) { return "threw: " + e.message; }
+        return appMode + " " + G.mainBossDefeated;
+      });
+      assert.equal(out, "end true", out);
+    },
+  },
+  ...[["pow_overcharge", "⚡", 8], ["pow_magnet", "🧲", 6]].map(([kind, icon, secs]) => ({
+    name: `bug:${kind.slice(4)}-badge`,
+    xfail: { reason: "stage 3: updateSlotsUI() is not called when a power-up is collected, runs down or ends", match: /badge/ },
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const play = (s) => page.evaluate((n) => { for (let i = 0; i < n; i++) __T.pump(50); }, s * 20); // the real frame loop, 50 ms a frame
+      await page.evaluate((k) => {
+        __T.begin(1); __T.pump(0);
+        G.spawnTimer = 1e6; G.weapons = {}; G.pots = []; G.shrines = []; G.chests = [];
+        G.gems = [{ kind: k, val: 1, x: G.player.x, y: G.player.y, z: G.player.z, vy: 0, bob: 0 }];
+      }, kind);
+      await play(0.5);
+      assert((await slots(page)).includes(`${icon} ${secs}s`), `badge missing after pickup, slots read "${await slots(page)}"`);
+      await play(3);
+      assert((await slots(page)).includes(`${icon} ${secs - 3}s`), `badge does not count down, slots read "${await slots(page)}"`);
+      await play(secs - 3);
+      assert(!(await slots(page)).includes(icon), `badge still there after the effect ended, slots read "${await slots(page)}"`);
+    },
+  })),
+  {
+    name: "bug:speed-depends-on-frame-rate",
+    xfail: { reason: "stage 3: stepGameplay() gets the raw frame time, so slow phones run farther and jump differently", match: /% (farther|less far)/ },
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const run = (fps) => page.evaluate((f) => {
+        __T.begin(1); __T.pump(0);
+        G.spawnTimer = 1e6; G.weapons = {}; G.props = []; G.pots = []; G.shrines = []; G.chests = [];
+        keys.KeyW = true; inputState.jumpQueue = 0.14;
+        const y0 = G.player.y;
+        let apex = 0;
+        for (let i = 0; i < Math.round(f * 0.6); i++) { __T.pump(1000 / f); apex = Math.max(apex, G.player.y - y0); }
+        keys.KeyW = false;
+        return { distance: Math.hypot(G.player.x, G.player.z), apex };
+      }, fps);
+      const at60 = await run(60);
+      for (const fps of [20, 30, 144]) {
+        const r = await run(fps);
+        const off = r.distance / at60.distance - 1, offJump = r.apex / at60.apex - 1;
+        // One 60 Hz step more or less is 2.8% of this run.
+        assert(Math.abs(off) < 0.06, `at ${fps} FPS the player gets ${Math.abs(off * 100).toFixed(0)}% ${off > 0 ? "farther" : "less far"} in 0.6 s than at 60 FPS`);
+        assert(Math.abs(offJump) < 0.06, `at ${fps} FPS a jump gets ${Math.abs(offJump * 100).toFixed(0)}% ${offJump > 0 ? "farther" : "less far"} up than at 60 FPS`);
+      }
+    },
+  },
+  ...[["high", false], ["low", true]].map(([quality, broken]) => ({
+    name: `${broken ? "bug" : "rule"}:foe-caps-${quality}`,
+    ...(broken ? { xfail: { reason: "the low graphics setting makes the game easier (caps 20/28); decided: the same 30/46 everywhere", match: /at most 20 foes/ } } : {}),
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const most = (elapsed) => page.evaluate(([q, el]) => {
+        __GAME__.setQuality(q);
+        __T.begin(5);
+        G.weapons = {}; G.elapsed = el; G.timeLeft = 300 - el; G.mini1Spawned = G.mini2Spawned = true; G.swarmWave = 2;
+        let n = 0;
+        for (let i = 0; i < 60 * 40; i++) {
+          G.player.hp = 100; G.gems = [];
+          stepGameplay(1 / 60);
+          if (appMode !== "play") throw new Error("the run was interrupted: " + appMode);
+          n = Math.max(n, G.enemies.length);
+        }
+        return n;
+      }, [quality, elapsed]);
+      const normal = await most(200), swarm = await most(301);
+      assert.equal(normal, 30, `at most ${normal} foes in normal play, not 30`);
+      assert.equal(swarm, 46, `at most ${swarm} foes in the final swarm, not 46`);
+    },
+  })),
+  {
+    name: "bug:graphics-context-loss",
+    xfail: { reason: "stage 3: no webglcontextlost / webglcontextrestored handling, the picture never comes back", match: /stays lost/ },
+    async run(env) {
+      const { page } = await env.open();
+      await page.evaluate(() => {
+        startRun();
+        window.testLoss = document.getElementById("gl-canvas").getContext("webgl").getExtension("WEBGL_lose_context");
+        testLoss.loseContext();
+      });
+      await page.waitForTimeout(200);
+      const back = await page.evaluate(async () => {
+        try { testLoss.restoreContext(); } catch (_) { /* reported below */ }
+        const gl = document.getElementById("gl-canvas").getContext("webgl");
+        for (let i = 0; i < 20 && gl.isContextLost(); i++) await new Promise((r) => setTimeout(r, 50));
+        return !gl.isContextLost();
+      });
+      assert(back, "the graphics context stays lost");
+      const colours = await countColours(page);
+      assert(colours > 150, `after the context came back the picture has only ${colours} colours`);
+      const t = await page.evaluate(() => { if (appMode === "pause") setModeUI("play"); return G.elapsed; });
+      await page.waitForFunction((x) => G.elapsed > x, t, { timeout: 5000 });
+    },
+  },
+  {
+    name: "bug:settings-forgotten",
+    xfail: { reason: "stage 3: graphics and sound settings are not saved", match: /forgotten/ },
+    async run(env) {
+      const { page } = await env.open();
+      const labels = () => page.evaluate(() => ["btn-start-gfx", "btn-gfx", "btn-start-sfx"].map((id) => document.getElementById(id).textContent).join(" | ") + " | " + engine.quality + " | muted " + sfx.muted);
+      await page.click("#btn-start-gfx");
+      await page.click("#btn-start-sfx");
+      const chosen = await labels();
+      await page.reload();
+      const after = await labels();
+      assert.equal(after, chosen, `settings forgotten after a reload: "${chosen}" became "${after}"`);
+    },
+  },
+  {
+    name: "bug:no-hitstop",
+    xfail: { reason: "stage 3: hitstopTimer is read but never set", match: /never pauses/ },
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const longest = await page.evaluate(() => {
+        __T.begin(3);
+        G.spawnTimer = 1e6;
+        G.shrineBonus.crit = 0.5; recomputeStats(G);
+        for (let i = 0; i < 4; i++) spawnFoe("goblin", 3 + i, 2, true);
+        spawnMiniBoss(1);
+        for (const e of G.enemies) e.hp = Math.min(e.hp, 60);
+        let most = 0;
+        for (let i = 0; i < 60 * 15; i++) {
+          G.player.hp = 100;
+          stepGameplay(1 / 60);
+          if (appMode === "upgrade") pickUpgrade(0, true);
+          most = Math.max(most, hitstopTimer);
+        }
+        return most;
+      });
+      assert(longest > 0, "the game never pauses for an instant on heavy hits or kills");
+      assert(longest <= 0.15, `a hit freezes the game for ${longest.toFixed(2)} s, which is not subtle`);
+    },
+  },
+  {
+    name: "bug:preserved-drawing-buffer",
+    xfail: { reason: "stage 4: preserveDrawingBuffer costs a full-screen copy per frame on phones and nothing needs it", match: /preserveDrawingBuffer is on/ },
+    async run(env) {
+      const { page } = await env.open();
+      const on = await page.evaluate(() => engine.gl.getContextAttributes().preserveDrawingBuffer);
+      assert(!on, "preserveDrawingBuffer is on");
+    },
+  },
+];

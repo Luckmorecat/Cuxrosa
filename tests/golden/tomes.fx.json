@@ -1,0 +1,106 @@
+{
+ "sections": ["feel","sounds","foeLooks","slashes","bolts","floats","particles","spin"],
+ "fields": {
+  "feel": ["shakeAmt","bannerTimer","toastTimer","squashY","flash","auraPulse"],
+  "sounds": ["k","v"],
+  "foeLooks": ["name","elite","mesh","scale","hTop","pCol","radius","xp","gold"],
+  "slashes": ["x","y","z","yaw","range","life","maxLife"],
+  "bolts": ["x","y","z","life","maxLife"],
+  "floats": ["text","color","big"],
+  "particles": ["count","x"],
+  "spin": []
+ },
+ "parts": [
+{"name": "might",
+ "hash": [
+  "7f8cdb 18984b 6e57af 06a784 000000 9ce540 000000 000000",
+  "f3e72f 8109bc 75a28b a54d43 000000 c16490 000000 000000",
+  "c79f7c 48cb25 b3a033 fbec9d 000000 d8b0d4 000000 000000",
+  "a1cf34 b0809d 11f8b0 c8cdea 000000 43a3e6 5df151 40f9f0",
+  "5ad0cf c15e17 3541d7 81720e 000000 971a33 2fc0c2 b9e370",
+  "6f230c efd4d2 8b0eaa df2bad 000000 4eee08 17d727 741fb8"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",2],["hurt",1],["hit",2],["slash",2]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14],["Bone Archer",0,"archer",0.96,1.92,"0.92,0.92,0.88",0.75,14,6]],"particles":"="},
+  {"t":4,"feel":"=","sounds":[["jump",3],["hurt",1],["hit",3],["slash",4],["xp",1]],"foeLooks":"=","particles":"="},
+  {"t":6,"feel":"=","sounds":[["jump",5],["hurt",1],["hit",3],["slash",6],["xp",1]],"foeLooks":"=","particles":"="}]},
+{"name": "haste",
+ "hash": [
+  "7f8cdb c79361 6e57af 06a784 000000 418374 000000 000000",
+  "f3e72f 8c80e2 487a96 738f03 000000 3deb9c 000000 000000",
+  "c79f7c 5ca275 da60f9 2dd972 000000 37d9ea 000000 000000",
+  "a1cf34 7c47c6 0ba6f3 b330c5 000000 da7ef2 000000 000000",
+  "5ad0cf 179dca 18894f 6ee080 000000 0d9729 000000 000000",
+  "8d9936 dbef5d cbc0bf 12c497 000000 418de8 b9194d 000000"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",2],["hurt",1],["crit",1],["slash",3],["hit",1]],"foeLooks":"=","slashes":[[8.91,7.57,16.66,3.12,6.2,0.12,0.2]],"particles":"="},
+  {"t":4,"feel":"=","sounds":[["jump",3],["hurt",1],["crit",1],["slash",6],["hit",1]],"foeLooks":"=","particles":"="},
+  {"t":6,"feel":"=","sounds":[["jump",5],["hurt",2],["crit",2],["slash",10],["hit",6]],"foeLooks":"=","floats":[["-9","#f87171",1],["43","#fde047",1],["24","#f8fafc"]],"particles":"="}]},
+{"name": "size",
+ "hash": [
+  "7f8cdb 18984b 6e57af 412ace 000000 f98a80 000000 000000",
+  "f3e72f dc4071 75a28b 92e7a8 000000 b16f7e 000000 000000",
+  "c79f7c 9df603 16fb91 fe9e3b 000000 e313bc 000000 000000",
+  "a1cf34 32616f 18e925 aaece4 000000 16056a 6761e6 000000",
+  "5ad0cf ff2727 fd7893 cdb8b5 000000 fb266a 0ed374 089cbc",
+  "6f230c af5f97 5e72d7 ca255c 000000 f5a842 0083fb a627ff"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",2],["hurt",1],["hit",1],["slash",2],["crit",1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14],["Bone Archer",0,"archer",0.96,1.92,"0.92,0.92,0.88",0.75,14,6]],"floats":[["43","#fde047",1]],"particles":"="},
+  {"t":4,"feel":"=","sounds":[["jump",3],["hurt",1],["hit",4],["slash",4],["crit",1]],"foeLooks":"=","particles":"="},
+  {"t":6,"feel":"=","sounds":[["jump",5],["hurt",1],["hit",6],["slash",6],["crit",2],["xp",1]],"foeLooks":[["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14],["Bone Archer",0,"archer",0.96,1.92,"0.92,0.92,0.88",0.75,14,6],["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4]],"particles":"="}]},
+{"name": "quantity",
+ "hash": [
+  "7f8cdb cff4d8 6e57af b22493 000000 a31fbd 000000 000000",
+  "f3e72f a1ea2a ca7323 735bb6 000000 877134 000000 000000",
+  "c79f7c db6d2b 299864 42ddea 000000 d96a31 daacfb 000000",
+  "a7275c dbc049 7a3550 db85f7 000000 f1d9af b4d15b 000000",
+  "8f3d90 535a4f 9ba1a9 036b9f 000000 9257c3 ae48b3 000000",
+  "1f3c4f 6a8c7b 6021a1 6c23de 000000 2041b9 2181f6 000000"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",2],["hurt",1],["crit",1],["hit",2],["slash",2]],"foeLooks":"=","particles":"="},
+  {"t":4,"feel":[[0,2.6,0,0.87,-0.01]],"sounds":[["jump",3],["hurt",1],["crit",1],["hit",2],["slash",4],["potBreak",2],["xp",1]],"foeLooks":"=","particles":"="},
+  {"t":6,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",5],["hurt",1],["crit",2],["hit",5],["slash",6],["potBreak",2],["xp",5],["levelup",1]],"foeLooks":[["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14],["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4]],"floats":[["LEVEL UP!","#4ade80",1]],"particles":"="}]},
+{"name": "agility",
+ "hash": [
+  "e59091 48d421 6e57af fdfa60 000000 765544 000000 000000",
+  "074e89 66534c 60a131 281788 000000 5d9e20 000000 000000",
+  "4d9f01 3d4765 76a540 244182 000000 e094d9 411605 000000",
+  "517884 d5c10c 5e1a8a 82c45a 000000 5356ce a96326 000000",
+  "4fe16e 21f2e0 5b964b ceadfd 000000 9d535c d8732b 000000",
+  "beef47 2e0e0d 9eadc2 5a3b68 000000 8cedd6 2cf73e 8fd57a"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["hurt",1],["jump",2],["hit",1],["slash",2]],"foeLooks":"=","particles":"="},
+  {"t":4,"feel":"=","sounds":[["hurt",1],["jump",3],["hit",1],["slash",4],["potBreak",2],["xp",1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14],["Bone Archer",0,"archer",0.96,1.92,"0.92,0.92,0.88",0.75,14,6]],"particles":"="},
+  {"t":6,"feel":"=","sounds":[["hurt",1],["jump",5],["hit",1],["slash",6],["potBreak",2],["xp",1]],"foeLooks":"=","particles":"="}]},
+{"name": "luck",
+ "hash": [
+  "7f8cdb 18984b 6e57af 06a784 000000 38f4dd 000000 000000",
+  "f3e72f 8109bc ca7323 a54d43 000000 12cec3 000000 000000",
+  "c79f7c 48cb25 299864 fbec9d 000000 c2a381 000000 000000",
+  "a1cf34 bb73db 7a3550 cac74c 000000 599914 7eeaee 000000",
+  "0c5150 903fb0 f801f8 78e988 000000 7a5b88 83b0b6 000000",
+  "52e9c1 8d47c1 184b04 409801 000000 d5e1c9 68a80f 000000"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",2],["hurt",1],["hit",2],["slash",2]],"foeLooks":"=","particles":"="},
+  {"t":4,"feel":"=","sounds":[["jump",3],["hurt",1],["hit",2],["slash",4],["potBreak",1],["xp",1]],"foeLooks":"=","floats":[["+10g","#fcd34d"]],"particles":"="},
+  {"t":6,"feel":"=","sounds":[["jump",5],["hurt",3],["hit",2],["slash",6],["potBreak",2],["xp",4],["crit",2]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14],["Bone Archer",0,"archer",0.96,1.92,"0.92,0.92,0.88",0.75,14,6]],"particles":"="}]},
+{"name": "vitality",
+ "hash": [
+  "7f8cdb 18984b 6e57af 06a784 000000 774296 000000 000000",
+  "f3e72f 8109bc ca7323 a54d43 000000 3293f2 000000 000000",
+  "c79f7c 48cb25 299864 fbec9d 000000 08c10d 000000 000000",
+  "a1cf34 dc9bee 7a3550 cac74c 000000 8a1362 000000 000000",
+  "5ad0cf 8a3efd 388520 9025e4 000000 e4aa8c 000000 000000",
+  "18f7d4 e75737 b04b55 8d54ad 000000 660b25 000000 000000"],
+ "cp": [
+  {"t":0,"feel":[[0,2.6,0,1]],"foeLooks":[["Goblin Bonker",0,"goblin",0.92,1.84,"0.15,0.85,0.35",0.72,10,4],["Moss Golem",0,"golem",1.15,3.22,"0.5,0.56,0.62",1.25,30,14]],"particles":[[]]},
+  {"t":2,"feel":[[0,2.6,0,1,-0.01]],"sounds":[["jump",2],["hurt",1],["hit",2],["slash",2]],"foeLooks":"=","particles":"="},
+  {"t":4,"feel":"=","sounds":[["jump",3],["hurt",1],["hit",2],["slash",4]],"foeLooks":"=","particles":"="},
+  {"t":6,"feel":"=","sounds":[["jump",5],["hurt",2],["hit",2],["slash",6]],"foeLooks":"=","floats":[["-9","#f87171",1]],"particles":"="}]}
+ ]
+}
