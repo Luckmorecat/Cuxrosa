@@ -24,6 +24,7 @@ function inputWasRead() {
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
   if (!e.repeat) pressed(e.code);
+  if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
   if (appMode === "play") {
     if (e.code === "Space") { e.preventDefault(); inputState.jumpQueue = 0.14; }
     if (e.code === "KeyP" || e.code === "Escape") setModeUI("pause");
@@ -358,3 +359,4 @@ $("btn-pause-gfx").addEventListener("click", toggleQuality);
 $("btn-sfx").addEventListener("click", toggleMute);
 $("btn-start-sfx").addEventListener("click", toggleMute);
 $("btn-pause-sfx").addEventListener("click", toggleMute);
+for (const id of ["btn-full", "btn-start-full", "btn-pause-full"]) $(id).addEventListener("click", toggleFullScreen);

@@ -87,7 +87,7 @@ function init() {
     showRunTexts();
     setModeUI("start");
     $("btn-play").textContent = "PLAY";
-    for (const id of ["btn-play", "btn-start-gfx", "btn-start-sfx"]) $(id).disabled = false;
+    for (const id of ["btn-play", "btn-start-gfx", "btn-start-sfx", "btn-start-full"]) $(id).disabled = false;
     window.addEventListener("resize", () => { engine.resize(); resizeFx(); });
     requestAnimationFrame((ts) => frame(ts)); // by name, the sandbox puts its own loop there
   } catch (err) {

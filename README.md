@@ -41,6 +41,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `SLIDE`: Dash / slope-slide downhill
   - Drag open right side: Orbit camera manually
   - Contextual button appears near Chests or the Boss Skull Portal
+  - Full screen button (top right, start and pause screens): not on iPhones, whose browsers do not allow it
 - **Desktop**:
   - `WASD` / Arrow Keys: Move
   - `Space`: Jump (double/multi-jump)
@@ -48,6 +49,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - Drag right side or `Q` / `E`: Orbit camera
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
+  - `F`: Full screen (`Esc` leaves it and pauses)
 
 ## Sandbox and benchmark
 

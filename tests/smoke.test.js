@@ -38,6 +38,9 @@ async function fingers(page) {
 }
 const centre = async (page, sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
+// How many of the places that offer full screen can be seen, on whatever screen they are
+const fullScreenPlaces = (page) => page.evaluate(() => [...document.querySelectorAll(".full-only")].filter((el) => getComputedStyle(el).display !== "none").length);
+
 module.exports = [
   {
     name: "smoke:load-from-file",
@@ -250,6 +253,99 @@ module.exports = [
       await page.setViewportSize({ width: 700, height: 500 });
       await page.waitForFunction(() => engine.canvas.width === 700 && document.getElementById("fx-canvas").width === 700, null, { timeout: 5000 });
       await assertDrawn(page, "after resizing");
+    },
+  },
+  {
+    name: "smoke:full-screen",
+    async run(env) {
+      const { page } = await env.open();
+      const until = async (on, how) => {
+        await page.waitForFunction((x) => Boolean(document.fullscreenElement) === x, on, { timeout: 5000 }).catch(() => assert.fail(`${how}: full screen is not ${on ? "on" : "off"}`));
+        await page.waitForFunction((x) => ["btn-start-full", "btn-pause-full"].every((id) => $(id).textContent === `Full Screen: ${x ? "On" : "Off"}`), on, { timeout: 5000 });
+        const [picture, wanted] = await page.evaluate((x) => {
+          const el = document.createElement("div");
+          el.innerHTML = x ? SVG_FULL_LEAVE : SVG_FULL_ENTER;
+          return [$("btn-full").innerHTML, el.innerHTML];
+        }, on);
+        assert.equal(picture, wanted, `${how}: wrong picture on the button`);
+      };
+      await page.click("#btn-start-full"); await until(true, "start screen");
+      await page.keyboard.press("KeyF"); await until(false, "key on the start screen");
+      await page.click("#btn-play"); await untilMode(page, "play");
+      // The buttons and the key of the game do not stop the run, neither on the way in nor out
+      await page.click("#btn-full"); await until(true, "HUD");
+      await page.click("#btn-full"); await until(false, "HUD again");
+      await page.keyboard.press("KeyF"); await until(true, "key");
+      await page.keyboard.press("KeyF"); await until(false, "key again");
+      assert.equal(await mode(page), "play", "the run was paused");
+      // Only the key by itself, and once per press
+      await page.keyboard.press("Control+KeyF"); await page.keyboard.press("Meta+KeyF"); await page.keyboard.press("Alt+KeyF");
+      await page.waitForTimeout(150);
+      await until(false, "Ctrl+F");
+      await page.keyboard.down("KeyF"); await until(true, "holding F");
+      await page.keyboard.down("KeyF"); // the keyboard repeats it
+      await page.waitForTimeout(150);
+      await until(true, "still holding F");
+      await page.keyboard.up("KeyF");
+      // Esc leaves full screen without a word to the page; tests cannot press it that way
+      await page.evaluate(() => document.exitFullscreen()); await until(false, "Esc");
+      assert.equal(await mode(page), "pause", "the run goes on after Esc");
+      await page.click("#btn-pause-full"); await until(true, "pause screen");
+      assert.equal(await activeScreens(page), "screen-pause");
+      await page.click("#btn-resume"); await untilMode(page, "play");
+      await assertDrawn(page, "full screen");
+    },
+  },
+  // iPhones do not have it, frames may not use it
+  ...["missing", "forbidden"].map((how) => ({
+    name: "smoke:full-screen-" + how,
+    async run(env) {
+      const { page } = await env.open();
+      assert(await fullScreenPlaces(page) >= 4, "it is not offered where it is allowed");
+      await page.addInitScript((missing) => {
+        for (const name of ["fullscreenEnabled", "webkitFullscreenEnabled"]) {
+          if (missing) delete Document.prototype[name]; else Object.defineProperty(Document.prototype, name, { get: () => false });
+        }
+        Element.prototype.requestFullscreen = Element.prototype.webkitRequestFullscreen = () => { throw new Error("asked for it anyway"); };
+      }, how === "missing");
+      await page.reload();
+      assert.equal(await fullScreenPlaces(page), 0, "it is offered all the same");
+      await page.keyboard.press("KeyF");
+      await page.click("#btn-play"); await untilMode(page, "play");
+      await page.keyboard.press("KeyF");
+      assert.equal(await mode(page), "play");
+    },
+  })),
+  {
+    name: "smoke:full-screen-refused", // at the last moment. The runner fails the test if nobody catches that
+    async run(env) {
+      const { page } = await env.open();
+      await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError("no")); });
+      await page.click("#btn-start-full");
+      await page.waitForTimeout(100);
+      assert.equal(await text(page, "btn-start-full"), "Full Screen: Off");
+    },
+  },
+  {
+    name: "smoke:full-screen-old-safari", // before 16.4: only names of its own, and no promise
+    async run(env) {
+      const { page } = await env.open();
+      await page.addInitScript(() => {
+        const { requestFullscreen } = Element.prototype, { exitFullscreen } = Document.prototype;
+        const element = Object.getOwnPropertyDescriptor(Document.prototype, "fullscreenElement");
+        for (const name of ["fullscreenEnabled", "fullscreenElement", "exitFullscreen"]) delete Document.prototype[name];
+        delete Element.prototype.requestFullscreen;
+        Object.defineProperty(Document.prototype, "webkitFullscreenElement", element);
+        Element.prototype.webkitRequestFullscreen = function () { requestFullscreen.call(this); };
+        Document.prototype.webkitExitFullscreen = function () { exitFullscreen.call(this); };
+        window.addEventListener("fullscreenchange", (e) => { e.stopImmediatePropagation(); document.dispatchEvent(new Event("webkitfullscreenchange")); }, true);
+      });
+      await page.reload();
+      assert(await fullScreenPlaces(page) >= 4, "it is not offered");
+      for (const state of ["On", "Off", "On"]) {
+        await page.click("#btn-start-full");
+        await page.waitForFunction((t) => $("btn-start-full").textContent === `Full Screen: ${t}`, state, { timeout: 5000 });
+      }
     },
   },
   {
