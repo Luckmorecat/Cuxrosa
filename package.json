@@ -4,6 +4,7 @@
   "description": "Test scripts only. The game itself has no dependencies and no build step.",
   "scripts": {
     "test": "node tests/run.js",
-    "shots": "node tests/shots.js"
+    "shots": "node tests/shots.js",
+    "bench": "node tests/bench.js"
   }
 }

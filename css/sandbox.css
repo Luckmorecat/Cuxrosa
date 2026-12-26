@@ -1,0 +1,143 @@
+/* The panel of the sandbox (src/sandbox), loaded only there. No blur and no shadows over the canvas: they would cost frame time. */
+body { --sbx-width: min(340px, 48vw); }
+body.sbx-table { --sbx-width: clamp(min(340px, 48vw), 100vw - 420px, 1000px); }
+#sandbox {
+  --card: #111a26;
+  --edge: rgba(255, 255, 255, 0.14);
+  --quiet: #a3b1c2;
+  font-size: 13px;
+  color: #f1f5f9;
+}
+#sandbox[hidden] { display: none; }
+#sandbox button, #sandbox select, #sandbox input, #sandbox textarea { font: inherit; color: inherit; }
+
+/* Catches fingers and mouse for the camera, except while the game has the controls */
+#sbx-view { position: fixed; inset: 0; z-index: 3; touch-action: none; cursor: grab; }
+#sbx-view:active { cursor: grabbing; }
+body.sbx-play #sbx-view { display: none; }
+
+#sbx-panel {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: var(--sbx-width);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border-left: 1px solid var(--edge);
+}
+#sandbox.closed #sbx-panel { display: none; }
+#sbx-panel header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 6px 10px; }
+.sbx-controls { display: flex; gap: 4px; }
+.sbx-controls .sbx-btn { min-width: 36px; padding: 6px 8px; letter-spacing: -2px; }
+.sbx-controls .sbx-btn.text { letter-spacing: 0; }
+.sbx-status { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.sbx-status b { display: block; font-size: 14px; }
+.sbx-status span { display: block; font-size: 11px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#sbx-panel nav { display: flex; border-bottom: 1px solid var(--edge); }
+#sbx-panel nav button {
+  flex: 1 1 auto;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 9px 2px 7px;
+  font-weight: 700;
+  color: var(--quiet);
+  cursor: pointer;
+}
+#sbx-panel nav button.on { color: #fff; border-bottom-color: var(--gold); }
+
+#sbx-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; touch-action: pan-y; overscroll-behavior: contain; user-select: text; -webkit-user-select: text; }
+#sbx-body section { margin-bottom: 12px; }
+#sbx-body h4 { margin: 0 0 5px; font-size: 12px; font-weight: 700; color: var(--quiet); }
+.sbx-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.sbx-row + .sbx-row { margin-top: 5px; }
+
+.sbx-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #1d2938;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+label.sbx-btn { display: inline-flex; align-items: center; }
+.sbx-btn:hover { background: #28374a; }
+.sbx-btn.on { background: #fbbf24; border-color: #fbbf24; color: #1c1303 !important; }
+.sbx-btn.check { display: inline-flex; align-items: center; }
+.sbx-btn.check::before { content: ""; width: 9px; height: 9px; margin-right: 7px; border-radius: 3px; border: 1.5px solid var(--quiet); }
+.sbx-btn.check.on { background: #1d2938; border-color: #fbbf24; color: #fff !important; }
+.sbx-btn.check.on::before { background: #fbbf24; border-color: #fbbf24; }
+.sbx-btn.main { flex: 1; min-height: 42px; background: #fbbf24; border-color: #fbbf24; color: #1c1303 !important; font-weight: 800; }
+#sandbox :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 1px; }
+
+.sbx-slider { display: grid; grid-template-columns: auto 1fr 74px; gap: 8px; align-items: center; margin-bottom: 10px; font-weight: 600; min-height: 34px; }
+.sbx-slider input { width: 100%; height: 30px; margin: 0; accent-color: #fbbf24; touch-action: none; }
+.sbx-slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.sbx-field { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.sbx-field span { width: 44px; color: var(--quiet); }
+#sandbox select, #sandbox input[type="number"], #sandbox textarea { flex: 1; min-width: 0; min-height: 34px; padding: 5px 8px; border: 1px solid var(--edge); border-radius: 8px; background: #0b121b; }
+#sandbox textarea { width: 100%; margin: 6px 0; font-family: monospace; }
+@media (pointer: coarse) { #sandbox :is(select, input, textarea) { font-size: 16px; } } /* iPhones zoom into smaller ones */
+.sbx-copy { position: fixed; top: 0; left: 0; opacity: 0; }
+.sbx-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--quiet); overflow-wrap: anywhere; }
+.sbx-error { margin: 6px 0 0; color: #fda4a4; }
+.sbx-fact { margin: 0; line-height: 1.45; }
+#sbx-body details { margin-top: 8px; }
+#sbx-body summary { min-height: 30px; font-weight: 700; color: var(--quiet); cursor: pointer; }
+
+#sbx-graph { display: block; width: 100%; height: 64px; margin-bottom: 8px; }
+#sbx-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+#sbx-numbers div { display: flex; justify-content: space-between; gap: 6px; }
+#sbx-numbers span { color: var(--quiet); }
+
+/* Results */
+.sbx-scroll { overflow-x: auto; margin: 8px -10px 0; padding: 0 0 6px 10px; touch-action: pan-x pan-y; }
+.sbx-scroll table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sbx-scroll th, .sbx-scroll td { padding: 5px 9px; text-align: right; vertical-align: top; white-space: nowrap; border-bottom: 1px solid var(--edge); }
+.sbx-scroll thead th { color: var(--quiet); font-weight: 600; }
+.sbx-scroll th:first-child { position: sticky; left: -10px; padding-left: 10px; text-align: left; background: var(--card); white-space: normal; min-width: 104px; font-weight: 600; }
+.sbx-scroll small { font-size: 11px; font-weight: 400; color: var(--quiet); }
+.sbx-scroll td small { display: block; }
+.sbx-scroll td.better small:not(.was) { color: #6ee07f; font-weight: 700; }
+.sbx-scroll td.worse small:not(.was) { color: #ff9b9b; font-weight: 700; }
+
+/* While the benchmark runs only a bar is left, so that the whole scene shows, and nothing of the game can be pressed. The round
+   corners of the bar also avoid a mistake of Chromium without a graphics card: it moves a canvas whose lower edge is fully covered. */
+#sandbox.running #sbx-view { z-index: 28; }
+#sbx-progress { display: none; padding: 10px; }
+.sbx-bar { height: 8px; border-radius: 4px; background: #26364a; overflow: hidden; margin-bottom: 8px; }
+.sbx-bar i { display: block; height: 100%; width: 0; background: #fbbf24; }
+#sbx-progress .sbx-row { justify-content: space-between; flex-wrap: nowrap; }
+#sandbox.running #sbx-panel { display: block; top: auto; left: 0; right: 0; width: auto; height: auto; border: 0; border-top: 1px solid var(--edge); border-radius: 14px 14px 0 0; padding-bottom: var(--safe-b); }
+#sandbox.running #sbx-panel > :not(#sbx-progress), #sandbox.running #sbx-pill { display: none; }
+#sandbox.running #sbx-progress { display: block; }
+
+#sbx-pill { display: none; position: fixed; z-index: 30; left: calc(8px + var(--safe-l)); top: 46%; background: rgba(17, 26, 38, 0.88); font-variant-numeric: tabular-nums; }
+#sandbox.closed #sbx-pill { display: block; }
+#sbx-notice { position: fixed; z-index: 29; top: 40%; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--card); font-weight: 700; white-space: nowrap; }
+#sbx-notice:empty { display: none; }
+#sbx-problems { position: fixed; z-index: 31; top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); right: 8px; display: grid; gap: 6px; justify-items: start; pointer-events: none; }
+#sbx-problems button { pointer-events: auto; padding: 8px 12px; border: 2px solid #f87171; border-radius: 8px; background: #450a0a; color: #fee2e2; font: 13px monospace; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+
+/* The game around the panel. Its own FPS counter stands still here. `transform` makes the fixed parts of the HUD refer to the smaller box. */
+body:not(.sbx-hud) :is(#hud, #btn-interact, #announce-banner, #relic-toast) { display: none !important; }
+body:not(.sbx-play) :is(#touch-controls, #btn-interact) { display: none !important; }
+#fps-tag { display: none; }
+@media (orientation: landscape) { /* the same condition as wide() in panel.js */
+  #sbx-panel { padding-right: var(--safe-r); }
+  body.sbx-open #sbx-problems { right: calc(var(--sbx-width) + 8px); }
+  body.sbx-open :is(#hud, #touch-controls) { right: var(--sbx-width); transform: translateZ(0); }
+  body.sbx-open .modal-screen { right: var(--sbx-width); }
+}
+@media (orientation: portrait) {
+  #sbx-panel { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--edge); border-radius: 14px 14px 0 0; padding-bottom: var(--safe-b); }
+  body.sbx-open #touch-controls { display: none !important; }
+  body.sbx-open .modal-screen { bottom: 46%; }
+  body.sbx-open #relic-toast { bottom: calc(46% + 10px); }
+}

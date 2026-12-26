@@ -38,6 +38,8 @@ function withLimit(promise) {
     ...(await require("./traces.test.js").list({ browser, game, ref, opt })),
     ...require("./smoke.test.js"),
     ...require("./content.test.js"),
+    ...require("./compare.test.js"),
+    ...require("./sandbox.test.js"),
     ...require("./bugs.test.js"),
   ].filter((t) => !opt.filters.length || opt.filters.some((f) => t.name.includes(f)))
     .filter((t) => !opt.update || t.name.startsWith("trace:")); // only traces have something to update

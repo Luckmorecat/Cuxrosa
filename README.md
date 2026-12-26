@@ -46,6 +46,32 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
 
+## Sandbox and benchmark
+
+`sandbox.html` opens the game with a panel for trying things out. Open the file, or, on a phone and once it is published,
+[https://luckmorecat.github.io/Cuxrosa/sandbox.html](https://luckmorecat.github.io/Cuxrosa/sandbox.html).
+
+- **Scenes**: crowds of 0 to 200 foes, every phase of the boss fight, the final swarm, a gallery of all effects, the map.
+- **Models**: every hero, foe, boss, prop and pickup on a turntable, in its poses, with its size and triangles.
+- **Run**: pause, single steps, slow motion, foes that stand still, a hero who cannot be hurt, any foe or boss on demand,
+  another hero, map or seed, and a jump to any moment of a run.
+- **Stats**: frame times, processor time, draw calls, triangles, everything that is alive.
+- **Benchmark**: the same seven scenes in every graphics setting, several times, in about a minute (or 25 seconds). It compares
+  the result with an earlier one and marks what is clearly better or worse. Times are marked only when both runs had the same
+  conditions: device, window, display, length, and nobody touched or turned the device or left the page. Draw calls and
+  triangles are exact and can be compared between devices, too, if the window has the same size.
+
+New heroes, foes, bosses, maps, props and weapons appear in it by themselves. On a phone, close the panel with ✕; the little
+button with the pictures per second brings it back. The address always describes what is on screen, so it can be copied,
+reloaded and sent:
+
+```
+sandbox.html?scene=crowd&foes=60&quality=high      sandbox.html?model=goblin&pose=windup&elite=1
+sandbox.html?scene=boss&phase=2&shield=1&ui=0      sandbox.html?bench=short
+```
+
+All options are listed at the top of `src/sandbox/main.js`. `node tests/bench.js` runs the benchmark from the command line.
+
 ## Code
 
 Plain scripts that share one global scope, loaded in the order of `src/manifest.js`:
@@ -57,6 +83,7 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 | `src/render`, `src/audio` | WebGL engine, scene, 2D overlay, minimap, sounds |
 | `src/ui` | HUD, screens, settings, input |
 | `src/core` | maths, checks of the content definitions |
+| `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
 
 To add a hero, foe, boss, map or prop, create one file below `src/content` with a `define...()` call and add one line to
 `src/manifest.js`. A file may define several things. Start it with `"use strict"` and wrap its own constants and functions in

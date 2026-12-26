@@ -3,10 +3,11 @@
 Nothing here is loaded by the game. The tests need Node and Playwright with Chromium; the game needs neither.
 
 ```
-node tests/run.js                     all tests, about 30 s
+node tests/run.js                     all tests, about two minutes
 node tests/run.js trace:              only names containing "trace:" (several filters are allowed, --list shows all names)
 node tests/run.js --game ../copy      test another copy of the game (its folder, or an html page; or set CUXROSA_GAME)
 node tests/shots.js out/              save pictures of staged scenes
+node tests/bench.js                   measure how much work a picture is
 ```
 
 If Playwright is installed globally and not found, run with `NODE_PATH="$(npm root -g)"`.
@@ -52,6 +53,13 @@ says. `load:version` fails when `css/` or `src/` changed but the version in `ind
 it. `content:*` checks the messages about wrong definitions, that a foe with an error leaves the run intact, and that a hero, a
 foe and a map (`lib/test-content.js`) need one new file and one line in the manifest.
 
+## Sandbox (`sandbox:*`)
+
+Checks that players never load it, that it opens from a file and from the web, that every scene, effect and model draws in
+every graphics setting, the options in the address, the controls, the panel on a phone, and the benchmark: also when it is
+disturbed, and with damaged or older results. `compare:*` checks the maths of the comparison with made-up measurements: the same
+game must not be marked, a slowdown must be found.
+
 ## Pictures
 
 `shots.js` stages seeded scenes with the clock stopped, so the same game gives byte-identical files:
@@ -62,10 +70,34 @@ node tests/shots.js after/
 diff -rq before after
 ```
 
-`--quality low` takes them in another graphics setting; a filter after the folder limits the scenes.
+`--quality low` takes them in another graphics setting; a filter after the folder limits the scenes. The scenes are those of the
+sandbox (`src/sandbox/scenes.js`); one with `noPicture` is left out here.
+
+## Benchmark
+
+```
+node tests/bench.js --compare ../good          this copy of the game against another one, about 2.5 minutes
+node tests/bench.js --out before.json          keep a result, about a minute
+node tests/bench.js --compare before.json      against a kept result
+node tests/bench.js --budget --short           fail if a picture takes more than planned
+```
+
+This is the benchmark of the sandbox (`src/sandbox/benchmark.js`) without a window. `--quality`, `--scenes` and `--pages` limit
+or repeat it. `--budget` looks at draw calls, triangles and uploads.
+
+- **Counts** (draw calls, all WebGL calls, triangles, bytes) are exact: the same game always gives the same numbers.
+- **Processor times** depend on the moment, too: the same game measured twice differs by 5 to 10%, sometimes by 20%. Nothing else
+  may run on the computer. Compared with a folder, both copies are measured in turns, which leaves about 4%, at most 11%. A
+  difference is marked from 8% (folder) or 18% (kept result) on, later if the two results are noisy; `~` means no clear
+  difference. The last line has the middle change over all scenes, which shows a general slowdown best.
+- An older result may lack a scene or a number. The rest is compared, and the table says what is missing.
+- **Frame times** are not shown, because the graphics card is simulated by software. For those, run the benchmark in the
+  sandbox on a real device, copy the JSON and compare it there.
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `bugs.test.js`, `shots.js`, `version.js`. In
-the page: `lib/freeze.js` (randomness and clock, before the game loads), `lib/harness.js` (driving and recording),
-`lib/scenarios.js` (the recorded runs), `lib/scenes.js` (the pictures). Shared Node code: `lib/game.js`.
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `sandbox.test.js`, `compare.test.js`,
+`bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js` (randomness and clock, before the game loads),
+`lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs), `lib/scenes.js` (the pictures, from
+`src/sandbox/scenes.js`). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the game that a test may break),
+`lib/results.js` (the maths of the benchmark).

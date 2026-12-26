@@ -42,7 +42,7 @@ async function launch() {
 
 /* Opens the game in a fresh context. Options:
    frozen   replace randomness, clock and frame loop (freeze.js) and add the harness; nothing moves by itself
-   url      open this address instead of the file
+   url      open this address instead of the file, for example the file with something after it
    context  extra Playwright context options (viewport, hasTouch...)
    `errors` collects console errors, exceptions, failed and off-site requests. */
 async function openGame(browser, gameFile, { frozen = false, url, context: ctxOpts = {} } = {}) {
@@ -55,13 +55,14 @@ async function openGame(browser, gameFile, { frozen = false, url, context: ctxOp
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
   page.on("requestfailed", (r) => errors.push("request failed: " + r.url()));
   page.on("request", (r) => {
-    const home = url ? new URL(url).origin : "file://";
+    const home = address.startsWith("file:") ? "file://" : new URL(address).origin;
     if (!r.url().startsWith(home) && !/^(data|blob):/.test(r.url())) errors.push("off-site request: " + r.url());
   });
   if (frozen) await page.addInitScript({ path: path.join(LIB, "freeze.js") });
   await page.goto(address);
   if (frozen) {
-    for (const f of ["harness.js", "scenarios.js", "scenes.js"]) await page.addScriptTag({ path: path.join(LIB, f) });
+    // The scenes always come from this repository, also when another copy of the game is tested
+    for (const f of ["harness.js", "scenarios.js", "../../src/sandbox/scenes.js", "scenes.js"]) await page.addScriptTag({ path: path.join(LIB, f) });
     if (errors.length) { await context.close(); throw new Error("the game did not load cleanly:\n" + errors.join("\n")); }
   }
   return { page, context, errors, close: () => context.close() };
@@ -80,7 +81,8 @@ const countColours = (page) => page.evaluate(() => {
 });
 
 // The way GitHub Pages serves it: over http, below a sub-path. Every wrong relative path becomes a 404.
-async function serve(gameFile) {
+// headers: extra ones for every file
+async function serve(gameFile, headers = {}) {
   const root = path.dirname(gameFile);
   const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
   const server = http.createServer((req, res) => {
@@ -89,7 +91,7 @@ async function serve(gameFile) {
     let file = path.join(root, path.normalize(url.replace(/^\/Cuxrosa\//, "/")));
     if (url === "/Cuxrosa/") file = gameFile;
     if (!url.startsWith("/Cuxrosa/") || !file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
+    res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream", ...headers });
     fs.createReadStream(file).pipe(res);
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));

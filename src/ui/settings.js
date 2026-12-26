@@ -2,12 +2,22 @@
 
 /* Graphics and sound settings and the buttons that show them. */
 
+// In the order in which the buttons step through them. The sandbox and the benchmark offer every entry.
+const QUALITIES = {
+  high: { label: "High", short: "HI" },
+  low: { label: "Low", short: "LO" },
+};
+
 function toggleQuality() {
-  const next = engine.quality === "high" ? "low" : "high";
-  engine.setQuality(next);
+  const ids = Object.keys(QUALITIES);
+  useQuality(ids[(ids.indexOf(engine.quality) + 1) % ids.length]);
+}
+
+function useQuality(id) {
+  engine.setQuality(id);
   resizeFx();
-  const label = next === "high" ? "High" : "Low";
-  $("btn-gfx").textContent = next === "high" ? "HI" : "LO";
+  const { label, short } = QUALITIES[id];
+  $("btn-gfx").textContent = short;
   $("btn-start-gfx").textContent = `Graphics: ${label}`;
   $("btn-pause-gfx").textContent = `Graphics: ${label}`;
 }

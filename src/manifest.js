@@ -57,6 +57,23 @@ const GAME_FILES = [
   "src/main.js",
 ];
 
+// The sandbox (test scenes, model viewer, benchmark), fetched only when the address ends in #sandbox. See src/sandbox/main.js.
+const SANDBOX_FILES = [
+  "src/sandbox/determinism.js",
+  "src/sandbox/scenes.js",
+  "src/sandbox/studio.js",
+  "src/sandbox/probe.js",
+  "src/sandbox/measure.js",
+  "src/sandbox/compare.js",
+  "src/sandbox/benchmark.js",
+  "src/sandbox/panel.js",
+  "src/sandbox/main.js",
+];
+const isSandboxAddress = () => /^#sandbox(?![\w-])/.test(location.hash);
+const IN_SANDBOX = isSandboxAddress();
+// Typing #sandbox behind the address of an open game would not load anything by itself.
+window.addEventListener("hashchange", () => { if (isSandboxAddress() !== IN_SANDBOX) location.reload(); });
+
 const GAME_ROOT = new URL("..", document.currentScript.src).href; // works for file:// and for any folder on a server
 // "?v=..." from the page, passed on to every file: after a release a browser cannot mix new files with old ones that it
 // kept. `node tests/version.js` writes it.
@@ -64,8 +81,9 @@ const GAME_VERSION = new URL(document.currentScript.src).search;
 
 /* Loads the game, then `extra` files (relative to the page, for example more content), then calls onReady.
    The browser fetches the files side by side and runs them in order. */
-function loadGame(extra = [], onReady = () => init()) {
-  const files = [...GAME_FILES.map((f) => ({ name: f, url: GAME_ROOT + f + GAME_VERSION })), ...extra.map((f) => ({ name: f, url: new URL(f, document.baseURI).href }))];
+function loadGame(extra = [], onReady = IN_SANDBOX ? () => { init(); Sandbox.start(); } : () => init()) {
+  const own = IN_SANDBOX ? [...GAME_FILES, ...SANDBOX_FILES] : GAME_FILES;
+  const files = [...own.map((f) => ({ name: f, url: GAME_ROOT + f + GAME_VERSION })), ...extra.map((f) => ({ name: f, url: new URL(f, document.baseURI).href }))];
   let done = 0, failed = false;
   const fail = (...lines) => {
     if (!failed) showFatal("Cuxrosa could not start", ...lines); // later files only trip over the first problem

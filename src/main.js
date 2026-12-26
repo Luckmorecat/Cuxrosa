@@ -15,6 +15,12 @@ function frame(ts) {
     fpsFrames = 0; fpsAccum = 0;
   }
 
+  advance(dt);
+  renderScene();
+}
+
+// Everything that moves on by itself. advance(1 / 60) is one tick; the sandbox calls it too, for slow motion and single steps.
+function advance(dt) {
   if (bannerTimer > 0) {
     bannerTimer -= dt;
     if (bannerTimer <= 0) $("announce-banner").classList.remove("show");
@@ -31,8 +37,6 @@ function frame(ts) {
     hudTick += dt;
     if (hudTick >= 0.08) { hudTick = 0; updateHUD(curFps); }
   }
-
-  renderScene();
 }
 
 // Called by the loader (manifest.js) when every file has run.
@@ -53,7 +57,7 @@ function init() {
     $("btn-play").textContent = "PLAY";
     for (const id of ["btn-play", "btn-start-gfx", "btn-start-sfx"]) $(id).disabled = false;
     window.addEventListener("resize", () => { engine.resize(); resizeFx(); });
-    requestAnimationFrame(frame);
+    requestAnimationFrame((ts) => frame(ts)); // by name, the sandbox puts its own loop there
   } catch (err) {
     console.error("Cuxrosa init failed:", err);
     showFatal(engine ? "Cuxrosa could not start" : "WebGL Error", String(err.message || err));

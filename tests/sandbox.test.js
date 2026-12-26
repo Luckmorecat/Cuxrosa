@@ -1,0 +1,511 @@
+/* The sandbox and its benchmark (sandbox:*). See src/sandbox. */
+"use strict";
+const assert = require("assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFile } = require("child_process");
+const { pathToFileURL } = require("url");
+const { countColours, serve } = require("./lib/game.js");
+const { withCopy, addTestContent } = require("./lib/copy.js");
+
+const DESKTOP = { viewport: { width: 1100, height: 600 } };
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
+const SMALL = { viewport: { width: 640, height: 360 } }; // for the benchmark, saves time
+
+// Opens sandbox.html?query from the file, or from `site`
+async function openSandbox(env, query = "", { site, game = env.game, context = DESKTOP } = {}) {
+  const url = (site || pathToFileURL(path.dirname(game) + path.sep).href) + "sandbox.html" + query;
+  const opened = await env.open({ url, context });
+  await opened.page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready);
+  return opened;
+}
+const options = (page) => page.evaluate(() => ({ ...Sandbox.options }));
+const press = (page, tab, text) => page.evaluate(([tab, text]) => {
+  const find = (where, text) => [...document.querySelectorAll(where + " button")].find((b) => b.textContent === text || b.ariaLabel === text);
+  find("#sbx-panel nav", tab).click();
+  if (text) find("#sbx-panel", text).click();
+}, [tab, text]);
+
+const showPanel = (page) => page.evaluate(() => { if (document.querySelector("#sandbox.closed")) document.getElementById("sbx-pill").click(); });
+
+// Adds window.picture() to the page: all pixels of what the game draws now. difference(a, b): share of them that differ
+const addPicture = (page) => page.evaluate(() => {
+  window.picture = () => {
+    renderScene();
+    const { gl } = engine, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return new Uint32Array(px.buffer);
+  };
+  window.difference = (a, b) => a.reduce((n, v, i) => n + (v !== b[i]), 0) / a.length;
+});
+
+module.exports = [
+  {
+    name: "sandbox:players-do-not-load-it",
+    async run(env) {
+      const site = await serve(env.game);
+      try {
+        const { page, context } = await env.open({ url: site.url });
+        await page.click("#btn-play");
+        await page.waitForFunction(() => appMode === "play");
+        const found = await page.evaluate(() => ({
+          files: performance.getEntriesByType("resource").map((r) => r.name).filter((u) => /sandbox/.test(u)),
+          there: typeof Sandbox !== "undefined",
+          replaced: [Math.random, performance.now, WebGLRenderingContext.prototype.drawArrays].filter((f) => !/\[native code\]/.test(Function.prototype.toString.call(f))).length,
+        }));
+        assert.deepStrictEqual(found, { files: [], there: false, replaced: 0 });
+        // Typing the address of the sandbox into the page of a running game opens it
+        await page.evaluate(() => { location.hash = "#sandbox?scene=empty"; });
+        await page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready && Sandbox.options.scene === "empty");
+        await context.close();
+      } finally { site.close(); }
+    },
+  },
+  {
+    name: "sandbox:opens-from-file-and-web",
+    async run(env) {
+      const site = await serve(env.game);
+      try {
+        for (const from of [undefined, site.url]) {
+          const { page } = await openSandbox(env, "?scene=crowd&foes=12&quality=low", { site: from });
+          await page.waitForFunction(() => /[1-9]\d* FPS/.test(document.querySelector(".sbx-status b").textContent));
+          const { scene, foes, quality } = await options(page);
+          assert.deepStrictEqual({ scene, foes, quality }, { scene: "crowd", foes: 12, quality: "low" });
+          assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById("sbx-panel")).position), "fixed", "css/sandbox.css is missing");
+          assert(await countColours(page) > 150, "nothing is drawn");
+        }
+      } finally { site.close(); }
+    },
+  },
+  {
+    name: "sandbox:every-scene",
+    async run(env) {
+      const { page } = await openSandbox(env, "?pause=1");
+      const [scenes, qualities] = await page.evaluate(() => [Object.keys(Sandbox.SCENES).filter((id) => Sandbox.SCENES[id].title), Sandbox.probe.qualities()]);
+      for (const quality of qualities) for (const scene of scenes) {
+        await page.evaluate((o) => { Sandbox.set(o); for (let i = 0; i < 30; i++) Sandbox.tick(1 / 60); }, { scene, quality });
+        const n = await countColours(page), now = await page.evaluate(() => engine.quality);
+        assert(n > 150 || (scene === "model" && n > 60), `${scene} (${quality}): only ${n} colours, the scene looks blank`);
+        assert.strictEqual(now, quality);
+      }
+      // Everything in the gallery shows when it stands alone
+      await addPicture(page);
+      const shows = await page.evaluate(() => {
+        const things = ["enemies", "hazards", "projectiles", "particles", "slashes", "bolts", "shrines", "altars", "chests", "gems"];
+        const without = () => {
+          const all = Object.fromEntries(things.map((k) => [k, G[k]])), { weapons } = G, x = PORTAL_X;
+          for (const k of things) G[k] = [];
+          G.weapons = {}; PORTAL_X = 1000;
+          const seen = picture();
+          Object.assign(G, all, { weapons }); PORTAL_X = x;
+          return seen;
+        };
+        return [...Object.keys(WEAPONS), ...Object.keys(Sandbox.SCENES.effects.stations)].map((show) => {
+          Sandbox.set({ scene: "effects", show });
+          let most = 0;
+          for (let i = 1; i <= 90; i++) { Sandbox.tick(1 / 60); if (i % 15 === 0) most = Math.max(most, difference(picture(), without())); }
+          return [show, most];
+        });
+      });
+      for (const [show, share] of shows) assert(share > 0.0003, `${show} covers only ${(share * 100).toFixed(3)}% of the picture`);
+
+      // Every phase of the boss
+      await page.evaluate(() => {
+        const { phases } = BOSS_DEFS[MAP.mainBoss] || BOSS_DEFS[MAPS[DEFAULT_RUN.map].mainBoss];
+        for (let phase = 1; phase <= phases.length + 1; phase++) for (const shield of [false, true]) {
+          Sandbox.set({ scene: "boss", phase, shield });
+          const boss = G.enemies.find((e) => e.isMainBoss), want = shield && phase > 1;
+          if (boss.shielded !== want || (want ? !G.altars.length : boss.phase !== phase)) {
+            throw new Error(`phase ${phase}, shield ${shield}: ${JSON.stringify({ phase: boss.phase, shielded: boss.shielded, altars: G.altars.length })}`);
+          }
+        }
+      });
+      return `${scenes.length} scenes, ${qualities.join(" and ")}, ${shows.length} effects`;
+    },
+  },
+  {
+    name: "sandbox:every-model",
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=model&pause=1&ui=0&ruler=0");
+      await addPicture(page);
+      const seen = await page.evaluate(() => {
+        const { viewer } = Sandbox;
+        return viewer.MODELS.map((m) => {
+          const name = viewer.nameOf(m);
+          Sandbox.set({ model: name });
+          for (const pose of viewer.poses(m)) { Sandbox.set({ pose, elite: true, flash: true }); Sandbox.tick(1 / 60); renderScene(); }
+          Sandbox.set({ pose: "idle", elite: false, flash: false });
+          const a = picture();
+          Object.assign(G, { enemies: [], props: [] }); // the same picture without it
+          G.player.y = -40;
+          const b = picture();
+          return [name, difference(a, b), viewer.shown.info.tris];
+        });
+      });
+      for (const [name, share, tris] of seen) {
+        assert(share > 0.004, `${name} covers only ${(share * 100).toFixed(2)}% of the picture`);
+        assert(tris > 0, `${name} has no triangles`);
+      }
+      const ids = await page.evaluate(() => [HEROES, FOE_DEFS, BOSS_DEFS, PROPS].flatMap((t) => Object.keys(t)).filter((id) => !id.startsWith("model:") && !Sandbox.viewer.find(id)));
+      assert.deepStrictEqual(ids, []);
+      return `${seen.length} models`;
+    },
+  },
+  {
+    name: "sandbox:new-content-shows-up",
+    async run(env) {
+      await withCopy(env.game, async (copy) => {
+        addTestContent(copy);
+        const { page } = await openSandbox(env, "?scene=crowd&foes=20&mix=test-slime&map=test-island&hero=test-hero&pause=1", { game: copy.page });
+        const found = await page.evaluate(() => {
+          const names = () => [...document.querySelectorAll("#sbx-body button")].map((b) => b.textContent);
+          const out = { hero: G.hero.id, map: G.map.id, foes: [...new Set(G.enemies.map((e) => e.def.id))], mix: names().includes("Test Slime") };
+          Sandbox.set({ model: "test-cactus", scene: "model" });
+          [...document.querySelectorAll("#sbx-panel nav button")][1].click();
+          out.viewer = ["Testa", "Test Slime", "Test cactus"].filter((n) => !names().includes(n));
+          return out;
+        });
+        assert.deepStrictEqual(found, { hero: "test-hero", map: "test-island", foes: ["test-slime"], mix: true, viewer: [] });
+        // However many kinds there are, a crowd has all of them
+        const missing = await page.evaluate(() => {
+          while (Object.keys(FOE_DEFS).length < 9) { const id = "more-" + Object.keys(FOE_DEFS).length; FOE_DEFS[id] = { ...FOE_DEFS["test-slime"], id }; }
+          return ["crowd", "final-swarm", "boss-swarm", "effects-heavy"].flatMap((scene) => {
+            Sandbox.set({ scene });
+            const there = new Set(G.enemies.map((e) => e.def.id));
+            return Object.keys(FOE_DEFS).filter((id) => !there.has(id)).map((id) => `${id} in ${scene}`);
+          });
+        });
+        assert.deepStrictEqual(missing, []);
+      });
+    },
+  },
+  {
+    name: "sandbox:address",
+    async run(env) {
+      const query = "?scene=crowd&foes=25&mix=goblin,golem&seed=5&pause=1&speed=0.25&dist=30&pitch=0.6&yaw=1&freeze=1&quality=low&ui=0";
+      const { page } = await openSandbox(env, query);
+      const state = () => page.evaluate(() => ({
+        foes: G.enemies.length, kinds: [...new Set(G.enemies.map((e) => e.def.id))].sort(), camera: [camDist, camPitch, camYaw], quality: engine.quality,
+        panel: getComputedStyle(document.getElementById("sandbox")).display, first: G.enemies[0].x, options: { ...Sandbox.options },
+      }));
+      const first = await state();
+      assert.deepStrictEqual({ ...first, first: 0, options: 0 }, { foes: 25, kinds: ["goblin", "golem"], camera: [30, 0.6, 1], quality: "low", panel: "none", first: 0, options: 0 });
+      // The page keeps its address up to date: a copy of it opens the same scene
+      await page.evaluate(() => Sandbox.set({ foes: 7, speed: 0.5 }));
+      const second = await state(), link = await page.evaluate(() => Sandbox.link());
+      assert(/\/sandbox\.html\?/.test(link), link);
+      assert.deepStrictEqual([second.foes, second.options.speed], [7, 0.5]);
+      const again = await openSandbox(env, link.slice(link.indexOf("?")));
+      assert.deepStrictEqual(await again.page.evaluate(() => [G.enemies.length, G.enemies[0].x, { ...Sandbox.options }]), [second.foes, second.first, second.options]);
+
+      // Mistakes are named and do not stop anything
+      const mistakes = {
+        "foes=900": "foes=900 must be a number from 0 to 200", "nonsense=1": 'unknown option "nonsense"',
+        "quality=ultra": "quality=ultra must be one of", "model=nobody": "model=nobody must be one of",
+      };
+      for (const context of [PHONE, SIDEWAYS, DESKTOP]) {
+        const wrong = await openSandbox(env, "?scene=crowd&" + Object.keys(mistakes).join("&"), { context });
+        await wrong.page.evaluate(() => showNote("This foe has an error")); // mistakes in content files take the same way
+        for (const text of [...Object.values(mistakes), "This foe has an error"]) {
+          const note = wrong.page.locator("#sbx-problems button", { hasText: text });
+          await note.click({ timeout: 3000 }); // fails when something covers it
+          assert.strictEqual(await note.count(), 0);
+        }
+        assert.strictEqual((await options(wrong.page)).scene, "crowd");
+      }
+    },
+  },
+  {
+    name: "sandbox:buttons-of-the-game",
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=crowd&foes=5&quality=high");
+      const now = () => page.evaluate(() => ({ engine: engine.quality, quality: Sandbox.options.quality, muted: sfx.muted, sound: Sandbox.options.sound }));
+      await page.click("#btn-gfx");
+      await page.click("#btn-sfx");
+      await press(page, "Run", "Foes stand still");
+      const { engine, quality, muted, sound } = await now();
+      assert.notStrictEqual(engine, "high", "the panel has switched the graphics back");
+      assert.deepStrictEqual([quality, muted, sound], [engine, false, true]);
+      // Without a run in the hands of the player a pause is a pause of the sandbox
+      await page.click("#btn-pause");
+      assert.deepStrictEqual(await page.evaluate(() => [Sandbox.options.pause, appMode]), [true, "play"]);
+      await page.keyboard.press("Escape");
+      assert.deepStrictEqual(await page.evaluate(() => [Sandbox.options.pause, appMode]), [false, "play"]);
+
+      // A run on a phone: the stick and the buttons are not covered
+      const phone = await openSandbox(env, "", { context: PHONE });
+      await press(phone.page, "Scenes", "Play a run");
+      assert(!await phone.page.isVisible("#sbx-panel"), "the panel covers the game");
+      await phone.page.locator("#btn-jump").click({ timeout: 3000 });
+      await phone.page.locator("#btn-pause").click({ timeout: 3000 });
+      assert(await phone.page.isVisible("#screen-pause"));
+    },
+  },
+  {
+    name: "sandbox:run-controls",
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=crowd&foes=10");
+      const now = () => page.evaluate(() => G.elapsed);
+      await press(page, "Run", "Pause");
+      const a = await now();
+      await page.waitForTimeout(120);
+      assert.strictEqual(await now(), a, "the game goes on during the pause");
+      await press(page, "Run", "One step");
+      await page.waitForTimeout(120);
+      assert(Math.abs(await now() - a - 1 / 60) < 1e-9, "a step is not one 60th of a second");
+      await page.evaluate(() => Sandbox.set({ pause: false, speed: 0.1 }));
+      const [from, t0] = [await now(), Date.now()];
+      await page.waitForTimeout(500);
+      const pace = (await now() - from) / ((Date.now() - t0) / 1000);
+      assert(pace > 0.02 && pace < 0.16, `at a tenth of the speed the game ran at ${pace.toFixed(2)}`);
+
+      await page.evaluate(() => {
+        const check = (ok, what) => { if (!ok) throw new Error(what); };
+        const run = (n) => { for (let i = 0; i < n; i++) Sandbox.tick(1 / 60); };
+        const where = () => JSON.stringify(G.enemies.map((e) => [e.x, e.z]));
+        const state = () => JSON.stringify([G.enemies.map((e) => [e.x, e.z, e.hp]), G.player.hp, G.elapsed, G.gems.length, G.projectiles.length]);
+
+        Sandbox.set({ scene: "crowd", foes: 15, pause: true, freeze: true });
+        let before = where();
+        run(60);
+        check(where() === before, "foes move although they stand still");
+        Sandbox.set({ freeze: false });
+        run(60);
+        check(where() !== before, "foes do not move");
+        check(G.enemies.length === 15 && G.player.hp > 0, "a foe died, or the hero");
+
+        Sandbox.set({ god: true }); let { hp } = G.player; hurtPlayer(5); check(G.player.hp === hp, "god: the hero was hurt");
+        Sandbox.set({ god: false }); G.player.invuln = 0; hurtPlayer(5); check(G.player.hp < hp, "the hero cannot be hurt");
+        Sandbox.set({ immortal: false, god: true });
+        Sandbox.killAll(); run(2); check(!G.enemies.length, "foes are left");
+        for (const id of [...Object.keys(FOE_DEFS), ...Object.keys(BOSS_DEFS)]) {
+          const n = G.enemies.length;
+          Sandbox.spawn(id, false);
+          check(G.enemies.length > n && G.enemies.some((e) => e.def.id === id), `${id} was not added`);
+        }
+        run(120);
+
+        // The same seed gives the same run, another one does not
+        const play = (seed) => { Sandbox.set({ scene: "run", seed, pause: true }); Sandbox.set({ cards: true, god: true }); run(600); return state(); };
+        const first = play(4);
+        check(play(5) !== first, "the seed changes nothing");
+        check(play(4) === first, "the same seed gives another run");
+      });
+
+      // Jump in time
+      await page.evaluate(() => Sandbox.set({ scene: "run", time: 65, pause: true }));
+      await page.waitForFunction(() => G.elapsed > 64.9, null, { timeout: 15000 });
+      await page.waitForTimeout(100);
+      const jumped = await page.evaluate(() => [Math.round(G.elapsed), appMode]);
+      assert.deepStrictEqual(jumped, [65, "play"]);
+    },
+  },
+  {
+    name: "sandbox:panel",
+    async run(env) {
+      for (const context of [PHONE, SIDEWAYS, DESKTOP]) {
+        const { page } = await openSandbox(env, "?scene=crowd&foes=5", { context });
+        const { width, height } = context.viewport;
+        const free = await page.evaluate(() => { const { right, bottom } = Sandbox.panel.cover(); return [innerWidth - right, innerHeight - bottom]; });
+        assert(free[0] >= Math.min(width, 380) && free[1] >= Math.min(height, 400), `the panel leaves only ${free} of ${width} x ${height}`);
+        const shape = await page.evaluate(() => { const p = document.getElementById("sbx-panel").getBoundingClientRect(); return [p.width, p.height].map(Math.round); });
+        assert.deepStrictEqual(shape, width > height ? [width - free[0], height] : [width, height - free[1]], "panel and camera disagree");
+        const tabs = await page.$$eval("#sbx-panel nav button", (list) => list.map((b) => b.textContent));
+        assert.strictEqual(tabs.length, 5);
+        // Presses everything once. Buttons are drawn anew after each press, so they are counted
+        for (const tab of tabs) {
+          await showPanel(page); // "Play a run" hides it on a phone
+          await press(page, tab);
+          const wide = await page.evaluate(() => {
+            const p = document.getElementById("sbx-panel").getBoundingClientRect(), b = document.getElementById("sbx-body");
+            return { inside: p.left >= 0 && p.right <= innerWidth + 0.5 && p.bottom <= innerHeight + 0.5, over: b.scrollWidth - b.clientWidth };
+          });
+          assert.deepStrictEqual(wide, { inside: true, over: 0 }, `${tab} at ${context.viewport.width} pixels`);
+          if (tab === "Benchmark") continue;
+          await page.evaluate((tab) => {
+            const list = () => [...document.querySelectorAll("#sbx-body button")];
+            const again = () => [...document.querySelectorAll("#sbx-panel nav button")].find((b) => b.textContent === tab).click();
+            for (let i = 0; i < Math.min(list().length, 60); i++) { if (!/copy link/i.test(list()[i].textContent)) list()[i].click(); again(); }
+          }, tab);
+          await page.waitForTimeout(50);
+        }
+        // Turning and closing
+        await page.evaluate(() => Sandbox.set({ scene: "lineup" }));
+        await showPanel(page);
+        const yaw = () => page.evaluate(() => camYaw);
+        const from = await yaw();
+        await page.mouse.move(150, 200); await page.mouse.down(); await page.mouse.move(210, 220, { steps: 4 }); await page.mouse.up();
+        assert.notStrictEqual(await yaw(), from, "dragging does not turn the camera");
+        await page.click('#sbx-panel [aria-label="Hide the panel"]');
+        assert(!await page.isVisible("#sbx-panel") && await page.isVisible("#sbx-pill"));
+        await page.click("#sbx-pill");
+        assert(await page.isVisible("#sbx-panel"));
+        await page.keyboard.press("h");
+        assert(!await page.isVisible("#sbx-panel") && !await page.isVisible("#sbx-pill"));
+      }
+    },
+  },
+  {
+    name: "sandbox:benchmark",
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=lineup&quality=low", { context: SMALL });
+      const text = await page.evaluate(async () => {
+        const check = (ok, what) => { if (!ok) throw new Error(what); };
+        const a = await Sandbox.bench.run({ length: "test" });
+        const b = await Sandbox.bench.run({ length: "test", scenes: ["foes-60", "king"], free: true, load: 2 });
+        check(a.cells.length === Sandbox.bench.SCENES.length * Sandbox.probe.qualities().length, `${a.cells.length} results`);
+        for (const cell of a.cells) {
+          const where = `${cell.quality}/${cell.scene}: `, v = Object.fromEntries(Object.entries(cell.values).map(([k, x]) => [k, x.value]));
+          check(v.frame > 0 && v.worst >= v.p95 && v.p95 >= v.middle && v.worst >= v.frame && v.full > 0, where + "times " + JSON.stringify(v));
+          check(v.dropped >= 0 && v.dropped < 1 && v.over16 >= v.over33, where + "shares " + JSON.stringify(v));
+          check(v.step > 0 || a.device.clockStep >= 0.1, where + "no time for a step");
+          const { draws, tris, calls } = cell.counts;
+          check(draws.max > 0 && tris.max > 1000 && calls.max > draws.max, where + "counts " + JSON.stringify(cell.counts));
+          const other = b.cells.find((x) => x.quality === cell.quality && x.scene === cell.scene);
+          if (other) check(JSON.stringify(other.counts) === JSON.stringify(cell.counts), where + "the counts differ from run to run");
+        }
+        check(!("frame" in b.cells[0].values), "frame times although the run did not wait for the display");
+        const foes = a.cells.filter((cell) => /^foes/.test(cell.scene)).map((cell) => cell.objects.enemies);
+        check(foes.join() === "0,20,60,120,0,20,60,120".slice(0, foes.join().length), `foes: ${foes}`);
+        // The state from before is back, WebGL is untouched
+        check(Sandbox.options.scene === "lineup" && engine.quality === "low" && !Sandbox.busy, "the scene from before is not back");
+        check(Object.getPrototypeOf(engine.gl) === WebGLRenderingContext.prototype, "calls are still counted");
+        return Sandbox.benchText(a, a);
+      });
+      assert(/Times: no clear difference\. Counts: the same\./.test(text), text);
+
+      // From the panel, with its table and the stop button
+      await press(page, "Benchmark");
+      await page.evaluate(() => { Sandbox.panel.runBench("test"); });
+      await page.waitForSelector("#sbx-panel .sbx-scroll table");
+      assert.strictEqual(await page.$$eval("#sbx-panel .sbx-scroll tbody tr", (rows) => rows.length), 14);
+      await press(page, "Benchmark", "Save as baseline");
+      await press(page, "Benchmark", "Baseline"); // can be chosen at once
+      await page.waitForSelector("#sbx-body td.same");
+      await press(page, "Benchmark", "Full run");
+      await page.waitForSelector("#sbx-progress .sbx-bar", { state: "visible" });
+      await page.click("#sbx-progress button");
+      await page.waitForFunction(() => !Sandbox.busy && /Stopped/.test(document.getElementById("sbx-body").innerText));
+      // Reads what another device has sent
+      await press(page, "Benchmark", "Another result");
+      const json = await page.evaluate(() => JSON.stringify(Sandbox.panel.result));
+      await page.fill("#sbx-body textarea", json);
+      await page.waitForSelector("#sbx-body td.same");
+
+      // ?bench= starts at once
+      const direct = await openSandbox(env, "?bench=test", { context: SMALL });
+      await direct.page.waitForSelector("#sbx-progress .sbx-bar", { state: "visible" });
+      assert(await direct.page.evaluate(() => Boolean(Sandbox.busy)));
+    },
+  },
+  {
+    name: "sandbox:benchmark-disturbed",
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=lineup", { context: SMALL });
+      // Starts a run and does something during the last scene that is timed
+      const during = (act) => page.evaluate(async (code) => {
+        const result = await Sandbox.bench.run({
+          length: "test", scenes: ["foes-0", "foes-20"], qualities: ["low"],
+          onProgress(done, total) { if (done === total - 1) setTimeout(new Function(code), 60); },
+        });
+        const { scene, yaw, pitch, dist, pause } = Sandbox.options;
+        return { got: result && result.disturbed, options: { scene, yaw, pitch, dist, pause }, hash: location.hash, pitch: camPitch };
+      }, act);
+      const quiet = await during("");
+      assert.deepStrictEqual(quiet.got, []);
+      const touch = 'for (const type of ["pointerdown", "pointermove", "pointerup"]) document.elementFromPoint(300, 90)'
+        + '.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: type === "pointerdown" ? 300 : 200, clientY: 90 }))';
+      const key = (code) => `document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, code: "${code}" }));`;
+      const hide = 'Object.defineProperty(document, "hidden", { value: true, configurable: true });'
+        + 'document.dispatchEvent(new Event("visibilitychange")); delete document.hidden;';
+      const cases = {
+        [touch]: ["the screen was touched"], [hide]: ["the page was hidden"], 'dispatchEvent(new Event("resize"))': ["the window changed its size"],
+        [["KeyR", "KeyO", "KeyW", "Escape", "Period"].map(key).join("")]: [], // does nothing at all
+        'document.elementFromPoint(300, 90).dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 500 }))': [],
+        "Sandbox.bench.cancel()": null, // no result, although it was the last scene
+      };
+      for (const [act, want] of Object.entries(cases)) assert.deepStrictEqual(await during(act), { ...quiet, got: want }, act);
+
+      // The display becomes slower during the run: only every second picture
+      const slower = await page.evaluate(async () => {
+        const original = window.requestAnimationFrame;
+        const result = await Sandbox.bench.run({
+          length: "test", scenes: ["foes-0"], qualities: ["low"],
+          onProgress(done, total) { if (done === total - 1) window.requestAnimationFrame = (f) => original(() => original(() => original(f))); },
+        });
+        window.requestAnimationFrame = original;
+        return result.disturbed;
+      });
+      assert(slower.length === 1 && /^the display went from \d+ to \d+ Hz$/.test(slower[0]), String(slower));
+    },
+  },
+  {
+    name: "sandbox:benchmark-damaged-result",
+    async run(env) {
+      const { page } = await openSandbox(env, "", { context: SMALL });
+      await page.evaluate(() => Sandbox.panel.runBench("test"));
+      const good = await page.evaluate(() => JSON.stringify(Sandbox.panel.result));
+      const older = JSON.parse(good);
+      older.cells.pop();
+      for (const cell of older.cells) { delete cell.counts.calls; delete cell.values.dropped; }
+      const rows = () => page.$$eval("#sbx-body .sbx-scroll tbody tr", (list) => list.length);
+      const reopen = async (last, baseline) => {
+        await page.evaluate((texts) => { for (const k in texts) localStorage.setItem("cuxrosa.bench." + k, texts[k]); }, { last, baseline });
+        await page.reload();
+        await page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready);
+        await press(page, "Benchmark");
+      };
+      const broken = ['{"format":"cuxrosa-bench","cells":[]}', '{"format":"cuxrosa-bench","cells":[null,{}]}', "{", "null"];
+      for (const text of broken) {
+        await reopen(text, text);
+        assert(await page.isVisible("#sbx-body button:has-text('Full run')"), `the tab is dead after ${text}`);
+        assert.strictEqual(await rows(), 0);
+        await reopen(good, text);
+        assert.strictEqual(await rows(), 14, `a baseline of ${text} hides the result`);
+        assert(!await page.$("#sbx-body button:text-is('Baseline')"), "a broken baseline is offered");
+        await press(page, "Benchmark", "Another result");
+        await page.fill("#sbx-body textarea", text);
+        await page.waitForSelector("#sbx-body .sbx-error");
+        assert.strictEqual(await rows(), 14);
+      }
+      // One from before a metric and a scene were added
+      await reopen(good, JSON.stringify(older));
+      await press(page, "Benchmark", "Baseline");
+      const text = await page.evaluate(() => document.getElementById("sbx-body").innerText);
+      assert(await rows() === 14 && await page.$("#sbx-body td.same") && /Only in this result: .*Heavy effects.*GL calls/.test(text), text);
+    },
+  },
+  {
+    name: "sandbox:benchmark-command",
+    async run(env) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cuxrosa-bench-")), file = path.join(dir, "result.json");
+      const bench = (...args) => new Promise((done) => {
+        execFile(process.execPath, [path.join(__dirname, "bench.js"), "--game", env.game, ...args],
+          (err, out, problems) => done({ code: err ? err.code : 0, out: out + problems }));
+      });
+      try {
+        const small = ["--short", "--pages", "1", "--scenes", "foes-0", "--quality", "low"];
+        const first = await bench(...small, "--out", file);
+        assert.strictEqual(first.code, 0, first.out);
+        assert(/Drawn by software/.test(first.out) && /No foes +\d/.test(first.out), first.out);
+        const { cells, device } = JSON.parse(fs.readFileSync(file, "utf8"));
+        assert.deepStrictEqual([cells.length, cells[0].quality, cells[0].scene], [1, "low", "foes-0"]);
+        assert(device.clockStep < 0.05, `the clock moves in steps of ${device.clockStep} ms`);
+        const second = await bench(...small, "--compare", file);
+        assert(second.code === 0 && /change/.test(second.out), second.out);
+        // An older result without a metric, and a damaged one
+        const older = JSON.parse(fs.readFileSync(file, "utf8"));
+        delete older.cells[0].counts.calls;
+        fs.writeFileSync(file, JSON.stringify(older));
+        const third = await bench(...small, "--compare", file);
+        assert(third.code === 0 && /Only in this result: GL calls/.test(third.out), third.out);
+        fs.writeFileSync(file, '{"format":"cuxrosa-bench","cells":[]}');
+        const fourth = await bench(...small, "--compare", file);
+        assert(fourth.code === 2 && /damaged/.test(fourth.out), fourth.out);
+        assert.strictEqual((await bench("--scenes", "nothing")).code, 2);
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    },
+  },
+];

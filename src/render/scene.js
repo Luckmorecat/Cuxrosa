@@ -13,34 +13,41 @@ function resizeFx() {
 }
 const WHITE = [1, 1, 1];
 
+// Where the camera is and which point it looks at, for this frame
+const view = { x: 0, y: 0, z: 0, atX: 0, atY: 0, atZ: 0 };
+
+function placeCamera() {
+  if (appMode === "start") {
+    const a = menuTime * 0.16;
+    view.x = Math.sin(a) * 34;
+    view.z = Math.cos(a) * 34 - 8;
+    view.y = terrainHeight(view.x, view.z) + 16;
+    view.atX = 0; view.atY = 3; view.atZ = -10;
+    return;
+  }
+  const p = G.player;
+  const sx = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt : 0;
+  const sy = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt : 0;
+  view.atX = p.x; view.atY = p.y + 1.9; view.atZ = p.z;
+  const effDist = (G.mainBossSummoned && !G.mainBossDefeated) ? camDist + 3.2 : camDist;
+  const horiz = Math.cos(camPitch) * effDist;
+  view.x = p.x + Math.sin(camYaw) * horiz + sx;
+  view.z = p.z + Math.cos(camYaw) * horiz;
+  view.y = Math.max(terrainHeight(view.x, view.z) + 2.4, view.atY + Math.sin(camPitch) * effDist) + sy;
+}
+
 function renderScene() {
   const s = G;
   const isMenu = appMode === "start";
-  let camX, camY, camZ, tgtX, tgtY, tgtZ;
-  if (isMenu) {
-    const a = menuTime * 0.16;
-    camX = Math.sin(a) * 34;
-    camZ = Math.cos(a) * 34 - 8;
-    camY = terrainHeight(camX, camZ) + 16;
-    tgtX = 0; tgtY = 3; tgtZ = -10;
-  } else {
-    const p = s.player;
-    const sx = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt : 0;
-    const sy = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt : 0;
-    tgtX = p.x; tgtY = p.y + 1.9; tgtZ = p.z;
-    const effDist = (s.mainBossSummoned && !s.mainBossDefeated) ? camDist + 3.2 : camDist;
-    const horiz = Math.cos(camPitch) * effDist;
-    camX = tgtX + Math.sin(camYaw) * horiz + sx;
-    camZ = tgtZ + Math.cos(camYaw) * horiz;
-    camY = Math.max(terrainHeight(camX, camZ) + 2.4, tgtY + Math.sin(camPitch) * effDist) + sy;
-  }
+  placeCamera();
+  const camX = view.x, camZ = view.z;
 
   let theme = MAP.themes.day;
   if (!isMenu && s.mainBossSummoned && !s.mainBossDefeated) theme = MAP.themes.boss;
   else if (!isMenu && s.finalSwarm) theme = MAP.themes.swarm;
   const [fogNear, fogFar] = MAP.fog[engine.quality];
 
-  engine.beginFrame(camX, camY, camZ, tgtX, tgtY, tgtZ, theme.sky, fogNear, fogFar, 58);
+  engine.beginFrame(view.x, view.y, view.z, view.atX, view.atY, view.atZ, theme.sky, fogNear, fogFar, 58);
 
   // Terrain
   engine.drawMesh(models.terrain, 0, 0, 0, 0, 0, 0, 1, 1, 1);

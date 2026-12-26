@@ -1,6 +1,7 @@
 /* In-page, runs BEFORE any game script: makes chance and time controllable.
    Two random streams: `sim` for gameplay, `fx` for purely visual randomness (see COSMETIC in
-   harness.js), so that changing a particle effect cannot shift every later gameplay roll. */
+   harness.js), so that changing a particle effect cannot shift every later gameplay roll.
+   src/sandbox/determinism.js has the same generator for the sandbox. Change both together. */
 (() => {
   const mulberry32 = (a) => () => {
     a = (a + 0x6d2b79f5) | 0;
