@@ -335,7 +335,7 @@ module.exports = [
           showToast(relic.icon, `GOLDEN: ${relic.name}`, relic.desc);
           $("btn-interact").textContent = "📦 OPEN CHEST (825g)"; $("btn-interact").className = "active";
           const parts = ["#announce-banner", "#relic-toast", "#timer-box", "#wave-label", "#boss-bar-wrap", ".mini-stats", ".stat-row", ".slot-badge", ".util-btn", "#minimap",
-            "#fps-tag", "#joy-base", "#btn-jump", "#btn-slide", "#btn-interact"];
+            "#fps-tag", "#joy-base", "#btn-jump", "#btn-slide", ".key-tip", "#btn-interact"];
           for (const text of ["⚡ CAPTURE 2 RUNIC ALTARS TO SHATTER SHIELD!", "☠ Lich of the Hollow Hill Defeated! FREE Golden Chest!"]) {
             showBanner(text, "danger", 9);
             for (const [id, most] of [["announce-banner", innerHeight <= 460 ? 32 : 56], ["relic-toast", 68]]) { // one line sideways, else two
@@ -357,7 +357,7 @@ module.exports = [
           "320x568": ["#relic-toast on #btn-interact"],
           "568x320": ["#relic-toast has too many lines", "#announce-banner on #relic-toast", "#announce-banner on .slot-badge", "#announce-banner on #joy-base"],
         }[size] || [];
-        const cutouts = [[0, 0, 0, 0]], hidden = phone ? [] : ["#joy-base"];
+        const cutouts = [[0, 0, 0, 0]], hidden = phone ? [".key-tip"] : ["#joy-base"];
         if (size === "390x844") cutouts.push([47, 0, 34, 0]);
         if (size === "844x390") cutouts.push([0, 47, 21, 47]);
         for (const cutout of cutouts.reverse()) {
@@ -373,7 +373,7 @@ module.exports = [
           showToast("🔥", "GOLDEN: Test", "Longer than the text of any relic that we have. ".repeat(4));
           const [toast, stick, slide] = ["relic-toast", "joy-base", "btn-slide"].map((id) => $(id).getBoundingClientRect());
           $("relic-toast").classList.remove("show");
-          return toast.bottom > stick.top && (toast.left < stick.right || toast.right > slide.left);
+          return (toast.bottom > stick.top && toast.left < stick.right) || (toast.bottom > slide.top && toast.right > slide.left);
         });
         assert(!near, `${size}: a long relic text lies on the stick or on SLIDE`);
         const boss = await page.locator("#boss-bar-wrap").boundingBox();
@@ -405,6 +405,8 @@ module.exports = [
         const keys = document.querySelector(".upg-key").offsetWidth > 0;
         pickUpgrade(0, true);
         const stick = getComputedStyle($("joy-base")).opacity !== "0", large = [$("btn-jump"), $("btn-slide")].every((el) => el.offsetWidth >= 60 && el.offsetHeight >= 60);
+        const named = document.getElementById("action-pad").innerText.replace(/\s+/g, " ").trim(); // in the small line
+        if (named !== (keys ? "WASD MOVE Shift SLIDE Space JUMP" : "SLIDE JUMP")) return named;
         return stick === large && large !== keys ? (keys ? "keyboard" : "touch") : JSON.stringify({ keys, stick, large });
       });
       const start = async (context) => {
@@ -461,6 +463,31 @@ module.exports = [
         await page.tap("#btn-resume");
         assert.equal(await look(page), "touch", `${where}: also a finger on a menu`);
       }
+    },
+  },
+  {
+    name: "smoke:altar-lines", // light blue from every altar to the shield of the king, whatever was drawn before
+    async run(env) {
+      const { page } = await env.open({ frozen: true, context: { viewport: { width: 1280, height: 720 } } });
+      const colors = await page.evaluate(() => {
+        __GAME__.start(); __GAME__.summonMainBoss();
+        const boss = G.enemies.find((e) => e.isMainBoss), p = G.player, ahead = 14;
+        G.enemies = [boss]; // nobody else has a pin or a bar
+        boss.shielded = true;
+        [p.x, p.z, camYaw] = [0, 0, 0];
+        [boss.x, boss.z] = [0, -ahead];
+        G.altars = [-5, 5].map((x) => ({ x, y: terrainHeight(x, -ahead), z: -ahead, progress: 0.4, done: false }));
+        renderScene(); // the camera looks there now
+        const seen = [], { stroke, lineTo } = fxCtx;
+        let corners = 0; // a pin has more than one, a ring none
+        fxCtx.beginPath = function () { corners = 0; CanvasRenderingContext2D.prototype.beginPath.call(this); };
+        fxCtx.lineTo = function (...at) { corners++; lineTo.apply(this, at); };
+        fxCtx.stroke = function () { if (corners === 1) seen.push([this.strokeStyle, this.lineWidth]); stroke.call(this); };
+        renderOverlay(false);
+        return seen;
+      });
+      const blue = ["rgba(56, 189, 248, 0.78)", 3];
+      assert.deepEqual(colors, [blue, blue]);
     },
   },
   {

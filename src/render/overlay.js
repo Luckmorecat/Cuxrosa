@@ -14,13 +14,13 @@ function renderOverlay(isMenu) {
   const mboss = G.enemies.find(e => e.isMainBoss && !e.dead && e.shielded);
   if (mboss) {
     const bp = projectToScreen(mboss.x, mboss.y + mboss.def.shield.y, mboss.z, vp, w, h);
-    fxCtx.lineWidth = 3;
-    fxCtx.strokeStyle = "rgba(56, 189, 248, 0.78)";
     for (let i = 0; i < G.altars.length; i++) {
       const a = G.altars[i];
       if (a.done) continue;
       const ap = projectToScreen(a.x, a.y + 3.8, a.z, vp, w, h);
       if (bp.inFront && ap.inFront) {
+        fxCtx.lineWidth = 3;
+        fxCtx.strokeStyle = "rgba(56, 189, 248, 0.78)"; // for every line, the ring below draws in colours of its own
         fxCtx.beginPath(); fxCtx.moveTo(ap.x, ap.y); fxCtx.lineTo(bp.x, bp.y); fxCtx.stroke();
       }
       drawProgressRing(ap, a.progress, "#38bdf8", "ALTAR");

@@ -550,11 +550,14 @@ canvas#gl-canvas, canvas#fx-canvas {
 .jpip.empty { background: rgba(255,255,255,0.25); }
 
 /* Somebody plays with the keyboard, see showTouchControls() in input.js. No stick, unless something holds it, and of the buttons
-   a small line is left that tells what they told: is a slide possible, and how many jumps are left */
+   a small line is left that names the keys and tells what the buttons told: is a slide possible, and how many jumps are left */
 .keyboard #joy-base:not(.active) { opacity: 0; }
 .keyboard #action-pad { gap: 4px; align-items: center; }
-.keyboard #action-pad .touch-btn { flex-direction: row; gap: 5px; width: auto; height: auto; margin: 0; padding: 3px 8px; border: 0; border-radius: 6px; font-size: 10px; box-shadow: none; }
+.keyboard #action-pad .touch-btn { flex-direction: row; gap: 5px; width: auto; height: auto; margin: 0; padding: 3px 8px; border: 0; border-radius: 6px; font-family: inherit; font-size: 10px; box-shadow: none; }
 .keyboard .jump-pips { margin: 0; }
+.key-tip { display: flex; gap: 5px; padding: 3px 8px; border-radius: 6px; background: rgba(15, 23, 32, 0.46); color: #fff; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; pointer-events: none; }
+#action-pad kbd { font: inherit; color: #fde68a; }
+body:not(.keyboard) :is(.key-tip, #action-pad kbd) { display: none; }
 
 #btn-interact {
   position: fixed;
