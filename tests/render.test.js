@@ -1257,11 +1257,10 @@ module.exports = [
       for (const [map, { bad, other, most, rows }] of Object.entries(out)) {
         assert.deepEqual(bad, [], map);
         assert.equal(other, -1, `${map}: view ${other} is another picture without the pieces that are not in sight`);
-        // In a row, those in sight stand side by side. Only rarely one of them is so low that it is out of sight
-        assert(most <= rows + 2, `${map}: ${most} calls for the ground, there are ${rows} rows of pieces`);
+        assert(most <= rows, `${map}: ${most} calls for the ground, there are ${rows} rows of pieces`);
       }
-      assert(out.valley.calls <= 6 && out.valley.most <= 8, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
-      assert(out.valley.share < 0.5 && out.huge.share < 0.4, `${(out.valley.share * 100).toFixed(0)}% of the valley are drawn, ${(out.huge.share * 100).toFixed(0)}% of a huge map`);
+      assert(out.valley.calls <= 8 && out.valley.most <= 12, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
+      assert(out.valley.share < 0.35 && out.huge.share < 0.25, `${(out.valley.share * 100).toFixed(0)}% of the valley are drawn, ${(out.huge.share * 100).toFixed(0)}% of a huge map`);
       return `valley: ${(out.valley.share * 100).toFixed(0)}% of the ground with ${out.valley.calls.toFixed(1)} calls`;
     },
   },

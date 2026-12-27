@@ -540,17 +540,18 @@ class Engine {
     }
   }
 
-  // The pieces that can be in the picture. Those that follow each other share a call, so there is about one for every row of them
+  /* The pieces that can be in the picture, with at most one call per row: from the first one in sight to the last. What is out of sight
+     between two of them, behind a hill top at the lower edge for example, costs less than another call */
   drawTerrain() {
     const { pieces } = this.ground;
     this.useProgram("terrain");
     this.useModelLayout(this.groundBuffers);
-    let first = 0, end = 0;
+    let first = 0, end = 0, row = null;
     for (let i = 0; i < pieces.length; i++) {
       const piece = pieces[i];
       if (!this.boxInSight(piece)) continue;
-      if (piece.first !== end) { this.drawGround(first, end); first = piece.first; }
-      end = piece.end;
+      if (piece.first !== end && piece.z !== row) { this.drawGround(first, end); first = piece.first; }
+      end = piece.end; row = piece.z;
     }
     this.drawGround(first, end);
   }
