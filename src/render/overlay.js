@@ -2,6 +2,8 @@
 
 /* The 2D layer over the scene: progress rings, HP bars, damage numbers and arrows to things off screen. */
 
+const PORTAL_NEAR = 25; // metres
+
 function renderOverlay(isMenu) {
   const w = window.innerWidth, h = window.innerHeight;
   fxCtx.clearRect(0, 0, w, h);
@@ -35,9 +37,11 @@ function renderOverlay(isMenu) {
   }
   // Portal progress ring + offscreen arrow
   if (!G.mainBossSummoned) {
-    const pp = projectToScreen(PORTAL_X, terrainHeight(PORTAL_X, PORTAL_Z) + 9.2, PORTAL_Z, vp, w, h);
+    const portalY = terrainHeight(PORTAL_X, PORTAL_Z), pp = projectToScreen(PORTAL_X, portalY + 9.2, PORTAL_Z, vp, w, h);
     if (G.portalProgress > 0.01) drawProgressRing(pp, G.portalProgress, "#ef4444", "BOSS");
-    if (G.finalSwarm || !pp.visible) drawOffscreenPin(pp, "#ef4444", "PORTAL", w, h);
+    // Near it, its top is above the picture while the rest fills it. Nobody needs a pin then
+    const near = Math.hypot(G.player.x - PORTAL_X, G.player.z - PORTAL_Z) < PORTAL_NEAR;
+    if (!near || !projectToScreen(PORTAL_X, portalY + 4, PORTAL_Z, vp, w, h).visible) drawOffscreenPin(pp, "#ef4444", "PORTAL", w, h);
   }
 
   // Mini-boss offscreen pins & HP bars above damaged elites/golems

@@ -21,7 +21,15 @@ function inputWasRead() {
   letGoLater.clear();
 }
 
+/* Stick, SLIDE and JUMP on the screen, or the keys on the cards? At first a guess: a device that knows touch gets the buttons. Then
+   it is what the player really uses, so laptops with a touch screen and tablets with a keyboard follow their player. In doubt the
+   buttons are there: nobody without a keyboard may be left without them. */
+const showTouchControls = (on) => document.body.classList.toggle("keyboard", !on);
+showTouchControls(navigator.maxTouchPoints > 0 || Boolean(window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches));
+const PLAY_KEYS = /^(Key[WASDCQE]|Arrow\w+|Space|Shift\w+|Digit[123])$/; // others also come from phones, for example for the volume
+
 window.addEventListener("keydown", (e) => {
+  if (PLAY_KEYS.test(e.code)) showTouchControls(false);
   if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
   if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
     if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
@@ -212,9 +220,10 @@ window.addEventListener("touchcancel", (e) => {
 
 // Unified capture-phase Pointer Events router (independent per pointerId across touch, pen, and mouse)
 window.addEventListener("pointerdown", (e) => {
+  const el = appMode === "play" ? targetAt(e.clientX, e.clientY, e.target) : null; // before the buttons grow
+  if (e.pointerType !== "mouse") showTouchControls(true);
   if (appMode !== "play") return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
-  const el = targetAt(e.clientX, e.clientY, e.target);
   if (isUiControl(el)) return;
   if (e.pointerType === "mouse") e.preventDefault();
   const splitX = window.innerWidth * 0.50;
@@ -233,6 +242,7 @@ window.addEventListener("pointerdown", (e) => {
     logTouch(`D#${e.pointerId}(SLD)`);
   } else if (e.clientX < splitX) {
     if (joyPtrId === null) {
+      showTouchControls(true); // also for a mouse: some browsers report fingers as one
       sfx.unlock();
       joyPtrId = e.pointerId;
       joyPtrType = e.pointerType;

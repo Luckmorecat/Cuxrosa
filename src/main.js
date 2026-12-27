@@ -108,7 +108,9 @@ function init() {
     requestAnimationFrame((ts) => frame(ts)); // by name, the sandbox puts its own loop there
   } catch (err) {
     console.error("Cuxrosa init failed:", err);
-    showFatal(engine && engine.gl ? "Cuxrosa could not start" : "WebGL Error", String(err.message || err));
+    const noGraphics = engine && !engine.gl && engine.graphics; // the browser has refused them, see open() in engine.js
+    showFatal("Cuxrosa could not start", ...(noGraphics ? ["This browser does not give the game 3D graphics (WebGL).",
+      "Please update it or try another one. On a computer, also switch on hardware acceleration in its settings."] : [String(err.message || err)]));
   }
 }
 

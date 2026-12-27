@@ -42,6 +42,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `JUMP`: Multi-jump (pips show remaining jumps)
   - `SLIDE`: Dash / slope-slide downhill
   - Drag open right side: Orbit camera manually
+  - Stick and buttons make room while you play with a keyboard. The next touch brings them back
   - Contextual button appears near Chests or the Boss Skull Portal
   - Full screen button (top right, start and pause screens): not on iPhones, whose browsers do not allow it
 - **Desktop**:
