@@ -147,6 +147,32 @@ module.exports = [
     },
   })),
   {
+    name: "rule:called-foes-stop-at-46", // also before the final swarm, and whoever calls. A lich who gets nobody attacks in no other way
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        const field = (foes) => { // that many, besides the lich and one who is dead: those two do not count
+          __T.begin(5);
+          Object.assign(G, { weapons: {}, spawnTimer: 1e6 });
+          spawnMiniBoss("lich");
+          for (let i = 0; i <= foes; i++) spawnFoe("goblin", 30, i);
+          G.enemies[1].dead = true;
+          return G.enemies[0];
+        };
+        const calls = [0, 43, 44, 46, 50].map((foes) => {
+          const lich = field(foes);
+          lich.atkCd = 0;
+          __T.forced.push(0.9); // of all his attacks this one
+          stepGameplay(1 / 60);
+          return [foes, G.enemies.length - 1, G.projectiles.length + G.hazards.length, lich.atkCd];
+        });
+        summonFoes(field(0), "goblin", 99, 5); // new content may ask for any number
+        return { calls, many: G.enemies.length - 2 };
+      });
+      assert.deepEqual(out, { calls: [[0, 3, 0, 2.8], [43, 46, 0, 2.8], [44, 46, 0, 2.8], [46, 46, 0, 2.8], [50, 50, 0, 2.8]], many: 46 });
+    },
+  },
+  {
     name: "bug:graphics-context-loss",
     async run(env) {
       const { page } = await env.open();

@@ -160,7 +160,6 @@
   const views = () => section("View", pick(Sandbox.views.TITLES, o().view, (view) => Sandbox.set({ view })),
     o().view === "layers" && hint("Every layer of something see-through adds light, from red over orange to white. Solid things are black."));
   let chosen = ""; // in the list of "Add"
-  const regularFoes = () => G.enemies.filter((e) => !e.isMainBoss && !e.isMiniBoss).length;
   function kindsOfFoes() {
     const all = Object.keys(FOE_DEFS), used = o().mix || all;
     return row(all.map((id) => check(FOE_DEFS[id].name, used.includes(id), () => {
