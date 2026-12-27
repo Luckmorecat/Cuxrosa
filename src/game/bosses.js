@@ -37,7 +37,7 @@ function summonMainBoss() {
 }
 
 function addBoss(d, x, z, own) {
-  const hp = Math.round(d.hp * (1 + (G.elapsed / MAP.duration) * d.hpGrowth));
+  const hp = Math.round(d.hp * (1 + (G.elapsed / MAP.duration) * d.hpGrowth) * grown(G.difficulty.bossHp));
   return addEnemy(d, x, z, { hp, maxHp: hp, atkCd: d.firstAttack, ...own });
 }
 

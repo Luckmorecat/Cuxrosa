@@ -145,7 +145,7 @@
     shakeAmt = 0; hitstopTimer = 0; camDist = 17.5; camManualCooldown = 0; autoCam = false;
     bannerTimer = 0; toastTimer = 0;
     sfx.xpCombo = 0; sfx.lastXpT = 0;
-    startRun();
+    startRun({ difficulty: "easy" }); // the recorded runs are played on it
   };
   // Point the joystick so that the player walks along a world direction whatever the camera does.
   T.steer = function (dx, dz, mag = 1) {

@@ -6,7 +6,7 @@ function spawnFoe(typeId, x, z, elite = false) {
   const d = FOE_DEFS[typeId];
   if (!d) throw new Error(`unknown foe "${typeId}" (known: ${Object.keys(FOE_DEFS).join(", ")})`);
   const scaleT = 1 + (G.elapsed / MAP.duration) * 1.45 + (G.finalSwarm ? 0.8 + Math.max(0, -G.timeLeft) * 0.015 : 0);
-  const hp = Math.round(d.hp * scaleT * (elite ? 3.0 : 1.0));
+  const hp = Math.round(d.hp * scaleT * (elite ? 3.0 : 1.0) * grown(G.difficulty.foeHp));
   const sc = d.scale * (elite ? 1.25 : 1.0);
   addEnemy(d, x, z, {
     hp, maxHp: hp,
@@ -44,7 +44,7 @@ function spawnWaveFoe(forceType) {
   const z = clamp(s.player.z + Math.sin(a) * dist, -ARENA_RADIUS + 4, ARENA_RADIUS - 4);
   const waves = MAP.waves;
   const type = forceType || pickWeighted((waves.find((w) => s.elapsed < w.until) || waves[waves.length - 1]).foes);
-  const elite = !s.mainBossSummoned && s.elapsed > MAP.elites.after && Math.random() < MAP.elites.chance;
+  const elite = !s.mainBossSummoned && s.elapsed > MAP.elites.after && Math.random() < MAP.elites.chance * grown(G.difficulty.elites);
   spawnFoe(type, x, z, elite);
 }
 
@@ -81,11 +81,11 @@ function updateSpawner(s, dt) {
     if (active >= (s.finalSwarm ? MOST_FOES.finalSwarm : MOST_FOES.normal)) return;
     spawnWaveFoe();
     const every = MAP.spawnEvery;
-    s.spawnTimer = s.finalSwarm ? every.finalSwarm : every.start - (s.elapsed / MAP.duration) * (every.start - every.end);
+    s.spawnTimer = (s.finalSwarm ? every.finalSwarm : every.start - (s.elapsed / MAP.duration) * (every.start - every.end)) / grown(s.difficulty.foes);
   } else {
     const escort = BOSS_DEFS[MAP.mainBoss].escort;
     if (!escort || active >= escort.max) return;
     spawnWaveFoe(escort.foe);
-    s.spawnTimer = escort.every;
+    s.spawnTimer = escort.every / grown(s.difficulty.foes);
   }
 }

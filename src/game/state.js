@@ -17,18 +17,19 @@ let camManualCooldown = 0;
 let shakeAmt = 0;
 let menuTime = 0;
 
-const DEFAULT_RUN = { hero: "sir-bonk", map: "sunlit-valley" };
+const DEFAULT_RUN = { hero: "sir-bonk", map: "sunlit-valley", difficulty: "easy" };
 
-// A new run. `choice` may name another hero and map: { hero: id, map: id }.
+// A new run. `choice` may name others: { hero: id, map: id, difficulty: id }.
 function freshState(choice) {
-  const { hero: heroId, map: mapId } = { ...DEFAULT_RUN, ...choice };
-  const hero = HEROES[heroId], map = MAPS[mapId];
+  const { hero: heroId, map: mapId, difficulty: difficultyId } = { ...DEFAULT_RUN, ...choice };
+  const hero = HEROES[heroId], map = MAPS[mapId], difficulty = DIFFICULTIES[difficultyId];
   if (!hero) throw new Error(`Unknown hero "${heroId}" (known: ${Object.keys(HEROES).join(", ")})`);
   if (!map) throw new Error(`Unknown map "${mapId}" (known: ${Object.keys(MAPS).join(", ")})`);
+  if (!difficulty) throw new Error(`Unknown difficulty "${difficultyId}" (known: ${Object.keys(DIFFICULTIES).join(", ")})`);
   useMap(map);
   clearEffects();
   const s = {
-    hero, map,      // definitions
+    hero, map, difficulty, // definitions
     timeLeft: map.duration,
     elapsed: 0,
     finalSwarm: false,
@@ -87,4 +88,12 @@ function freshState(choice) {
   s.player.jumpsLeft = s.stats.maxJumps;
   generateWorld(s);
   return s;
+}
+
+/* What a factor of the difficulty has become by now: from 1 at the start of the run to all of it at the end of the stage, and that is
+   where it stays. Slowly at first, an eighth of the way after half the time, because most runs that fail do so in the first two minutes
+   as it is. The main boss always meets the hero with all of it, so it is no way out to call him early. */
+function grown(factor) {
+  const t = G.mainBossSummoned ? 1 : Math.min(1, G.elapsed / MAP.duration);
+  return 1 + (factor - 1) * t ** 3;
 }

@@ -77,7 +77,7 @@ function killEnemy(e) {
     dropPickup(e.x + (Math.random() - 0.5), e.z + (Math.random() - 0.5), "gold", Math.round(e.gold * mult));
   }
 
-  if (e.elite && !e.isMiniBoss && !e.isMainBoss && Math.random() < 0.65) {
+  if (e.elite && !e.isMiniBoss && !e.isMainBoss && Math.random() < G.difficulty.eliteChests) {
     G.chests.push({ x: e.x, y: terrainHeight(e.x, e.z), z: e.z, free: true, opened: false, ry: 0, bob: 0 });
     showBanner("👑 Elite dropped a FREE Golden Chest!", "shrine", 2.0);
   }
@@ -95,7 +95,8 @@ function hurtPlayer(rawDmg) {
   if (!isNumber(rawDmg)) throw new Error(`hurtPlayer(): the damage must be a number, but it is ${describe(rawDmg)}`); // his health would be none, either
   const p = G.player;
   if (p.invuln > 0 || appMode !== "play") return;
-  let dmg = Math.max(2, Math.round(rawDmg * (1 - G.stats.armor)));
+  // Here and nowhere else, so that the difficulty counts once for everything: touches, charges, shots, waves and meteors
+  let dmg = Math.max(2, Math.round(rawDmg * grown(G.difficulty.damage) * (1 - G.stats.armor)));
   p.shieldDelay = 4.0;
   if (p.shield > 0) {
     const abs = Math.min(p.shield, dmg);

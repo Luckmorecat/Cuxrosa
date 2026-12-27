@@ -73,6 +73,7 @@ const GAME_FILES = [
   "src/content/props/pine-tree.js",
   "src/content/props/rock.js",
   "src/content/maps/sunlit-valley.js",
+  "src/content/difficulties.js",
   "src/main.js",
 ];
 

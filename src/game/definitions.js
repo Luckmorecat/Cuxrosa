@@ -21,6 +21,7 @@ const WEAPONS = {};
 const EFFECTS = {};
 const SHOTS = {};
 const HAZARDS = {};
+const DIFFICULTIES = {};
 
 /* ---------- Models ----------
    A model stands on y = 0 and faces +Z. Its left hand is at +X. How large it may be: MODEL_LIMITS below. There are two ways to
@@ -205,7 +206,8 @@ const defineHero = (def) => registerWithModel("hero", HEROES, HERO_FORMAT, def);
      yaw         where it looks, see face()
      lift        height above the ground, for hops and dives. 0 until update() sets it
      x, y, z     where it is; y is worked out after every update()
-     hp maxHp dmg speed radius scale elite    its own values: elites and later foes are stronger than the definition
+     hp maxHp dmg speed radius scale elite    its own values: elites and later foes are stronger than the definition. The factor
+                 of the difficulty for damage is not in dmg, hurtPlayer() adds it to whatever hurts
      atkCd atkStep stateTimer    timers and counters, free to use. Nobody else counts them down: e.atkCd -= dt. It starts at 1.2 to 2.4
                  (a boss: firstAttack)
      state       "chase" at first. runCharge() uses "windup" and "charge" with stateTimer (windupTime: how long the
@@ -501,3 +503,21 @@ function checkDanger(kind, def, list) {
   if (def.hurts !== "hero" || !Array.isArray(def[list])) return;
   def[list].forEach((row, i) => { if (row && row.level) contentProblem(kind, def, `"${list}[${i}].level" must be 0: what hurts the hero looks the same with all graphics settings`); });
 }
+
+/* ---------- Difficulties ----------
+   The numbers of heroes, foes, bosses and maps are those of Easy. A difficulty has factors for them, where 1 changes nothing. The
+   factors begin at 1 and grow with the run, see grown() in state.js: a run is about as hard as on Easy at first. */
+const DIFFICULTY_FORMAT = {
+  id: TEXT,
+  name: TEXT,                // on its button, one short word
+  help: TEXT,                // what it means for the player, below the buttons. At most 42 letters, for one line on small phones
+  // Factors, all of it at the end of the stage:
+  foes: POSITIVE,            // how fast they come. Never more at once, see MOST_FOES
+  foeHp: POSITIVE,
+  elites: POSITIVE,          // how many of them are elites
+  bossHp: POSITIVE,          // of mini-bosses, as much of it as they come late, and all of it for the main boss
+  damage: POSITIVE,          // of everything that hurts the hero: touches, charges, shots, waves, meteors
+  // From the start:
+  eliteChests: SHARE,        // chance that an elite leaves a free chest
+};
+const defineDifficulty = (def) => register("difficulty", DIFFICULTIES, DIFFICULTY_FORMAT, def);
