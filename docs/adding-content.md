@@ -232,6 +232,7 @@ the run. This main boss has two phases. The first ends at half of his health: a 
 ```
 
 `e.phase` is 1, 2 and so on. `holdStill()` comes before everything that walks or attacks, otherwise he does that under his shield, too.
+If the hero may stand where he appears, add `harmless: 1`: then his touch does not hurt for the first second.
 For a mini-boss leave out `phases` and `holdStill()`, and name him in `miniBosses` of a map.
 
 ## An effect

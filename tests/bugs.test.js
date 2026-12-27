@@ -173,6 +173,46 @@ module.exports = [
     },
   },
   {
+    name: "rule:king-appears-harmless", // he may appear on top of the hero. Only his touch, only he, for one second of the game's clock
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        window.drawScene = () => {}; // faster
+        const step = stepGameplay, usual = { appear: summonMainBoss, hz: 60, quality: "high", also() {} };
+        // The hero stays close to a boss from the moment that he appears: the step that hurts him first, and pictures of a push before that
+        const meet = (options) => {
+          const { appear, hz, quality, also } = { ...usual, ...options };
+          __GAME__.setQuality(quality);
+          __T.begin(5); __T.pump(0);
+          Object.assign(G, { weapons: {}, spawnTimer: 1e6, props: [], pots: [], shrines: [], chests: [] });
+          appear();
+          const [boss] = G.enemies, p = G.player, hp = p.hp;
+          const follow = () => { p.x = boss.x; p.z = boss.z + boss.radius; };
+          let steps = 0, pushes = 0;
+          window.stepGameplay = (dt) => { if (p.hp === hp) { follow(); step(dt); steps++; } };
+          follow();
+          also(boss);
+          for (let i = 0; i < hz * 2 && p.hp === hp; i++) {
+            __T.pump(1000 / hz);
+            if (p.hp === hp && stateOfFoe(boss, models[boss.mesh]).touch) pushes++;
+            if (i === 9) { setModeUI("pause"); for (let k = 0; k < hz * 2; k++) __T.pump(1000 / hz); setModeUI("play"); }
+          }
+          return [steps, pushes];
+        };
+        return {
+          everywhere: [30, 60, 144].flatMap((hz) => ["high", "medium", "low"].map((quality) => meet({ hz, quality }).join())),
+          wave: meet({ also: (king) => shockwave(king, { maxR: 9, speed: 15, dmg: 5, life: 1 }) })[0],
+          shot: meet({ also: (king) => shoot(king, 0, 1, { kind: "ember", from: 1, speed: 9, dmg: 5, life: 1, r: 0.7 }) })[0],
+          meteor: meet({ also: () => meteors(1, { direct: 1, spread: 0, r: 4, life: 0.2, dmg: 5 }) })[0],
+          others: Object.values(MINIBOSS_DEFS).map(({ id }) => meet({ appear: () => spawnMiniBoss(id) })[0]),
+        };
+      });
+      assert.deepEqual([...new Set(out.everywhere)], ["60,0"], `steps until his touch hurts, and pushes before that: ${out.everywhere.join(" ")}`);
+      assert(out.wave < 20 && out.shot < 20 && out.meteor < 20, `what else he does hurts at once: ${JSON.stringify(out)}`);
+      assert.deepEqual([...new Set(out.others)], [1], "mini-bosses hurt at once");
+    },
+  },
+  {
     name: "bug:graphics-context-loss",
     async run(env) {
       const { page } = await env.open();

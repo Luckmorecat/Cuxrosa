@@ -8,7 +8,7 @@
   defineBoss({
     id: "king", role: "main", name: "The Obsidian King", shortName: "Obsidian King", pin: "KING", mesh: "mainBoss",
     hp: 4800, dmg: 28, speed: 6.4, radius: 2.5, xp: 500, gold: 300,
-    scale: 1.28, color: [0.96, 0.52, 0.12], waddle: 0, contactHeight: 4.2, knockback: 1, firstAttack: 1.8,
+    scale: 1.28, color: [0.96, 0.52, 0.12], waddle: 0, contactHeight: 4.2, harmless: 1, knockback: 1, firstAttack: 1.8,
     phases: [{ below: 0.66, mark: 0.6666, altars: 2 }, { below: 0.33, mark: 0.3333, altars: 3 }],
     shield: { y: 4, r: 5.7, h: 5.5 },
     escort: { foe: "goblin", max: 8, every: 3.2 },

@@ -181,14 +181,15 @@ const fading = (at, seconds) => fxTime < at || at < 0 ? 0 : Math.max(0, 1 - (fxT
 
 /* 1 at the moment of an attack, then down to 0. The rules do not say when, but it shows: the time until the next attack goes
    up. A foe that reaches the hero strikes, too, again and again as long as it can touch him. It begins a little earlier than
-   it hurts, so that the blow lands in time. Shortly before an attack a boss does not, or one would not see him announce it. */
+   it hurts, so that the blow lands in time. Not while its touch is harmless, and a boss not shortly before an attack, or one
+   would not see him announce it. */
 const ATTACK_TIME = 0.4, STRIKE_EVERY = 0.55, SOON = 0.55;
 const lastAttacks = new WeakMap(); // foe -> { cooldown, at, touch }
 function strike(s, e) {
   const p = G.player;
   let last = lastAttacks.get(e);
   if (!last) lastAttacks.set(e, last = { cooldown: e.atkCd, at: -1, touch: false });
-  const inReach = p.hp > 0 && s.distance < e.radius + p.radius + 1.1 && Math.abs(p.y - e.y) < e.def.contactHeight;
+  const inReach = e.harmless <= 0 && p.hp > 0 && s.distance < e.radius + p.radius + 1.1 && Math.abs(p.y - e.y) < e.def.contactHeight;
   const strikes = inReach && !(e.def.role && e.atkCd < SOON + ATTACK_TIME) && (last.at < 0 || fxTime < last.at || fxTime - last.at > STRIKE_EVERY);
   const attacks = e.atkCd > last.cooldown + 0.05;
   if (attacks || strikes) { last.at = fxTime; last.touch = !attacks; }

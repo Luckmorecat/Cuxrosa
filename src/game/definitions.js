@@ -225,6 +225,7 @@ const FIGHTER_FORMAT = {
   xp: NUMBER, gold: NUMBER,
   color: COLOR,              // of the burst when it dies
   contactHeight: [POSITIVE, 2.1], // a player this far above or below is not touched
+  harmless: [NUMBER, 0],     // seconds after it appears in which its touch does not hurt, not even in a charge. Its waves and shots do
   waddle: [NUMBER, 0.18],    // height of the walking bounce, only drawn: hits and the HP bar do not follow it
   hover: [group({ height: NUMBER, sway: NUMBER })], // floats above the ground
   update: FUNCTION,
