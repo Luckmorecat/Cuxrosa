@@ -60,6 +60,12 @@ the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` h
 graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
 hidden or loses the focus). `rule:*` are decisions about the rules.
 
+## Layers over the 3D picture (`layers:*`)
+
+The 2D layer, the minimap and the HUD only change when they have to. The tests count how often that is, and look for anything old
+that stays on the screen because of it. Something new on the 2D layer sets `fxUsed` (`src/render/scene.js`) and gets a line in
+`layers:effects-leave-nothing-behind`; a new text of the HUD goes through `setHud()` (`src/ui/hud.js`).
+
 ## Recorder (`recorder:*`)
 
 Plays pictures with known times and costs and looks for them in the report, also with a made-up timer for the graphics card,
@@ -131,7 +137,7 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads.
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `sandbox.test.js`,
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `layers.test.js`, `sandbox.test.js`,
 `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
