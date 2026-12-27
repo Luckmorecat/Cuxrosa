@@ -25,6 +25,7 @@ const SETTINGS = {
       autoCam = on;
       camManualCooldown = 0;
       $("btn-cam").textContent = on ? "AUTO" : "FREE";
+      $("btn-pause-cam").textContent = `Camera: ${on ? "Auto" : "Free"}`;
     },
   },
   // How fast the mouse turns the camera, or not at all, see mouse-look.js
@@ -33,7 +34,7 @@ const SETTINGS = {
     valid: (v) => MOUSE_SPEEDS.some(({ id }) => id === v),
     use(v) {
       mouseSpeed = MOUSE_SPEEDS.find(({ id }) => id === v);
-      mouseRefused = false;
+      mouseRefused = false; firstRefusal = 0; // another chance
       $("btn-pause-mouse").textContent = `Mouse Look: ${mouseSpeed.label}`;
     },
   },

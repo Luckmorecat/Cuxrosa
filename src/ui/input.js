@@ -193,7 +193,6 @@ function resetActiveInputs() {
   inputState.joyY = 0;
   inputState.slideHeld = false;
   inputState.jumpQueue = 0;
-  if (camManualCooldown === Infinity) camManualCooldown = 0; // AUTO goes on until the mouse is moved again
   slidePtrId = null;
   jumpPtrId = null;
   camPtrId = null;
@@ -233,7 +232,13 @@ window.addEventListener("pointerdown", (e) => {
   }
   if (appMode !== "play") return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
-  if (e.pointerType === "mouse" && mouseIsHeld()) { interact(); return; } // nobody can point at the button then
+  if (mouseIsHeld()) {
+    // Nobody can point at the button. The portal waits for whoever stays there: no boss by accident
+    if (G.interactTarget && G.interactTarget.kind === "chest") interact();
+    return;
+  }
+  // Chromium says of this finger that it is where the mouse was. It gets the stick with its next move, see below
+  if (e.pointerId === freedByFinger) return;
   if (isUiControl(el)) return;
   if (e.pointerType === "mouse") {
     const steers = mouseSteers();
@@ -404,7 +409,7 @@ $("btn-touch-debug").addEventListener("click", () => {
 });
 $("btn-resume").addEventListener("click", () => setModeUI("play"));
 $("btn-pause").addEventListener("click", () => setModeUI(appMode === "pause" ? "play" : "pause"));
-$("btn-cam").addEventListener("click", () => choose("autoCam", !autoCam));
+for (const id of ["btn-cam", "btn-pause-cam"]) $(id).addEventListener("click", () => choose("autoCam", !autoCam));
 $("btn-gfx").addEventListener("click", nextQuality);
 $("btn-start-gfx").addEventListener("click", openGraphicsMenu);
 $("btn-pause-gfx").addEventListener("click", openGraphicsMenu);

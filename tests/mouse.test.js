@@ -135,7 +135,7 @@ module.exports = [
     },
   },
   {
-    name: "mouse:click-presses-the-button", // for a chest or the portal, which nobody can point at
+    name: "mouse:click-opens-the-chest", // nobody can point at the button
     async run(env) {
       const { page } = await env.open();
       await play(page);
@@ -255,6 +255,130 @@ module.exports = [
       await page.keyboard.press("KeyW");
       await page.waitForTimeout(200);
       await untilHeld(page, false, "the sandbox");
+    },
+  },
+  {
+    name: "mouse:cards-one-after-the-other", // Chromium tells late then, and twice, that nothing holds the pointer
+    async run(env) {
+      const { page } = await env.open();
+      await play(page);
+      await untilHeld(page, true, "after PLAY");
+      const free = [];
+      for (let round = 0; round < 8; round++) {
+        await page.evaluate(() => { G.pendingLevelUps = 3; });
+        for (let card = 0; card < 3; card++) { await untilMode(page, "upgrade", `card ${card + 1}`); await page.keyboard.press("Digit1"); }
+        await page.waitForTimeout(250); // much less than the rest after Esc
+        const [now, held] = await page.evaluate(() => [appMode, mouseIsHeld()]);
+        assert.equal(now, "play", "cards pause the run");
+        if (!held) free.push(round);
+        await untilHeld(page, true, "after the cards");
+      }
+      assert.deepEqual(free, [], "rounds after which the pointer stays free, as if somebody had pressed Esc");
+      // Chromium refuses for a moment if it is asked too often. That is no reason to give up
+      await page.keyboard.press("KeyP"); await untilHeld(page, false, "pause");
+      await page.evaluate(() => {
+        document.body.requestPointerLock = () => {
+          delete document.body.requestPointerLock;
+          setTimeout(() => document.dispatchEvent(new Event("pointerlockerror")), 0);
+          return Promise.reject(new DOMException("too many", "NotAllowedError"));
+        };
+      });
+      await page.keyboard.press("KeyP"); await untilMode(page, "play", "P again");
+      near((await turned(page, 40)).yaw, -0.1, "after the first refusal");
+      await untilHeld(page, true, "after the first refusal");
+    },
+  },
+  {
+    name: "mouse:held-too-late", // the browser holds the pointer when there is already a menu
+    async run(env) {
+      const { page } = await env.open();
+      await page.evaluate(() => {
+        const { requestPointerLock } = document.body;
+        document.body.requestPointerLock = function () { setModeUI("pause"); return requestPointerLock.call(this); };
+      });
+      await clickOn(page, "#btn-play");
+      await page.waitForTimeout(400);
+      await untilHeld(page, false, "a menu");
+      assert.equal(await mode(page), "pause");
+    },
+  },
+  {
+    name: "mouse:auto-camera-comes-back",
+    async run(env) {
+      const { page } = await env.open({ context: LAPTOP });
+      const follows = async (why) => {
+        const { yaw } = await camera(page);
+        await page.waitForFunction((y) => Math.abs(camYaw - y) > 0.2, yaw, { timeout: 8000 }).catch(() => assert.fail(`${why}: AUTO does nothing any more`));
+      };
+      await play(page);
+      await page.keyboard.press("KeyW");
+      await untilHeld(page, true, "with the keyboard");
+      await page.keyboard.down("KeyD");
+      await follows("before");
+      await move(page, 1, 0); // a sleeve on the trackpad
+      await follows("the mouse was brushed");
+      await page.keyboard.up("KeyD");
+      // From the mouse to the stick on the screen, without a menu in between
+      await move(page, 100, 0);
+      const cdp = await page.context().newCDPSession(page);
+      const finger = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 1, x, y }] });
+      await finger("touchStart", 200, 500);
+      await untilHeld(page, false, "a finger");
+      await finger("touchMove", 220, 500); await finger("touchMove", 280, 500);
+      await page.waitForFunction(() => inputState.joyX > 0.5, null, { timeout: 5000 }).catch(() => assert.fail("the stick does not work"));
+      const { elapsed, yaw } = await page.evaluate(() => ({ elapsed: G.elapsed, yaw: camYaw }));
+      await page.waitForFunction((t) => G.elapsed > t + 1, elapsed, { timeout: 8000 });
+      assert(Math.abs((await camera(page)).yaw - yaw) > 0.2, "AUTO waits for a mouse that nobody uses any more");
+      await finger("touchEnd");
+    },
+  },
+  {
+    name: "mouse:camera-mode-on-the-pause-screen", // the button of the HUD is out of reach while the pointer is held
+    async run(env) {
+      const { page } = await env.open();
+      await play(page);
+      await untilHeld(page, true, "after PLAY");
+      await page.keyboard.press("KeyP"); await untilMode(page, "pause", "P"); await untilHeld(page, false, "pause");
+      for (const [on, text] of [[true, "Camera: Auto"], [false, "Camera: Free"]]) {
+        await clickOn(page, "#btn-pause-cam");
+        assert.deepEqual(await page.evaluate(() => [autoCam, $("btn-pause-cam").textContent, $("btn-cam").textContent]), [on, text, on ? "AUTO" : "FREE"]);
+      }
+    },
+  },
+  {
+    name: "mouse:portal-is-no-accident", // people click out of habit. Whoever stands there for a moment means it
+    async run(env) {
+      const { page } = await env.open();
+      await play(page);
+      await untilHeld(page, true, "after PLAY");
+      const hint = () => page.evaluate(() => getComputedStyle($("btn-interact"), "::before").content);
+      await page.evaluate(() => { const { x, z } = G.player; G.chests = [{ x: x + 4, y: terrainHeight(x + 4, z), z, bob: 0, opened: false, free: true }]; });
+      await page.waitForFunction(() => $("btn-interact").className === "active");
+      assert.match(await hint(), /Click/, "nothing says that a click opens the chest");
+      await page.evaluate(() => { G.chests = []; Object.assign(G.player, { x: PORTAL_X, z: PORTAL_Z + 5 }); });
+      await page.waitForFunction(() => G.interactTarget && G.interactTarget.kind === "portal");
+      await page.mouse.down(); await page.mouse.up();
+      assert.equal(await page.evaluate(() => G.mainBossSummoned), false, "a click summons the boss");
+      assert.doesNotMatch(await hint(), /Click/, "the portal asks for a click that does nothing");
+      await page.waitForFunction(() => G.mainBossSummoned, null, { timeout: 8000 });
+    },
+  },
+  {
+    name: "mouse:noticed-in-every-browser",
+    async run(env) {
+      // One that does not tell with pointermove how far the mouse has moved
+      const { page } = await env.open();
+      await page.evaluate(() => { for (const what of ["movementX", "movementY"]) Object.defineProperty(PointerEvent.prototype, what, { get: () => 0 }); });
+      await play(page);
+      await untilHeld(page, true, "no movement in pointermove");
+      // The mouse already lies on PLAY and only moves later, while a key is held
+      const still = (await env.open()).page, b = await still.locator("#btn-play").boundingBox();
+      await moveTo(still, b.x + b.width / 2, b.y + b.height / 2, 1); await still.mouse.down(); await still.mouse.up();
+      await untilMode(still, "play", "PLAY"); await quiet(still);
+      await still.keyboard.down("KeyW");
+      await move(still, 60, 0);
+      await untilHeld(still, true, "moved after PLAY");
+      await still.keyboard.up("KeyW");
     },
   },
 ];
