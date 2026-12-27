@@ -59,6 +59,12 @@ the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` h
 storage), `graphics:*` (the browser takes the graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
 hidden or loses the focus). `rule:*` are decisions about the rules.
 
+## Mouse (`mouse:*`)
+
+The camera follows the mouse without a button, and the browser really holds the pointer meanwhile. `page.click()` moves the mouse only once,
+which the game takes for a finger that the browser reports as a mouse, so all other tests keep a free pointer. Use `clickOn()` and `move()`
+of `mouse.test.js` for a real mouse. Tests cannot press Esc the way the browser sees it; they free the pointer instead.
+
 ## Layers over the 3D picture (`layers:*`)
 
 The 2D layer, the minimap and the HUD only change when they have to. The tests count how often that is, and look for anything old
@@ -222,7 +228,7 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads, for each of
 ## Files
 
 `run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `guide.test.js`, `render.test.js`, `layers.test.js`, `models.test.js`,
-`effects.test.js`, `graphics.test.js`, `sandbox.test.js`, `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`,
+`effects.test.js`, `graphics.test.js`, `sandbox.test.js`, `compare.test.js`, `time.test.js`, `mouse.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`,
 `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`), `lib/flashes.js` (counts flashes). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the

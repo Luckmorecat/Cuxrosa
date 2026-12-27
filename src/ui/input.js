@@ -29,7 +29,10 @@ showTouchControls(navigator.maxTouchPoints > 0 || Boolean(window.matchMedia && w
 const PLAY_KEYS = /^(Key[WASDCQE]|Arrow\w+|Space|Shift\w+|Digit[123])$/; // others also come from phones, for example for the volume
 
 window.addEventListener("keydown", (e) => {
-  if (!e.repeat && PLAY_KEYS.test(e.code)) showTouchControls(false); // a key that is held does not take them away from a finger
+  if (!e.repeat && PLAY_KEYS.test(e.code)) { // a key that is held does not take them away from a finger
+    showTouchControls(false);
+    takeMouse();
+  }
   if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
   if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
     if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
@@ -45,7 +48,8 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Digit2") pickUpgrade(1, true);
     if (e.code === "Digit3") pickUpgrade(2, true);
   } else if (appMode === "pause") {
-    if (e.code === "KeyP" || e.code === "Escape") setModeUI("play");
+    // Not with the same press of Esc that has just freed the mouse, in case the browser tells about it after all
+    if (e.code === "KeyP" || (e.code === "Escape" && performance.now() - mouseFreedAt > 300)) setModeUI("play");
   }
 });
 window.addEventListener("keyup", (e) => { released(e.code, () => { keys[e.code] = false; }); });
@@ -189,6 +193,7 @@ function resetActiveInputs() {
   inputState.joyY = 0;
   inputState.slideHeld = false;
   inputState.jumpQueue = 0;
+  if (camManualCooldown === Infinity) camManualCooldown = 0; // AUTO goes on until the mouse is moved again
   slidePtrId = null;
   jumpPtrId = null;
   camPtrId = null;
@@ -228,7 +233,13 @@ window.addEventListener("pointerdown", (e) => {
   }
   if (appMode !== "play") return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (e.pointerType === "mouse" && mouseIsHeld()) { interact(); return; } // nobody can point at the button then
   if (isUiControl(el)) return;
+  if (e.pointerType === "mouse") {
+    const steers = mouseSteers();
+    takeMouse(); // also if it was refused before
+    if (steers) return;
+  }
   if (e.pointerType === "mouse") e.preventDefault();
   const splitX = window.innerWidth * 0.50;
   if (el && el.closest && el.closest("#btn-jump")) {
@@ -294,6 +305,7 @@ window.addEventListener("pointermove", (e) => {
     }
     return;
   }
+  if (e.pointerType === "mouse" && mouseSteers()) return; // see mouse-look.js
   const splitX = window.innerWidth * 0.50;
   // Auto-acquire recovery on left half if a transient cancel dropped joyPtrId while thumb is still moving
   if (
@@ -371,11 +383,12 @@ window.addEventListener("pointerup", handlePointerEnd, { capture: true });
 window.addEventListener("pointercancel", handlePointerEnd, { capture: true });
 
 // Contextual Interact button
-$("btn-interact").addEventListener("click", () => {
+function interact() {
   if (appMode !== "play" || !G || !G.interactTarget) return;
   if (G.interactTarget.kind === "chest") openChest(G.interactTarget.obj);
   else if (G.interactTarget.kind === "portal") summonMainBoss();
-});
+}
+$("btn-interact").addEventListener("click", interact);
 
 // UI Buttons
 // Those of the HUD do not take the keyboard when they are clicked. Otherwise Space would press them again on the next screen

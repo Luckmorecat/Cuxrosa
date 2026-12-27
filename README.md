@@ -31,7 +31,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 60 draw calls, no more than one of 20. Procedural Web Audio SFX and a camera-aligned circular minimap.
   - **Graphics Settings**: Low, Medium and High, or your own mix of resolution, smooth edges, shading, outlines, shadows and effects, with the running game next to the menu. The first choice fits the device, and the resolution drops by itself while the game stutters. How far you see, foes and everything that warns of danger are the same in every setting.
   - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
-  - **Considerate**: Remembers graphics, sound and camera mode in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
+  - **Considerate**: Remembers graphics, sound, camera mode and mouse speed in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
 
 ## Controls
 
@@ -49,7 +49,10 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `WASD` / Arrow Keys: Move
   - `Space`: Jump (double/multi-jump)
   - `Shift` / `C`: Slide
-  - Drag right side or `Q` / `E`: Orbit camera
+  - Mouse: Orbit camera, no button needed. The pointer is hidden while you play; menus, cards and `Esc` bring it back
+  - Click: The button that appears near Chests or the Boss Skull Portal
+  - `Q` / `E`: Orbit camera with the keys
+  - `Mouse Look` on the pause screen: Slow, Normal, Fast or Off. With Off the pointer stays free, and dragging the right side orbits
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
   - `F`: Full screen (`Esc` leaves it and pauses)

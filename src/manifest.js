@@ -48,6 +48,7 @@ const GAME_FILES = [
   "src/ui/settings.js",
   "src/ui/graphics.js",
   "src/ui/fullscreen.js",
+  "src/ui/mouse-look.js",
   "src/ui/input.js",
   "src/ui/interruptions.js",
   "src/ui/recorder.js",

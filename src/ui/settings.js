@@ -27,6 +27,16 @@ const SETTINGS = {
       $("btn-cam").textContent = on ? "AUTO" : "FREE";
     },
   },
+  // How fast the mouse turns the camera, or not at all, see mouse-look.js
+  mouse: {
+    usual: () => MOUSE_SPEEDS[0].id,
+    valid: (v) => MOUSE_SPEEDS.some(({ id }) => id === v),
+    use(v) {
+      mouseSpeed = MOUSE_SPEEDS.find(({ id }) => id === v);
+      mouseRefused = false;
+      $("btn-pause-mouse").textContent = `Mouse Look: ${mouseSpeed.label}`;
+    },
+  },
 };
 
 const SETTINGS_KEY = "cuxrosa.settings.v1"; // another number if old values can no longer be understood

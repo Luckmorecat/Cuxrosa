@@ -51,6 +51,7 @@ function setModeUI(mode) {
   $("hud").classList.toggle("active", playing);
   $("touch-controls").classList.toggle("active", mode === "play");
   touchDebugEl.classList.toggle("active", touchDebug && mode === "play");
+  if (mode === "play") takeMouse(); else giveMouseBack();
 }
 
 // choice: { hero: id, map: id }, both optional (see DEFAULT_RUN)
