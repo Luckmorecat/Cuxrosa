@@ -426,6 +426,17 @@ class Engine {
     }
     return true;
   }
+  /* The same for a box, see groundMesh(). A long and flat one fits much better than a ball around it. With a hand's width to spare,
+     because the graphics card rounds in its own way */
+  boxInSight({ x, y, z, halfX, halfY, halfZ }) {
+    if (!this.use.culling) return true;
+    const { planes: p } = this;
+    for (let i = 0; i < 20; i += 4) {
+      const a = p[i], b = p[i + 1], c = p[i + 2], reach = Math.abs(a) * halfX + Math.abs(b) * halfY + Math.abs(c) * halfZ;
+      if (a * x + b * y + c * z + p[i + 3] < -reach - 0.1) return false;
+    }
+    return true;
+  }
   // How far into the picture, straight ahead
   depthOf(x, y, z) { const { vp } = this; return vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; }
   // Does a ball at this place reach so near that a foe is no longer solid there?
@@ -529,11 +540,24 @@ class Engine {
     }
   }
 
+  // The pieces that can be in the picture. Those that follow each other share a call, so there is about one for every row of them
   drawTerrain() {
-    const { gl } = this;
+    const { pieces } = this.ground;
     this.useProgram("terrain");
     this.useModelLayout(this.groundBuffers);
-    gl.drawElements(gl.TRIANGLES, this.ground.count, gl.UNSIGNED_SHORT, 0);
+    let first = 0, end = 0;
+    for (let i = 0; i < pieces.length; i++) {
+      const piece = pieces[i];
+      if (!this.boxInSight(piece)) continue;
+      if (piece.first !== end) { this.drawGround(first, end); first = piece.first; }
+      end = piece.end;
+    }
+    this.drawGround(first, end);
+  }
+  drawGround(first, end) {
+    const { gl } = this;
+    if (first === end) return;
+    gl.drawElements(gl.TRIANGLES, end - first, gl.UNSIGNED_SHORT, first * 2);
     this.drawCalls++;
   }
 

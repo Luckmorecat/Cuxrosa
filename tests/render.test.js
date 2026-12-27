@@ -1201,6 +1201,71 @@ module.exports = [
     },
   },
   {
+    name: "render:ground-in-pieces", // only those in sight are drawn, and nobody can tell: at the edge, over the ridge, from high and low, on every map
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        const valley = MAPS["sunlit-valley"], result = {}, only = { shrines: { angles: [1], jitter: 0, dist: [12, 13] }, pots: { count: 0, dist: [1, 2], clear: 1 }, chests: { count: 0, dist: [1, 2], clear: 1 }, props: [] };
+        const hilly = (radius) => ({ ...only, radius, portal: { x: 0, z: -radius * 0.6, arena: 10 }, height: (x, z) => rim(Math.sin(x * 0.08) * 4 + Math.cos(z * 0.06) * 5, Math.hypot(x, z), radius) });
+        for (const [name, change] of Object.entries({ valley: {}, small: hilly(22), sandbox: hilly(150), huge: hilly(400) })) {
+          const map = { ...valley, ...change }, use = () => { MAP = null; useMap(map); };
+          use(); __T.begin(3); use();
+          Object.assign(G, { map, spawnTimer: 1e6 });
+          const { pieces, indices, vertices, size, half, square } = models.terrain, corners = new Float32Array(vertices), wide = VERTEX_BYTES / 4, side = size + 1, bad = [];
+          // Every square is in one piece, cut in two as in groundAt(), and all of a piece is in its box
+          const seen = new Set();
+          let next = 0;
+          for (const p of pieces) {
+            if (p.first !== next) bad.push("a gap between two pieces");
+            next = p.end;
+            for (let i = p.first; i < p.end; i += 6) {
+              const a = indices[i];
+              seen.add(a);
+              if ([a, a + side, a + side + 1, a, a + side + 1, a + 1].some((c, k) => indices[i + k] !== c)) bad.push("other triangles than those of groundAt()");
+              for (const c of [a, a + 1, a + side, a + side + 1]) {
+                const [x, y, z] = [0, 1, 2].map((k) => corners[c * wide + k]);
+                if (Math.abs(x - p.x) > p.halfX + 1e-3 || Math.abs(y - p.y) > p.halfY + 1e-3 || Math.abs(z - p.z) > p.halfZ + 1e-3) bad.push("a corner outside of the box");
+              }
+            }
+          }
+          if (next !== indices.length || seen.size !== size * size) bad.push("squares are missing");
+          // Pictures from everywhere, some of them from the start screen
+          const all = indices.length / 3, views = [], p = G.player;
+          let calls, triangles;
+          engine.drawGround = function (first, end) { if (first !== end) { calls++; triangles += (end - first) / 3; } return Engine.prototype.drawGround.call(this, first, end); };
+          for (let i = 0, n = name === "valley" ? 24 : 12; i < n; i++) {
+            const a = i * 2.4, r = i % 2 ? ARENA_RADIUS - 1.5 : i / n * ARENA_RADIUS;
+            Object.assign(p, { x: Math.sin(a) * r, z: Math.cos(a) * r }); p.y = terrainHeight(p.x, p.z);
+            camYaw = a + [0, Math.PI, 1.3, 2.2][i >> 1 & 3]; camPitch = [0.44, 0.1, 1.2][i % 3]; camDist = [17.5, 40, 7, 26, 17.5][i % 5]; // from outside over the ridge, too
+            appMode = i % 6 === 5 ? "start" : "play"; menuTime = i * 7;
+            calls = triangles = 0;
+            const some = shot(), now = [calls, triangles];
+            engine.use.culling = false;
+            const whole = shot();
+            engine.use.culling = true;
+            if (triangles - now[1] !== all) bad.push("not everything is drawn without culling");
+            views.push([differ(some, whole), ...now]);
+          }
+          appMode = "play";
+          delete engine.drawGround;
+          const mean = (k) => views.reduce((sum, v) => sum + v[k], 0) / views.length;
+          result[name] = { bad: [...new Set(bad)], other: views.findIndex((v) => v[0]), calls: mean(1), most: Math.max(...views.map((v) => v[1])), rows: new Set(pieces.map((p) => p.z)).size, share: mean(2) / all, size, half, square };
+        }
+        return result;
+      });
+      if (process.env.SHOW) console.log(out);
+      for (const [map, { bad, other, most, rows }] of Object.entries(out)) {
+        assert.deepEqual(bad, [], map);
+        assert.equal(other, -1, `${map}: view ${other} is another picture without the pieces that are not in sight`);
+        // In a row, those in sight stand side by side. Only rarely one of them is so low that it is out of sight
+        assert(most <= rows + 2, `${map}: ${most} calls for the ground, there are ${rows} rows of pieces`);
+      }
+      assert(out.valley.calls <= 6 && out.valley.most <= 8, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
+      assert(out.valley.share < 0.5 && out.huge.share < 0.4, `${(out.valley.share * 100).toFixed(0)}% of the valley are drawn, ${(out.huge.share * 100).toFixed(0)}% of a huge map`);
+      return `valley: ${(out.valley.share * 100).toFixed(0)}% of the ground with ${out.valley.calls.toFixed(1)} calls`;
+    },
+  },
+  {
     name: "render:marks-lie-on-the-ground", // the graphics card finds the same height as the drawn ground
     async run(env) {
       const { page } = await open(env);

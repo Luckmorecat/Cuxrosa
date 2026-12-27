@@ -92,6 +92,8 @@ wrong on purpose are called after their mistake (`bad`, `no-end`).
 
 These compare pictures inside the page: without instancing and without the height texture (what rare devices lack), with and
 without leaving out what is not in sight, before and after the graphics were lost, after a change of the graphics setting.
+`render:ground-in-pieces` does so for the ground, on maps with a radius from 22 to 400 m: from the edge, over the ridge, from high, low and
+the start screen. It also counts the calls, and looks for squares that are missing or stand out of the box of their piece.
 `render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
 `render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground of each map, in every light and setting;
 `SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.

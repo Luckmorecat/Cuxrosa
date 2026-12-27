@@ -156,25 +156,22 @@ const castsShadow = (o) => engine.distanceTo(o.x, o.y, o.z) < engine.look.shadow
 
 // Everything that stands around
 function putPlaces(s) {
-  const lines = engine.look.lines.thing, fogEnd = MAP.fog[1] + 6, C = COLORS;
-  const hidden = (o) => engine.use.culling && engine.distanceTo(o.x, o.y, o.z) > fogEnd; // nothing but fog is left of it
+  const lines = engine.look.lines.thing, C = COLORS;
   for (let i = 0; i < s.props.length; i++) {
     const pr = s.props[i];
-    if (hidden(pr)) continue;
     const kinds = PROP_MODELS[pr.kind];
     place(pr.x, pr.y, pr.z, 0, pr.ry, 0, pr.sc);
     drawThing(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, stateOfThing());
   }
   for (let i = 0; i < s.pots.length; i++) {
     const pot = s.pots[i];
-    if (!pot.alive || hidden(pot)) continue;
+    if (!pot.alive) continue;
     const near = Math.max(0, 1 - Math.hypot(pot.x - s.player.x, pot.z - s.player.z) / 3.5); // it shakes when the hero comes
     place(pot.x, pot.y, pot.z, 0, i * 0.7, near && Math.sin(fxTime * 26) * 0.14 * near, 1.1);
     drawThing(models.clayPot, lines, null);
   }
   for (let i = 0; i < s.shrines.length; i++) {
     const sh = s.shrines[i];
-    if (hidden(sh)) continue;
     place(sh.x, sh.y, sh.z, 0, i, 0, 1);
     if (sh.used) drawThing(models.shrine, lines, stateOfThing(0, true), DARK, 0, USED);
     else drawThing(models.shrine, lines, stateOfThing(), C.zone);
@@ -182,7 +179,7 @@ function putPlaces(s) {
   for (let i = 0; i < s.chests.length; i++) {
     const c = s.chests[i];
     const open = opening(c);
-    if (open === 1 || hidden(c)) continue;
+    if (open === 1) continue;
     const hop = c.free && !open ? Math.abs(Math.sin(c.bob)) : 0;
     place(c.x, c.y, c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
     lift(hop * 0.35);

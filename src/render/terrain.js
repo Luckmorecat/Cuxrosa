@@ -6,6 +6,7 @@
 const SQUARE = 2;         // metres, about
 const MOST_SQUARES = 254; // per side, because corners are numbered with 16 bits
 const BORDER = 14;        // the ground goes on that far behind the edge of the arena
+const PIECE = 16;         // squares per side of a piece. Smaller ones fit the picture better, but it takes more calls to draw them
 const DEFAULT_GROUND = { path: [0.84, 0.77, 0.6], edge: [0.6, 0.46, 0.31], rock: [0.53, 0.59, 0.7] };
 
 /* Behind the edge the height of a map may rise without limit, and at the corners of the grid it would hide the sky. So there it
@@ -17,8 +18,10 @@ function drawnHeight(x, z) {
   return h < top - 4 ? h : top - 4 * Math.exp(-(h - top + 4) / 4);
 }
 
-/* Makes the grid of the active map. Returns { vertices, indices, size, square, half, heights, low, range, colors }, ready for
-   engine.loadTerrain(). Corners are packed like those of models, see MeshBuilder.bake(). */
+/* Makes the grid of the active map. Returns { vertices, indices, pieces, size, square, half, heights, low, range, colors }, ready
+   for engine.loadTerrain(). Corners are packed like those of models, see MeshBuilder.bake().
+   Squares that lie together are also together in `indices`, piece after piece and row after row, so that engine.drawTerrain() can
+   leave out the pieces that are not in the picture and draws neighbours with one call. The triangles are those of groundAt(). */
 function groundMesh() {
   const half = ARENA_RADIUS + BORDER, size = Math.min(MOST_SQUARES, Math.ceil(half * 2 / SQUARE)), square = half * 2 / size, side = size + 1;
   const vertices = new ArrayBuffer(side * side * VERTEX_BYTES), floats = new Float32Array(vertices), signed = new Int8Array(vertices), bytes = new Uint8Array(vertices);
@@ -38,16 +41,26 @@ function groundMesh() {
       bytes[at + 23] = path ? clamp(path.amount(x, y, z, slope), 0, 1) * 255 : 0;
     }
   }
-  const indices = new Uint16Array(size * size * 6);
+  const indices = new Uint16Array(size * size * 6), pieces = [];
   let n = 0;
-  for (let iz = 0; iz < size; iz++) {
-    for (let ix = 0; ix < size; ix++) {
-      const a = iz * side + ix;
-      for (const corner of [a, a + side, a + side + 1, a, a + side + 1, a + 1]) indices[n++] = corner;
+  for (let z0 = 0; z0 < size; z0 += PIECE) {
+    for (let x0 = 0; x0 < size; x0 += PIECE) {
+      const x1 = Math.min(size, x0 + PIECE), z1 = Math.min(size, z0 + PIECE), first = n;
+      for (let iz = z0; iz < z1; iz++) {
+        for (let ix = x0; ix < x1; ix++) {
+          const a = iz * side + ix;
+          for (const corner of [a, a + side, a + side + 1, a, a + side + 1, a + 1]) indices[n++] = corner;
+        }
+      }
+      let bottom = Infinity, top = -Infinity;
+      for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) { const y = heights[iz * side + ix]; bottom = Math.min(bottom, y); top = Math.max(top, y); }
+      // The box that it fits into: its middle, and half of its width, height and depth
+      const [x, y, z] = [(x0 + x1) / 2 * square - half, (bottom + top) / 2, (z0 + z1) / 2 * square - half];
+      pieces.push({ first, end: n, x, y, z, halfX: (x1 - x0) / 2 * square, halfY: (top - bottom) / 2, halfZ: (z1 - z0) / 2 * square });
     }
   }
   return {
-    vertices, indices, count: indices.length, size, square, half, heights, low, range: Math.max(1, high - low),
+    vertices, indices, pieces, count: indices.length, size, square, half, heights, low, range: Math.max(1, high - low),
     path: path ? toRgb(path.color) : DEFAULT_GROUND.path, edge: path ? toRgb(path.edge) : DEFAULT_GROUND.edge, rock: rock ? toRgb(rock.color) : DEFAULT_GROUND.rock,
     patches: MAP.patches, blades: MAP.grass ? 0.16 : 0,
   };
