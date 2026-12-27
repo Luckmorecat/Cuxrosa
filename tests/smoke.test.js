@@ -33,6 +33,7 @@ async function fingers(page) {
       const from = down.get(id);
       for (let k = 1; k <= 5; k++) { down.set(id, { id, x: from.x + (x - from.x) * k / 5, y: from.y + (y - from.y) * k / 5 }); await send("touchMove"); }
     },
+    async shift(dy) { for (const p of down.values()) p.y += dy; await send("touchMove"); }, // all fingers at once, as when the page moves below them
     async lift(id) { const point = down.get(id); down.delete(id); await send("touchEnd", [point]); }, // names the finger that leaves
   };
 }
@@ -330,6 +331,28 @@ module.exports = [
           await f.lift(1);
         }
       }
+    },
+  },
+  {
+    name: "smoke:page-moves-below-the-fingers", // because the bars of the browser come or go with full screen
+    async run(env) {
+      const { page } = await env.open({ context: PHONE });
+      await quietRun(page);
+      await page.evaluate(() => { autoCam = false; });
+      const f = await fingers(page), [x, y] = await centre(page, "#joy-base"), { width, height } = PHONE.viewport;
+      const held = () => page.evaluate(() => [inputState.joyX, inputState.joyY, camYaw, camPitch].map((v) => Number(v.toFixed(3))));
+      await f.press(1, x, y); await f.press(2, 300, 300);
+      const still = await held();
+      for (const bars of [80, 0]) { // the same places on the glass, but the page begins higher up, and then lower again
+        await page.setViewportSize({ width, height: height + bars });
+        await page.waitForFunction((h) => window.innerHeight === h && shifted.size === 2, height + bars, { timeout: 5000 });
+        await f.shift(bars || -80);
+        await page.waitForFunction((at) => joyLastY === at[0] && camLastY === at[1], [y + bars, 300 + bars], { timeout: 5000 });
+        assert.deepEqual(await held(), still, `bars of ${bars}: fingers that lie still walk or look around`);
+      }
+      // Both go on from there
+      await f.drag(1, x + 40, y); await f.drag(2, 240, 300);
+      await page.waitForFunction((yaw) => inputState.joyX > 0.9 && camYaw > yaw + 0.2, still[2], { timeout: 5000 });
     },
   },
   // iPhones do not have it, frames may not use it

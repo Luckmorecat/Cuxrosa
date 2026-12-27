@@ -245,6 +245,24 @@ window.addEventListener("pointerdown", (e) => {
   }
 }, { capture: true });
 
+// When the bars of the browser come or go, for example with full screen, the page moves below fingers that lie still. The next
+// move of each only tells where it is now: the stick keeps its angle and the camera does not jump.
+const shifted = new Set(); // pointer ids
+window.addEventListener("resize", () => {
+  for (const id of [joyPtrId, camPtrId]) if (id !== null) shifted.add(id);
+});
+function followShift(e) {
+  if (!shifted.delete(e.pointerId)) return;
+  if (e.pointerId === joyPtrId) {
+    joyCx += e.clientX - joyLastX;
+    joyCy += e.clientY - joyLastY;
+    positionJoyBase(joyCx, joyCy, joyMetrics().halfR);
+  } else if (e.pointerId === camPtrId) {
+    camLastX = e.clientX;
+    camLastY = e.clientY;
+  }
+}
+
 window.addEventListener("pointermove", (e) => {
   if (appMode !== "play") return;
   // Mouse-only stuck-button guard (NEVER apply e.buttons check to touch/pen on Android WebView)
@@ -286,6 +304,7 @@ window.addEventListener("pointermove", (e) => {
       }
     }
   }
+  followShift(e);
   if (e.pointerId === joyPtrId) {
     joyMove(e.clientX, e.clientY);
   } else if (e.pointerId === camPtrId) {
@@ -300,6 +319,7 @@ window.addEventListener("pointermove", (e) => {
 
 function handlePointerEnd(e) {
   const isCancel = e.type === "pointercancel";
+  shifted.delete(e.pointerId); // a mouse keeps its id
   const now = performance.now();
   if (e.pointerId === joyPtrId) {
     let deltaTag = "";
