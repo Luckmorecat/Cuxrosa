@@ -717,6 +717,13 @@ module.exports = [
             renderScene(); lighting.run = null;
             list.push([`portal, ${x} ${z}, camera at ${yaw.toFixed(1)}`, heroShare(), unaware(heroShare)]);
           }
+          { // the camera is inside the portal, whose red outline shows from everywhere
+            const p = emptyMap();
+            Object.assign(G, { mainBossSummoned: true, finalSwarm: true }); camYaw = Math.PI / 2; camDist = 9;
+            Object.assign(p, { x: PORTAL_X - 8, z: PORTAL_Z, y: terrainHeight(PORTAL_X - 8, PORTAL_Z) });
+            renderScene(); lighting.run = null;
+            list.push(["camera in the portal", heroShare(), unaware(heroShare)]);
+          }
           return list;
         });
         if (process.env.SHOW) for (const [what, now, before] of out) console.log(shape, what, now.toFixed(2), before.toFixed(2));
@@ -766,8 +773,14 @@ module.exports = [
         const tree = (x, z, sc = 1.1) => ({ kind: "tree", x, y: terrainHeight(x, z), z, r: 1.2, sc, ry: 1 }), all = () => [...new Set(PROP_MODELS.tree.map((name) => how(models[name])).filter(Boolean))].join();
         const where = {};
         for (const [name, x, z] of [["before", 0, 3], ["beside", 5.5, 3], ["behind", 0, -3], ["near the camera, beside", 6, 9]]) { const p = emptyMap(); G.props = [tree(p.x + x, p.z + z)]; renderScene(); where[name] = all(); }
-        { const p = emptyMap(); p.x = PORTAL_X; p.z = PORTAL_Z + 3; p.y = terrainHeight(p.x, p.z); renderScene(); where["portal behind him"] = how(models.bossPortal); }
-        { const p = emptyMap(); G.pots = [{ x: p.x, y: p.y, z: p.z + 9, alive: true, r: 0.9 }]; renderScene(); where.pot = how(models.clayPot); }
+        { const p = emptyMap(); p.x = PORTAL_X; p.z = PORTAL_Z + 2.2; p.y = terrainHeight(p.x, p.z); renderScene(); where["portal behind him"] = how(models.bossPortal); }
+        { // The swirl is there while the portal is like glass, and also when that is only a tree behind the portal
+          const p = emptyMap(), swirl = engine.shapes.portal.id * PASSES; p.x = PORTAL_X; p.z = PORTAL_Z - 5; p.y = terrainHeight(p.x, p.z); renderScene();
+          where.swirl = [PLAIN, HIDING].map((pass) => engine.batchSize[swirl + pass]).join();
+          p.x = PORTAL_X + 9; p.z = PORTAL_Z - 5; p.y = terrainHeight(p.x, p.z); G.props = [tree(p.x, p.z + 3)]; renderScene();
+          where["swirl beside him"] = [how(models.bossPortal), all(), ...[PLAIN, HIDING].map((pass) => engine.batchSize[swirl + pass])].join();
+        }
+        { const p = emptyMap(); G.pots = [{ x: p.x, y: p.y, z: p.z + 2.5, alive: true, r: 0.9 }]; renderScene(); where.pot = how(models.clayPot); }
         { const p = emptyMap(); spawnFoe("goblin", p.x, p.z + 1.6); renderScene(); where.goblin = how(models.goblin); }
 
         // He runs along behind a row of trees and then behind the portal. How solid is each thing from picture to picture?
@@ -787,6 +800,9 @@ module.exports = [
           }
           paths[name] = { most, turns, least };
         }
+        // The camera shakes, but not what is like glass
+        const shaken = new Set();
+        { const p = emptyMap(); G.props = [tree(p.x + 4.2, p.z + 3)]; for (let i = 0; i < 9; i++) { shakeAmt = i && 1.5; renderScene(); shaken.add(Math.min(...PROP_MODELS.tree.map((n) => solidOf(models[n])))); } shakeAmt = 0; }
 
         // Nobody moves, only the glass gets thinner. A beam, and shots in front of the tree and behind it, stay as they are
         const jumps = {}, calls = {};
@@ -806,16 +822,17 @@ module.exports = [
           }
           solidity = real; jumps[q] = most; calls[q] = [Math.min(...calls[q]), Math.max(...calls[q])];
         }
-        return { where, paths, jumps, calls };
+        return { where, paths, shaken: [...shaken], jumps, calls };
       }, QUALITIES);
-      const { where, paths, jumps, calls } = out;
+      const { where, paths, shaken, jumps, calls } = out;
       if (process.env.SHOW) console.log(JSON.stringify(out));
-      assert.deepEqual(where, { before: "HIDING", beside: "LINED", behind: "LINED", "near the camera, beside": "LINED", "portal behind him": "LINED", pot: "LINED", goblin: "LINED" });
+      assert.deepEqual(where, { before: "HIDING", beside: "LINED", behind: "LINED", "near the camera, beside": "LINED", "portal behind him": "LINED", swirl: "0,1", "swirl beside him": "LINED,HIDING,1,0", pot: "LINED", goblin: "LINED" });
       for (const name in paths) {
         const { most, turns, least } = paths[name];
         assert(least < 0.3 && turns === 2, `${name}: it has to become glass once and solid again, but changes ${turns} times, down to ${least}`);
         assert(most < 0.15, `${name}: from one picture to the next it changes by ${most.toFixed(2)}`);
       }
+      assert(shaken.length === 1 && shaken[0] > 0.3 && shaken[0] < 0.95, `a tree flickers when the camera shakes: ${shaken}`);
       for (const q of QUALITIES) {
         assert(jumps[q] < 0.0005, `${q}: ${(jumps[q] * 100).toFixed(2)}% of the picture jump while a tree becomes glass`); // thin outlines get wider pixel by pixel
         assert(calls[q][1] - calls[q][0] <= 7, `${q}: glass takes ${calls[q][1] - calls[q][0]} draw calls more`);
@@ -1083,8 +1100,9 @@ module.exports = [
         useGraphics(QUALITIES[q]?.values || { ...QUALITIES.high.values, outline: "off" });
         setUse({ instancing: true });
         stage(name);
+        if (name === "crowd") { const { x, z } = G.player; G.props.push({ kind: "tree", x: x + Math.sin(camYaw) * 3.5, z: z + Math.cos(camYaw) * 3.5, y: terrainHeight(x, z), r: 1.2, sc: 1.1, ry: 0 }); }
         const usual = shot(), few = engine.drawCalls, glassy = engine.batchSize.some((n, i) => n && i % PASSES === GLASSY);
-        if (!glassy && name === "crowd") throw new Error("there has to be a foe like glass");
+        if (!(glassy && engine.isHiding) && name === "crowd") throw new Error("there have to be a foe and a tree like glass");
         setUse({ instancing: false });
         const single = shot(), many = engine.drawCalls;
         if (engine.instanced) throw new Error("it is still used");
