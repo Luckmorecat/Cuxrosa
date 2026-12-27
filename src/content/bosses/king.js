@@ -46,7 +46,7 @@
         }
         shakeAmt = Math.max(shakeAmt, 0.55);
       } else if (mode === 1) {
-        startCharge(e, aim, HAMMER_CHARGE, phase === 3 ? 0.62 : 0.78);
+        startCharge(e, aim, HAMMER_CHARGE, phase === 3 ? 0.62 : 0.78, boost);
       } else {
         const orbs = phase === 1 ? 6 : phase === 2 ? 10 : 12;
         shootRing(e, e.bob, orbs, { kind: "ember", from: 2.4, speed: 14, dmg: 20, life: 3.0, r: 0.75 });

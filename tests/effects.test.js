@@ -7,6 +7,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const pictures = require("./render.test.js");
 const { openFlashes } = require("./flashes.js");
+const { none } = require("./lib/game.js");
 
 // With shot() and stage() of the render tests, and with tools of its own
 async function open(env, options) {
@@ -611,27 +612,33 @@ module.exports = [
   {
     name: "effects:few-layers", slow: true, // what is see-through and lies on top of each other is what makes phones slow
     async run(env) {
-      const MOST = { landscape: [0.5, 0.55, 0.6], portrait: [0.9, 1.1, 1.3] }, said = []; // for each level, average of all pixels
+      const MOST = { landscape: [0.5, 0.55, 0.6], portrait: [0.9, 1.1, 1.3] }, said = [], wrong = []; // for each level, average of all pixels
       for (const [shape, width, height] of [["landscape", 960, 540], ["portrait", 390, 844]]) {
         const { page } = await env.open({ url: pathToFileURL(path.join(path.dirname(env.game), "sandbox.html")).href + "?pause=1&ui=0", context: { viewport: { width, height } } });
         await page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready);
-        const out = await page.evaluate(([LEVELS]) => ["final-swarm", "boss-swarm"].map((scene) => {
+        // Always the same crowd. Then each other foe in the place of the golem, where it is closest to the limit: so a foe may cover
+        // as much as a golem, and it does not matter how many kinds there are
+        const out = await page.evaluate(([LEVELS, shape]) => [
+          ["final-swarm", "golem"], ["boss-swarm", "golem"],
+          ...Object.keys(FOE_DEFS).filter((id) => shape === "portrait" && !["goblin", "archer", "golem"].includes(id)).map((id) => ["boss-swarm", id]),
+        ].map(([scene, third]) => {
           const sums = [0, 0, 0], { look } = engine;
-          Sandbox.set({ scene });
+          Sandbox.set({ scene, mix: ["goblin", "archer", third] });
           for (let i = 1; i <= 160; i++) {
             engine.look = { ...look, effects: 2 }; // everything starts, and is left out while drawing
             Sandbox.tick(1 / 60);
             engine.look = look;
             if (i % 16 === 0) for (const level of LEVELS) sums[level] += Sandbox.views.measureLayers(level).average / 10;
           }
-          return [scene, sums];
-        }), [LEVELS]);
+          return [third === "golem" ? scene : `${scene} with ${third} in the place of the golem`, sums];
+        }), [LEVELS, shape]);
         for (const [scene, layers] of out) {
           said.push(`${scene} ${shape} ${layers.map((v) => v.toFixed(2)).join("/")}`);
-          layers.forEach((v, level) => assert(v > 0.05 && v < MOST[shape][level], `${scene}, ${shape}, level ${level}: ${v.toFixed(2)} layers on average, ${MOST[shape][level]} are allowed`));
+          layers.forEach((v, level) => { if (!(v > 0.05 && v < MOST[shape][level])) wrong.push(`${scene}, ${shape}, level ${level}: ${v.toFixed(2)} layers on average, ${MOST[shape][level]} are allowed`); });
           assert(layers[0] < layers[1] && layers[1] < layers[2], `${scene}, ${shape}: ${layers}`);
         }
       }
+      none(wrong, String);
       return said.join(", ");
     },
   },
@@ -685,6 +692,14 @@ module.exports = [
         foe("no-damage", (e) => addShot({ ...at, kind: "arrow", dmg: undefined }));
         defineShot({ id: "no-end", hurts: "foes", look: [{ kind: "flame", size: 1 }], update: (pr, dt) => flyOn(pr, dt, 1) });
         addShot({ ...at, kind: "no-end", life: undefined });
+        foe("no-hazard-damage", (e) => addHazard({ ...at, kind: "meteor", dmg: undefined }));
+        defineShot({ id: "too-far", hurts: "foes", look: [{ kind: "flame", size: 1 }], update(pr) { pr.x /= 0; return false; } });
+        defineShot({ id: "no-answer", hurts: "foes", look: [{ kind: "flame", size: 1 }], update(pr, dt) { flyOn(pr, dt, 1); } });
+        defineHazard({ id: "no-answer", hurts: "foes", mark: "blast", update() {} });
+        addShot({ ...at, kind: "too-far" }); addShot({ ...at, kind: "no-answer" }); addHazard({ ...at, kind: "no-answer" });
+        // An arrow function has no `this`, so its range is NaN. It has to be there before the foes above are gone
+        defineWeapon({ ...WEAPONS.firestaff, id: "no-this", fire: ({ range }, { p }) => findNearestEnemy(p.x, p.z, range * 2) && true });
+        G.weapons = { "no-this": { id: "no-this", lvl: 1, dmgMult: 1, spdMult: 1, sizeMult: 1, cdTimer: 0 } };
         foe("own-shot", (e, dt, aim) => shoot(e, 1, 0, { kind: "fireball", from: 1, speed: 1, dmg: 1, life: 1, r: 1 }));
         foe("odd-colour", (e, dt, aim) => shoot(e, 1, 0, { kind: "ember", color: "green", from: 1, speed: 1, dmg: 1, life: 1, r: 1 }));
         defineShot({ id: "bad-shot", hurts: "hero", look: [{ kind: "shot", size: 1 }], update(pr) { pr.nothing.x = 1; } });
@@ -698,6 +713,9 @@ module.exports = [
         /foe "no-effect": update\(\) has an error: playEffect\(\): there is no effect "explosoin", did you mean "explosion"/, /foe "no-hazard": .*there is no hazard "acid" \(known: shockwave/,
         /foe "no-shot": .*there is no shot "arow", did you mean "arrow"/, /foe "own-shot": .*"kind" must be "arrow" or "ember".*but it is "fireball"/, /foe "odd-colour": .*"color" must be a colour/,
         /foe "no-option": .*playEffect\(\): unknown option "sise" \(known: size, /, /foe "no-damage": .*addShot\(\): "dmg" must be a number, but it is undefined/, /shot "no-end": .*pr\.life is NaN\./,
+        /foe "no-hazard-damage": .*addHazard\(\): "dmg" must be a number, but it is undefined/, /shot "too-far": .*pr\.x is Infinity\./,
+        /shot "no-answer": update\(\) has an error: it must return true when it is over, else false, but it returned undefined/, /hazard "no-answer": .*it must return true/,
+        /weapon "no-this": fire\(\) has an error: findNearestEnemy\(\): "maxRange" must be a number, but it is NaN/,
         /shot "bad-shot": update\(\) has an error/, /hazard "bad-hazard": update\(\) has an error/,
       ];
       for (const want of wanted) assert.equal(notes.said.filter((n) => want.test(n)).length, 1, `${want}: ${notes.said.join("\n")}`);

@@ -79,6 +79,7 @@ function checkMap(map) {
   else if (altars.some(outside)) say(`an altar of the boss fight stands outside the arena, half of portal.arena away from the portal: move the portal towards the middle, or make portal.arena smaller`);
   if (shrines.dist[1] > edge) say(`"shrines.dist" reaches outside the arena`);
   for (const angle of shrines.angles) {
+    if (Math.abs(angle) > 7) { say(`"shrines.angles" has ${angle}, but angles are in radians: 6.28 is once around, 90 degrees are 1.57`); continue; }
     // The closest that this shrine can come to the portal
     const a = angle + clamp(angDiff(angle, Math.atan2(portal.z, portal.x)), -shrines.jitter / 2, shrines.jitter / 2);
     const d = clamp(Math.cos(a) * portal.x + Math.sin(a) * portal.z, shrines.dist[0], shrines.dist[1]);

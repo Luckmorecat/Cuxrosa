@@ -115,9 +115,9 @@ are described in `src/game/definitions.js`, building blocks for foe behaviour ar
 
 A model is a function that adds a few boxes and balls; outline, shading, a swaying walk and the place of its health bar come by
 themselves. For legs that walk and arms that swing it can have parts and a function that moves them, see "Models" in
-`src/game/definitions.js` and `src/content/foes/goblin.js`. There is a limit
-for triangles and parts, because there can be a hundred foes; the model viewer of the sandbox says when a model is above it. `node tests/run.js models:` measures every new character:
-whether it is closed, can be told from the others and from the ground, and shows its attacks. A map brings its own ground, light, sky and fog.
+`src/game/definitions.js` and `src/content/foes/goblin.js`. There is a limit for triangles and parts, because there can be a hundred
+foes; the model viewer of the sandbox says when a model is above it. `node tests/run.js models:` measures every new character: whether
+it is closed, can be told from the others and from the ground, and shows its attacks. A map brings its own ground, light, sky and fog.
 
 An effect is a list of rows, one for each flame, ring or handful of sparks, with a level from which it is there: 0 always, 1 Rich,
 2 Max. Large and bright ones say `flash`: more than three flashes in a second can harm people, so they share a brake. Shots and hazards are one definition each, with their rule and their look. A foe can shoot in a colour of its own,

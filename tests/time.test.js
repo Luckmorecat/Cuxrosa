@@ -199,6 +199,8 @@ module.exports = [
 
         const read = {}, lists = {}; // path -> how often it was smooth, in steps, or jumped; list -> was something of it drawn?
         const scenes = makeScenes(__T.begin);
+        // A weapon may bring a shot that turns, shrinks and falls by the time that it has left
+        defineShot({ id: "keg", hurts: "foes", model: "bomb", look: [{ kind: "flame", size: 0.5 }], size: (pr) => 0.5 + pr.life, spin: (pr) => pr.life * 5, update: (pr, dt) => flyOn(pr, dt, 1) });
         for (const id of ["effects-heavy", "boss-swarm"]) {
           scenes[id].stage();
           G.xpNext = 1e9; // no cards
@@ -208,6 +210,7 @@ module.exports = [
             G.player.hp = G.stats.maxHp;
             if (i % 40 === 0) inputState.jumpQueue = 0.14;
             scenes[id].live(i / 60);
+            if (i % 30 === 0) addShot({ kind: "keg", fromPlayer: true, x: G.player.x, y: G.player.y + 1, z: G.player.z, vx: 3, vy: 0, vz: 3, dmg: 0, life: 0.8 });
             const before = copy(G, new Map());
             advance(TICK / 2);
             reads = [];

@@ -23,10 +23,10 @@ function addEnemy(def, x, z, own) {
 
 // A foe whose update() fails leaves the field, otherwise it would stand there invisible and immortal.
 const reportFoe = (e, where, err) => reportMistake(e.def.role ? "boss" : "foe", e.def, where, err);
-const FOE_NUMBERS = ["x", "z", "vx", "vz", "yaw", "lift", "atkCd", "stateTimer"]; // what update() may change
+const FOE_NUMBERS = ["x", "z", "vx", "vz", "yaw", "lift", "dmg", "atkCd", "stateTimer"]; // what update() may change
 function checkFoe(e) {
   // atkCd may be Infinity for a foe that never attacks
-  if (Number.isFinite(e.x + e.z + e.vx + e.vz + e.yaw + e.lift) && !Number.isNaN(e.atkCd + e.stateTimer)) return;
+  if (Number.isFinite(e.x + e.z + e.vx + e.vz + e.yaw + e.lift + e.dmg) && !Number.isNaN(e.atkCd + e.stateTimer)) return;
   const wrong = FOE_NUMBERS.filter((f) => !Number.isFinite(e[f])).map((f) => `e.${f} is ${e[f]}`);
   throw new Error(`${wrong.join(", ")}. Is an argument or a field missing?`);
 }

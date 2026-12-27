@@ -69,7 +69,7 @@ const FLAMES = 1.25; // the longest flames leave the circle of a burning patch b
 const HAZARD_MARKS = {
   shockwave: (h, left, color, bright) => putRing(MARK.shockwave, h.x, h.z, h.r - WAVE_REACH, h.r + WAVE_REACH, color, 1, bright),
   lane(h, left, color, bright) {
-    const half = h.len / 2;
+    const half = Math.max(h.len, h.runs || 0) / 2; // runs: how far the foe really comes, see startCharge()
     putMark(engine.marks.lane, MARK.lane, h.x + Math.sin(h.ang) * half, h.z + Math.cos(h.ang) * half, h.ang, h.width / 2, half, half + h.width, 1 - left, left, 0, 0, color, 1, bright);
   },
   meteor: (h, left, color, bright) => putRound(MARK.meteor, h.x, h.z, h.r, 1 - left, left, 0, 0, color, 1, bright),

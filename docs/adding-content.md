@@ -23,7 +23,7 @@ The guide shows one way for each kind. Everything else that you can write is lis
    | a boss, from its second phase on | `sandbox.html?scene=boss&map=marsh&phase=2` |
    | a run, 60 seconds after its start | `sandbox.html?scene=run&hero=witch&map=marsh&time=60` |
 
-   With an id that is not there, for example `scene=x`, the page lists all that are.
+   With an id that is not there, for example `scene=x`, the page lists all that are. With `&god=1` the hero cannot die.
 
 4. **Play it.** The start screen always begins with the usual hero and map. For others open `index.html`, then the console of the
    browser (F12), and type:
@@ -297,7 +297,8 @@ defineShot({
 });
 ```
 
-A new weapon turns up on the upgrade cards of every run by itself.
+A new weapon turns up on the upgrade cards of every run by itself. A shot that falls down knows the height of the ground from
+`terrainHeight(x, z)`.
 
 ## A hero
 
@@ -432,13 +433,16 @@ The knight is not the only shape that works. A hero needs a weapon to start with
 }
 ```
 
+The angles of the shrines are in radians: 0 is east (+x), 1.57 is +z, 6.28 is once around.
+
 The game checks at its start that a map can be played to the end: that all ids exist, that portal, altars and shrines stand inside the
 arena, and that the times fit the duration.
 
 ## Common mistakes
 
 These have a message on the screen: a misspelled or missing field, an unknown id, a colour like `"red"`, a missing comma, a part that hangs on
-one that comes later, a number that is missing in a shape, a lane that is shorter than the charge.
+one that comes later, a number that is missing in a shape, a lane that is shorter than the charge, an `update()` of a shot that forgets to return
+true or false, a `fire` that is an arrow function, which has no `this`.
 
 These do not, so look here first:
 
@@ -447,6 +451,7 @@ These do not, so look here first:
 | nothing new in the sandbox | the line in `src/manifest.js` is missing |
 | the foe never comes in a run | no `waves` of that map name it. A foe is not in the game before a map lists it |
 | the foe never attacks | `e.atkCd -= dt` is missing in `update()` |
+| the foe attacks without a pause | `e.atkCd = 2`, the seconds until the next time, is missing after the attack |
 | the boss walks and attacks under his shield | `if (holdStill(e, dt)) return;` is missing |
 | fewer trees than `count` says | `clear` is so large that no place is free |
 | it looks backwards or sinks into the ground | models look towards +Z and stand on y = 0. `(cx, cy, cz)` is the middle of a shape |
@@ -458,8 +463,9 @@ These do not, so look here first:
 - **Triangles.** At most 700 for a foe, 1090 for a hero, 1260 for a boss and 300 for a prop, and 10 parts with 8 different shapes for
   each. A run can have a hundred foes at once, on old phones, too. The model viewer shows the number, and says in red when it is too
   much. The usual cause: the last two numbers of `addBall()` are too high; 8 and 5 are enough for something small.
-- **See-through things.** Lanes, rings and large effects that lie on top of each other make phones slow. Many foes charge at the same
-  time, so keep their lanes short and narrow. The test `effects:few-layers` measures it, and there is not much room left.
+- **See-through things.** Lanes, rings and large effects that lie on top of each other make phones slow. A foe may cover as much as a
+  golem, whose lane is 14 metres long and 2.4 wide. The test `effects:few-layers` puts each new foe in his place and measures a
+  crowd of which it is a third. It does not look at your `waves`: let less than half of the foes on a map be ones that charge.
 - **Colours that mean danger.** Red, orange and yellow *on the ground* always mean: here you will be hurt. Do not use them for the
   ground of a map, nor for what the hero does; his colours are blue, violet, white and green. Shots of foes keep their dark rim and
   white core, whatever their colour.
@@ -469,7 +475,9 @@ These do not, so look here first:
   use mid-tones in place of white, and let large areas fade over several pictures. After adding a weapon run
   `node tests/flashes.js "mostly hex"` with its id: it puts all upgrades into that weapon and counts, for a minute. If it is too much,
   a longer `cd`, a smaller `splash` and fewer rows help. It does not know new foes, so keep their effects small.
-- **Contrast.** Characters have to stand out from the ground they walk on. A green toad on green grass fails the test.
+- **Contrast.** Characters have to stand out from the ground they walk on. A green toad on green grass fails the test. For a map also
+  bombs, magnets, arrows and the other things that lie or fly there count, on the ground and on its `path`.
+  `SHOW=1 node tests/run.js models:stand-out` prints all numbers, so that you see which colour is closest.
 
 ## Tests
 
@@ -480,7 +488,7 @@ You need Node and Playwright, see [`tests/README.md`](../tests/README.md).
 | anything | `node tests/run.js load: content:` |
 | a hero, foe, boss or prop | `node tests/run.js models: render:feet effects:few` |
 | a map | `node tests/run.js content: render:warnings models:stand-out models:trees` |
-| a weapon, shot or effect | `node tests/run.js effects:` and `node tests/flashes.js "mostly hex"` |
+| a weapon, shot or effect | `node tests/run.js effects: time:everything` and `node tests/flashes.js "mostly hex"` |
 | at the end | `node tests/run.js`, a few minutes |
 
 The tests named `trace:` and `options:same-rules` compare recorded runs. Three things change them on purpose: a new weapon, because it

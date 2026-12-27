@@ -308,7 +308,7 @@ const MAP_FORMAT = {
   grass: [FLAG, true],       // small blades
   themes: group({ day: group(THEME), swarm: group(THEME), boss: group(THEME) }), // normal play, final swarm, boss fight
   fog: RANGE,                // starts and ends at this distance, for example [42, 112]
-  shrines: group({ angles: listOf(NUMBER), jitter: NUMBER, dist: RANGE }), // one per angle (radians)
+  shrines: group({ angles: listOf(NUMBER), jitter: NUMBER, dist: RANGE }), // one per angle, in radians: 0 is +x, 1.57 is +z
   props: [listOf(group({ prop: TEXT, scale: RANGE, ...SCATTER })), []],    // trees, rocks: placed in this order
   pots: group(SCATTER),
   chests: group(SCATTER),
@@ -344,14 +344,16 @@ function defineProp(def) {
 }
 
 /* ---------- Weapons ----------
-   fire(w, shot) runs when the cooldown is over, with this weapon as `this`: this.range, this.speed. Return false if there was
-   nothing to shoot at, the weapon then tries again a moment later. Every weapon can turn up on the upgrade cards by itself.
+   fire(w, shot) runs when the cooldown is over, with this weapon as `this`: this.range, this.speed. So it cannot be an arrow
+   function. Return false if there was nothing to shoot at, the weapon then tries again a moment later. Every weapon can turn up on
+   the upgrade cards by itself.
      shot   { p, count, dmg, airborne }: the hero, how many shots, damage of each, and whether he is in the air (pass that on)
      w      what the upgrades have made of it: w.lvl, w.sizeMult ... dmg has them already. For a size there is
             weaponSize(w, this.splash), for the way to look for foes findNearestEnemy(x, z, this.range * G.stats.sizeMult),
             which is null if nobody is near
    addShot() needs { kind, fromPlayer: true, x, y, z, dmg, life } and what the update() of the shot uses: vx and vz for flyOn(),
-   a radius, airborne. A whole weapon is in content/weapons/firestaff.js. */
+   a radius, airborne. terrainHeight(x, z) is the height of the ground, for one that falls. A whole weapon
+   is in content/weapons/firestaff.js. */
 const WEAPON_FORMAT = {
   id: TEXT, name: TEXT, icon: TEXT,
   desc: TEXT,                // {hero} stands for the hero's name
@@ -464,17 +466,17 @@ const SHOT_FORMAT = {
   hurts: oneOf("hero", "foes"), // "hero": it is drawn over all effects, and has to look the same at every level
   look: [listOf(group(ROW_FORMAT)), []],
   model: [TEXT],             // name of a model, it looks where the shot flies
-  spin: [FUNCTION],          // spin(pr) -> radians that the model has turned instead
+  spin: [FUNCTION],          // spin(pr) -> radians that the model has turned instead, from pr.age, pr.life or pr.spin: they are smooth
   size: [FUNCTION],          // size(pr) of look and model, 1 if not given
   upTo: [POSITIVE, 99],      // its model grows with size() only up to this one: thirty large ones that spin would be a flicker
   way: [FUNCTION],           // way(pr, to) sets to.x and to.z: where it flies, if that is not vx, vz
-  update: FUNCTION,          // update(pr, dt) runs every tick, moves it and returns true when it is gone
+  update: FUNCTION,          // update(pr, dt) runs every tick, moves it and returns true when it is gone, else false
 };
 const defineShot = (def) => { register("shot", SHOTS, SHOT_FORMAT, def); checkDanger("shot", def, "look"); };
 
 /* ---------- Hazards ----------
-   Places on the ground that hurt somebody: addHazard({ kind: "...", x, y, z, r, life, maxLife, ... }). The mark on the
-   ground has exactly the size of what is hit. Hazards of the same mark can have other colours. */
+   Places on the ground that hurt somebody: addHazard({ kind: "...", x, y, z, r, life, maxLife, dmg, ... }). What hurts the
+   hero needs `dmg`. The mark on the ground has exactly the size of what is hit. Hazards of the same mark can have other colours. */
 const HAZARD_FORMAT = {
   id: TEXT,
   hurts: oneOf("hero", "foes"), // "hero": lies on top of all other marks, and is the same at every level
@@ -482,7 +484,7 @@ const HAZARD_FORMAT = {
   color: [COLOR], bright: [COLOR], // of its filling and its lines
   look: [listOf(group(ROW_FORMAT)), []], // what is in the air above it
   falls: [POSITIVE],         // `look` comes down from so many metres, and arrives when life ends
-  update: [FUNCTION, (h) => h.life <= 0], // update(h, dt) runs every tick after h.life went down. Returns true when it is over
+  update: [FUNCTION, (h) => h.life <= 0], // update(h, dt) runs every tick after h.life went down. Returns true when it is over, else false
 };
 function defineHazard(def) {
   register("hazard", HAZARDS, HAZARD_FORMAT, def);

@@ -6,7 +6,9 @@
 const WAVE_REACH = 1.35; // a shockwave hits that far inside and outside of its radius. It is drawn as wide, see marks.js
 
 function addHazard(h) {
-  findUsed("addHazard()", h.kind, HAZARDS, "hazard");
+  const { hurts, mark } = findUsed("addHazard()", h.kind, HAZARDS, "hazard"), { x, y, z, dmg } = h;
+  checkNumbers("addHazard", { x, y, z });
+  if (hurts === "hero" && mark !== "lane") checkNumbers("addHazard", { dmg }); // in a lane it is the foe that hurts
   G.hazards.push(h);
 }
 
@@ -19,7 +21,7 @@ function updateHazards(dt) {
     h.life -= dt;
     const hazard = HAZARDS[h.kind];
     let over = true;
-    try { over = hazard.update(h, dt); } catch (err) { reportMistake("hazard", hazard, "update()", err); }
+    try { over = isOver(hazard.update(h, dt)); } catch (err) { reportMistake("hazard", hazard, "update()", err); }
     if (over) list.splice(i, 1);
   }
 }

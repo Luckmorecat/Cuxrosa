@@ -37,8 +37,8 @@ function tooMuchOf({ name, def, tris, parts }) {
 function fitToModels(M) {
   for (const def of [...Object.values(FOE_DEFS), ...Object.values(BOSS_DEFS)]) {
     if (!def.height) def.height = M[def.mesh].top;
-    const h = def.height * def.scale;
-    if (def.role && !def.shield) def.shield = { y: h * 0.43, r: h * 0.65, h: h * 0.7 };
+    const h = def.height * def.scale, { min, max } = M[def.mesh], half = Math.max(-min[0], max[0], -min[2], max[2]) * def.scale;
+    if (def.role && !def.shield) def.shield = { y: h * 0.43, r: Math.max(h * 0.65, half * 1.05), h: h * 0.7 };
   }
 }
 

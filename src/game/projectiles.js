@@ -13,8 +13,14 @@ function addShot(pr) {
 // One without a place or an end would fly on for ever, and nobody would see it. Not every kind has a `life`
 function checkShot(pr) {
   if (Number.isFinite(pr.x + pr.y + pr.z) && !Number.isNaN(pr.life)) return;
-  const wrong = ["x", "y", "z", "life"].filter((k) => Number.isNaN(pr[k])).map((k) => `pr.${k} is NaN`);
+  const wrong = ["x", "y", "z", "life"].filter((k) => k === "life" ? Number.isNaN(pr.life) : !Number.isFinite(pr[k])).map((k) => `pr.${k} is ${pr[k]}`);
   throw new Error(`${wrong.join(", ")}. Does addShot() get everything that update() uses?`);
+}
+
+// update() of a shot or hazard that returns nothing would never end
+function isOver(over) {
+  if (typeof over !== "boolean") throw new Error(`it must return true when it is over, else false, but it returned ${describe(over)}`);
+  return over;
 }
 
 function updateProjectiles(dt) {
@@ -22,7 +28,7 @@ function updateProjectiles(dt) {
     const pr = G.projectiles[i], shot = SHOTS[pr.kind];
     let gone = true;
     try {
-      const over = shot.update(pr, dt);
+      const over = isOver(shot.update(pr, dt));
       if (!over) checkShot(pr);
       gone = over;
     } catch (err) { reportMistake("shot", shot, "update()", err); }

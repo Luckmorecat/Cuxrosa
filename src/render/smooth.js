@@ -14,7 +14,7 @@
 // test time:everything-drawn-is-smooth notices when it is missing.
 const SMOOTH = Object.entries({
   enemies: ["yaw", "bob", "stateTimer", "atkCd"],
-  projectiles: ["spin", "age"],
+  projectiles: ["spin", "age", "life"],
   gems: ["bob"],
   chests: ["bob"],
   hazards: ["r", "life"],

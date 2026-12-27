@@ -4,7 +4,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { serve, chooseGraphics } = require("./lib/game.js");
+const { serve, chooseGraphics, none } = require("./lib/game.js");
 const { withCopy, addTestContent } = require("./lib/copy.js");
 const { fingerprint, versionsIn, unlisted } = require("./version.js");
 
@@ -38,6 +38,8 @@ module.exports = [
       await withCopy(env.game, async (copy) => {
         copy.edit("src/manifest.js", '  "src/content/foes/goblin.js",\n', "");
         assert.deepEqual(unlisted(copy.dir), ["src/content/foes/goblin.js"]);
+        copy.edit("src/manifest.js", '  "src/content/foes/archer.js",', '  // "src/content/foes/archer.js",');
+        assert.deepEqual(unlisted(copy.dir), ["src/content/foes/archer.js", "src/content/foes/goblin.js"]);
       });
     },
   },
@@ -128,6 +130,7 @@ module.exports = [
         ["map", { radius: 55, portal: { x: 0, z: -40, arena: 38 }, shrines: { angles: [1], jitter: 0, dist: [20, 30] } }, /an altar of the boss fight stands outside the arena/],
         ["map", { shrines: { angles: [4.7], jitter: 0, dist: [12, 60] } }, /the shrine at angle 4\.7 can end up in the portal/],
         ["map", { shrines: { angles: [5.06], jitter: 0.35, dist: [12, 60] } }, /the shrine at angle 5\.06 can end up in the portal/], // only with its jitter
+        ["map", { shrines: { angles: [1, 90], jitter: 0, dist: [20, 50] } }, /"shrines\.angles" has 90, but angles are in radians/],
         ["map", { shrines: { angles: [1], jitter: 0, dist: [20, 80] } }, /"shrines\.dist" reaches outside/],
         ["map", { pots: { count: 5, dist: [72, 80], clear: 1 } }, /"pots\.dist" starts outside the arena/],
         ["map", { height: () => {} }, /height\(.*\) returned undefined instead of a number/],
@@ -290,6 +293,9 @@ module.exports = [
         "e.nothing.x = 1;": /update\(\) has an error: Cannot set properties of undefined/,
         "chase(e, dt, aim);": /e\.vx is NaN, e\.vz is NaN\. Is an argument or a field missing/,
         "e.stateTimer -= e.fuse;": /e\.stateTimer is NaN/,
+        "e.dmg *= e.anger;": /e\.dmg is NaN/,
+        "hurtPlayer(e.anger);": /hurtPlayer\(\): the damage must be a number, but it is undefined/,
+        "if (!runCharge(e, dt, { windup: 0.1, len: 9, width: 2, drag: 0.8, speed: 9, time: 1, rest: 1 }, 1.5)) startCharge(e, aim, { windup: 0.1, len: 9, width: 2, drag: 0.8, speed: 9, time: 1, rest: 1 });": /runCharge\(\): "boost" is 1\.5, but startCharge\(\) got 1\./,
         "keepDistance(e, dt, aim, { near: 5, far: 9, back: 1, circel: 2, circle: 1, grip: 4 });": /keepDistance\(\): unknown field "circel"/,
         "startCharge(e, aim, { windup: 1, len: 9, width: 2, drag: 0.8, speed: 20, time: 0.5, rest: 1 });": /startCharge\(\): "len" is 9, but it runs 10\.0 metres/,
         "damageEnemy(e, e.power, 0, 0, 0, false);": /damageEnemy\(\): the damage must be a number, but it is undefined/,
@@ -343,6 +349,48 @@ module.exports = [
     },
   },
   {
+    name: "content:lanes-are-long-enough", // for each foe and boss that charges, in each phase: it ends where he does, or further away
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const rows = await page.evaluate(() => {
+        const out = [], put = putMark;
+        let drawn = 0;
+        putMark = (mesh, kind, ...rest) => { if (kind === MARK.lane) drawn = 2 * rest[4]; put(mesh, kind, ...rest); }; // x, z, turn, half of width and length
+        // Lengths as an author writes them. A computer finds that 12 * 0.55 is a little more than 6.6
+        const usual = [];
+        for (let speed = 10; speed <= 30; speed++) for (let time = 20; time <= 100; time += 5) usual.push({ windup: 1, len: speed * time / 100, width: 2, drag: 0.8, speed, time: time / 100, rest: 1 });
+        __T.begin(4);
+        spawnFoe("golem", 20, 0);
+        const refused = usual.filter((charge) => { try { startCharge(G.enemies[0], { nx: 1, nz: 0 }, charge); } catch (_) { return true; } }).map(({ speed, time }) => `${speed} * ${time}`);
+        const chargers = [...Object.values(FOE_DEFS), ...Object.values(BOSS_DEFS)].filter((def) => /startCharge/.test(String(def.update)));
+        for (const def of chargers) for (let phase = 1; phase <= (def.phases || []).length + 1; phase++) {
+          __T.begin(4);
+          Object.assign(G, { weapons: {}, props: [], pots: [], shrines: [], chests: [], spawnTimer: 1e9 });
+          spawnFoe(Object.keys(FOE_DEFS)[0], 30, 0);
+          const e = Object.assign(G.enemies[0], { def, type: def.id, speed: def.speed, radius: def.radius, phase, hp: 1e9, maxHp: 1e9, atkCd: 1 });
+          let from = null, way = 0;
+          for (let i = 0; i < 60 * 40 && !(from && e.state === "chase"); i++) {
+            G.player.hp = G.stats.maxHp; G.player.invuln = 9;
+            if (!from) { e.x = 30; e.z = 0; G.player.x = 25 - i / 30 % 16; G.player.z = 0; } // from 5 to 21 metres away: each has his own distance
+            const was = e.state;
+            stepGameplay(1 / 60);
+            const lane = !from && was === "chase" && e.state === "windup" && G.hazards.find((h) => h.kind === "lane");
+            if (lane) { renderScene(); from = { ...lane }; }
+            if (from) way = Math.max(way, (e.x - from.x) * Math.sin(from.ang) + (e.z - from.z) * Math.cos(from.ang));
+          }
+          if (from) out.push([def.id, phase, drawn, way]);
+        }
+        putMark = put;
+        return { out, refused, tried: usual.length };
+      });
+      if (process.env.SHOW) for (const row of rows.out) console.log("        " + row.map((v) => typeof v === "number" ? +v.toFixed(2) : v).join("  "));
+      assert(rows.tried > 300);
+      assert.deepEqual(rows.refused, [], "these lanes are exactly as long as speed * time");
+      for (const [id, phase] of [["golem", 1], ["boar", 1], ["king", 1], ["king", 2], ["king", 3]]) assert(rows.out.some(([who, when, , way]) => who === id && when === phase && way > 10), `${id}, phase ${phase}: ${JSON.stringify(rows.out)}`);
+      none(rows.out.filter(([, , drawn, way]) => !(drawn > way - 0.01)), ([id, phase, drawn, way]) => `${id}, phase ${phase}: the lane is ${drawn.toFixed(1)} m long, but he comes ${way.toFixed(1)} m far`);
+    },
+  },
+  {
     name: "content:new-hero-foe-and-map",
     async run(env) {
       await withCopy(env.game, async (copy) => {
@@ -380,9 +428,11 @@ module.exports = [
           G.player.x = -30; G.player.z = 0;
           summonMainBoss();
           const pulled = Math.round(Math.hypot(G.player.x - PORTAL_X, G.player.z - PORTAL_Z)), inside = G.player.x < PORTAL_X;
-          const idol = G.enemies.find((e) => e.isMainBoss), front = idol.x < PORTAL_X, phases = [];
+          const idol = G.enemies.find((e) => e.isMainBoss), front = idol.x < PORTAL_X, phases = [], says = [];
           for (const phase of [2, 3]) {
             __GAME__.damageBossToPhase(phase);
+            updateHUD(60);
+            says.push(document.getElementById("announce-banner").textContent, document.getElementById("boss-status-tag").textContent);
             phases.push([idol.phase, idol.shielded, G.altars.length]);
             run(40, () => !idol.shielded);
             phases.push([idol.phase, idol.shielded, G.altars.length]);
@@ -391,7 +441,7 @@ module.exports = [
           const escort = G.enemies.filter((e) => e.type === "test-slimelet").length;
           __GAME__.killBoss();
           return {
-            start, seen: [...seen].sort().join(), did: [...did].sort(), hopped: top > 1.4, parts, pulled, inside, front, phases, escort: escort > 0 && escort <= 4,
+            start, seen: [...seen].sort().join(), did: [...did].sort(), hopped: top > 1.4, parts, pulled, inside, front, phases, says, escort: escort > 0 && escort <= 4,
             mode: appMode, end: document.getElementById("end-sub").textContent, notes: document.querySelectorAll(".content-note").length,
           };
         });
@@ -400,6 +450,7 @@ module.exports = [
           seen: "goblin,test-crab,test-idol,test-slime,test-slimelet,test-wisp", hopped: true, parts: "test-slimelet,test-slimelet",
           did: ["meteor", "test-crab charge", "test-crab windup", "test-idol shielded", "test-idol stunned", "test-puddle", "test-spit"],
           pulled: 18, inside: true, front: true, phases: [[2, true, 1], [2, false, 0], [3, true, 2], [3, false, 0]], escort: true,
+          says: ["⚡ CAPTURE 1 RUNIC ALTAR TO SHATTER SHIELD!", "SHIELD • 1 ALTAR", "⚡ CAPTURE 2 RUNIC ALTARS TO SHATTER SHIELD!", "SHIELD • 2 ALTARS"],
           mode: "end", end: "You vanquished The Test Idol and saved Test Island!", notes: 0,
         });
       });

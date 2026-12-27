@@ -70,8 +70,8 @@ which the simulated one lacks. `recorder:graphics-settings` lets the automatic r
 `load:*` breaks copies of the game (missing file, syntax error, forgotten comma in the manifest...) and checks what the page
 says. `load:version` fails when `css/` or `src/` changed but the version in `index.html` did not; `node tests/version.js` updates
 it. `load:every-file-is-listed` finds files that nobody added to the manifest. `content:*` checks the messages about wrong
-definitions, that a foe with an error leaves the run intact, and that a hero, foes, bosses and a map (`lib/test-content.js`) need one
-new file and one line in the manifest.
+definitions, that a foe with an error leaves the run intact, that a red lane is as long as the way of the foe that charges along it,
+and that a hero, foes, bosses and a map (`lib/test-content.js`) need one new file and one line in the manifest.
 
 `guide:*` takes the examples out of `docs/adding-content.md`, puts them into a copy of the game and plays them: a run with that hero on
 that map, up to the victory over that boss. They also have to pass the tests for models, for warnings on the ground and for
@@ -124,8 +124,9 @@ numbers.
 Each effect has to be seen at every level. What hurts the hero has to look the same at all of them, with and without outlines, and
 nothing of the hero may hide it: his effects are played on top of danger marks and shots, and their edges are measured; the
 blade hides at most a quarter of a warning. Further: an effect is as large as it hits, a long fight with 110 foes makes nothing
-anew, the rules do not notice the level, and the average pixel is not covered by more see-through layers than planned. `SHOW=1`
-prints the numbers. The view "See-through layers" of the sandbox shows where they come from.
+anew, the rules do not notice the level, and the average pixel is not covered by more see-through layers than planned. The last one always
+takes goblins, archers and golems, and then each other foe in the place of the golem: the result must not depend on how many kinds
+there are. `SHOW=1` prints the numbers. The view "See-through layers" of the sandbox shows where they come from.
 
 **Flashes.** More than three flashes in a second over a large part of the screen can harm people with epilepsy, and the strongest
 heroes hit fifty times in a second. `lib/flashes.js` counts them close to the rule of WCAG 2.3.1, in fights with typical and with

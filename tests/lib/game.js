@@ -125,4 +125,9 @@ async function serve(gameFile, headers = {}) {
   return { url: `http://127.0.0.1:${server.address().port}/Cuxrosa/`, close: () => server.close() };
 }
 
-module.exports = { resolveGame, launch, openGame, chooseGraphics, countColours, serve };
+// Fails with everything that is wrong, one line each. Whoever mends one thing after the other should not have to run a test ten times
+function none(wrong, say) {
+  if (wrong.length) throw new Error(wrong.map(say).join("\n"));
+}
+
+module.exports = { resolveGame, launch, openGame, chooseGraphics, countColours, serve, none };

@@ -93,7 +93,7 @@ function enterBossShieldPhase(boss, count) {
   sfx.bossRoar();
   shakeAmt = 0.85;
   hitPause(LONG_STOP, true); // his death needs none, it ends the run
-  showBanner(`⚡ CAPTURE ${count} RUNIC ALTARS TO SHATTER SHIELD!`, "danger", 3.6);
+  showBanner(`⚡ CAPTURE ${count} RUNIC ${count === 1 ? "ALTAR" : "ALTARS"} TO SHATTER SHIELD!`, "danger", 3.6);
 }
 
 function finishBossAltars() {

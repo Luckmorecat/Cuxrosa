@@ -27,7 +27,7 @@ const versionsIn = (page) => [...fs.readFileSync(page, "utf8").matchAll(ADDRESS)
 
 // Scripts that src/manifest.js does not name: nothing loads them.
 function unlisted(root) {
-  const manifest = fs.readFileSync(path.join(root, "src/manifest.js"), "utf8");
+  const manifest = fs.readFileSync(path.join(root, "src/manifest.js"), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ""); // a line that is commented out loads nothing
   return filesIn(path.join(root, "src")).map((f) => path.relative(root, f).split(path.sep).join("/")).filter((f) => f.endsWith(".js") && f !== "src/manifest.js" && !manifest.includes(`"${f}"`));
 }
 

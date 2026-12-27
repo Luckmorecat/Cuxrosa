@@ -3,6 +3,7 @@
    SHOW=1 prints the numbers. */
 "use strict";
 const assert = require("assert");
+const { none } = require("./lib/game.js");
 
 // Adds tools to the page that look at models without the graphics card
 async function open(env) {
@@ -191,7 +192,7 @@ module.exports = [
       const rows = await page.evaluate(() => {
         document.getElementById("hud").style.display = "none";
         // The grass and the path of each map, with the foes that it names. One that no map names is looked at on the first
-        const grounds = [], maps = Object.values(MAPS), names = (map) => [...map.waves.flatMap((w) => Object.keys(w.foes)), ...map.miniBosses.map((m) => m.boss), map.mainBoss];
+        const grounds = [], maps = Object.values(MAPS), names = (map) => [...map.waves.flatMap((w) => Object.keys(w.foes)), ...map.miniBosses.map((m) => m.boss), map.mainBoss, (BOSS_DEFS[map.mainBoss].escort || {}).foe];
         for (const map of maps) for (const [ground, stone] of [["grass", 0], ["stone", 1]]) {
           if (stone && !map.path) continue;
           const id = `flat-${ground} of ${map.id}`, others = maps.filter((other) => other !== map).flatMap(names);
@@ -238,7 +239,7 @@ module.exports = [
         return out;
       });
       show(rows);
-      for (const [name, where, mean, share] of rows) assert(mean > 35 && share > 0.78, `${name} (${where}): it differs from the ground by ${mean.toFixed(0)}, and ${(share * 100).toFixed(0)}% of it can be seen well. It takes 35, and 78%`);
+      none(rows.filter(([, , mean, share]) => !(mean > 35 && share > 0.78)), ([name, where, mean, share]) => `${name} (${where}): it differs from the ground by ${mean.toFixed(0)}, and ${(share * 100).toFixed(0)}% of it can be seen well. It takes 35, and 78%`);
       return `the weakest: ${rows.reduce((a, b) => b[2] < a[2] ? b : a).slice(0, 3).map((v) => typeof v === "number" ? v.toFixed(0) : v).join(", ")}`;
     },
   },
@@ -434,17 +435,22 @@ module.exports = [
         return [name, most, rig.reach, worst];
       }));
       show(rows);
-      for (const [name, most, reach, where] of rows) assert(most <= reach, `${name} reaches ${most.toFixed(2)} m far, but is left out as if it were ${reach.toFixed(2)} m: ${where}`);
-      // The dome that a boss gets if he does not bring one
-      const domes = await page.evaluate(() => Object.values(BOSS_DEFS).map((def) => {
-        const { shield } = def, { min, max, top } = models[def.mesh];
-        def.shield = undefined;
-        fitToModels(models);
-        const { y, r, h } = def.shield;
-        def.shield = shield;
-        return [def.id, r / def.scale, Math.max(-min[0], max[0]), (y + h) / def.scale, top];
-      }));
-      for (const [id, wide, half, high, top] of domes) assert(wide > half && high > top, `${id}: a dome ${wide.toFixed(2)} m wide and ${high.toFixed(2)} m high, but he has ${half.toFixed(2)} and ${top.toFixed(2)}`);
+      none(rows.filter(([, most, reach]) => !(most <= reach)), ([name, most, reach, where]) => `${name} reaches ${most.toFixed(2)} m far, but is left out as if it were ${reach.toFixed(2)} m: ${where}`);
+      // The dome of a boss, and the one that he gets if he does not bring one. Also of bosses that are wide or long, and low
+      const domes = await page.evaluate(() => {
+        for (const [id, x, z] of [["wide", 7, 2], ["long", 2, 7]]) defineBoss({ ...BOSS_DEFS.king, id, mesh: undefined, height: undefined, shield: undefined, model: (mb) => mb.addBox(0, 1, 0, x, 2, z, "#a3a3a3") });
+        models = buildAllModels(engine);
+        return Object.values(BOSS_DEFS).flatMap((def) => {
+          const own = def.shield, { min, max, top } = models[def.mesh];
+          def.shield = undefined;
+          fitToModels(models);
+          const usual = def.shield;
+          def.shield = own;
+          return [["his", own], ["the usual", usual]].map(([which, { y, r, h }]) => [`${def.id}: ${which} dome`, r / def.scale, Math.max(-min[0], max[0], -min[2], max[2]), (y + h) / def.scale, top]);
+        });
+      });
+      show(domes);
+      none(domes.filter(([, wide, half, high, top]) => !(wide > half && high > top)), ([what, wide, half, high, top]) => `${what} reaches ${wide.toFixed(2)} m to the side and ${high.toFixed(2)} m up, but he reaches ${half.toFixed(2)} and ${top.toFixed(2)}`);
     },
   },
   {

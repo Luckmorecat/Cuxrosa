@@ -104,7 +104,8 @@ function updateHUD(fps) {
     $("boss-fill").classList.toggle("shielded", !!boss.shielded);
     const tag = $("boss-status-tag");
     if (boss.isMainBoss) {
-      if (boss.shielded) { tag.textContent = `SHIELD • ${G.altars.filter(a=>!a.done).length} ALTARS`; tag.className = "shield"; }
+      const left = G.altars.filter((a) => !a.done).length;
+      if (boss.shielded) { tag.textContent = `SHIELD • ${left} ${left === 1 ? "ALTAR" : "ALTARS"}`; tag.className = "shield"; }
       else if (boss.state === "stunned") { tag.textContent = "STUNNED!"; tag.className = "stun"; }
       else { tag.textContent = `PHASE ${boss.phase}`; tag.className = ""; }
     } else {

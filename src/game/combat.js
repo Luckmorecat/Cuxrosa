@@ -3,6 +3,7 @@
 /* Damage in both directions, and what happens when a foe dies. */
 
 function findNearestEnemy(x, z, maxRange) {
+  checkNumbers("findNearestEnemy", { x, z, maxRange }); // NaN would find nobody, for ever
   let best = null, bestD = maxRange;
   for (let i = 0; i < G.enemies.length; i++) {
     const e = G.enemies[i];
@@ -91,6 +92,7 @@ function killEnemy(e) {
 }
 
 function hurtPlayer(rawDmg) {
+  if (!isNumber(rawDmg)) throw new Error(`hurtPlayer(): the damage must be a number, but it is ${describe(rawDmg)}`); // his health would be none, either
   const p = G.player;
   if (p.invuln > 0 || appMode !== "play") return;
   let dmg = Math.max(2, Math.round(rawDmg * (1 - G.stats.armor)));

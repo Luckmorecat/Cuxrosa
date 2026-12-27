@@ -26,19 +26,25 @@ function keepDistance(e, dt, aim, options) {
    One object describes the attack and goes to both functions. */
 const CHARGE_OPTIONS = {
   windup: POSITIVE,               // seconds of warning
-  len: POSITIVE, width: POSITIVE, // of the red lane. len: at least as far as it runs, which is speed * time
+  len: POSITIVE, width: POSITIVE, // of the red lane. len: at least speed * time. The lane is drawn longer if the way needs it
   drag: NUMBER,                   // slows it down while it winds up, 0.8 = 20% per tick
   speed: POSITIVE, time: POSITIVE,
   rest: NUMBER,                   // seconds until the next attack
 };
-function startCharge(e, aim, charge, windup = charge.windup) {
+// boost: factor on the speed of this one charge. runCharge() needs the same
+function startCharge(e, aim, charge, windup = charge.windup, boost = 1) {
   checkOptions("startCharge", charge, CHARGE_OPTIONS);
-  if (charge.len < charge.speed * charge.time) throw new Error(`startCharge(): "len" is ${charge.len}, but it runs ${(charge.speed * charge.time).toFixed(1)} metres (speed * time). It would hurt where no lane has warned`);
+  checkNumbers("startCharge", { windup, boost });
+  const { len, width, drag, speed, time } = charge;
+  if (len < speed * time - 1e-6) throw new Error(`startCharge(): "len" is ${len}, but it runs ${(speed * time).toFixed(1)} metres (speed * time). It would hurt where no lane has warned`);
   e.state = "windup"; e.stateTimer = e.windupTime = windup;
-  e.chargeDx = aim.nx; e.chargeDz = aim.nz;
+  e.chargeDx = aim.nx; e.chargeDz = aim.nz; e.chargeBoost = boost;
+  // Its real way until the charge is over. It still slides while it winds up, and it runs for up to two ticks more than `time`
+  let runs = speed * boost * (time + 2 * TICK), slides = Math.max(0, e.vx * aim.nx + e.vz * aim.nz);
+  for (let t = windup; t > 0; t -= TICK) { runs += slides * TICK; slides *= drag; }
   addHazard({
     kind: "lane", x: e.x, y: terrainHeight(e.x, e.z) + 0.1, z: e.z, ang: Math.atan2(aim.nx, aim.nz),
-    len: charge.len, width: charge.width, life: windup, maxLife: windup,
+    len, runs, width, life: windup, maxLife: windup,
   });
 }
 
@@ -48,6 +54,7 @@ function runCharge(e, dt, charge, boost = 1) {
     e.stateTimer -= dt;
     e.vx *= charge.drag; e.vz *= charge.drag;
     if (e.stateTimer <= 0) {
+      if (boost > e.chargeBoost + 1e-6) throw new Error(`runCharge(): "boost" is ${boost}, but startCharge() got ${e.chargeBoost}. It would hurt where no lane has warned`);
       e.state = "charge"; e.stateTimer = charge.time;
       e.vx = e.chargeDx * charge.speed * boost; e.vz = e.chargeDz * charge.speed * boost;
     }

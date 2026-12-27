@@ -2,6 +2,7 @@
    warnings can be seen everywhere, and that everything on the ground lies exactly on it. Pictures are compared inside the page. */
 "use strict";
 const assert = require("assert");
+const { none } = require("./lib/game.js");
 
 const frozen = { frozen: true, context: { viewport: { width: 640, height: 360 } } };
 
@@ -150,7 +151,9 @@ module.exports = [
         return list;
       });
       assert(out.length > 1000);
-      for (const [what, low] of out) assert(low > -0.03, `${what}: ${(-low).toFixed(2)} m below the ground`);
+      const deepest = new Map(); // of each part in each state
+      for (const [what, low] of out) if (!(low > -0.03) && !(deepest.get(what) <= low)) deepest.set(what, low);
+      none([...deepest], ([what, low]) => `${what}: ${(-low).toFixed(2)} m below the ground, 0.03 are allowed`);
     },
   },
   {
