@@ -53,10 +53,10 @@ function setModeUI(mode) {
   touchDebugEl.classList.toggle("active", touchDebug && mode === "play");
 }
 
-// choice: { hero: id, map: id }, both optional (see DEFAULT_RUN)
+// choice: { hero: id, map: id, difficulty: id }, all optional: the usual hero and map, and the difficulty that the player has chosen
 function startRun(choice) {
   sfx.unlock();
-  G = freshState(choice);
+  G = freshState({ difficulty: nextDifficulty, ...choice });
   camYaw = 0; camPitch = 0.44; ahead = 0; hitstopTimer = 0;
   resetActiveInputs();
   autoResolution.startRun();
@@ -67,15 +67,15 @@ function startRun(choice) {
   updateHUD();
 }
 
-// The same hero and map once more.
-function restartRun() {
-  try { startRun({ hero: G.hero.id, map: G.map.id }); } catch (err) {
+// The same hero and map once more. difficulty: an id, if not the one that the player has chosen
+function restartRun(difficulty = nextDifficulty) {
+  try { startRun({ hero: G.hero.id, map: G.map.id, difficulty }); } catch (err) {
     console.error(err);
     showFatal("The run could not start", describeError(err));
   }
 }
 
-// Names and numbers of the current hero and map on the start, pause and end screens.
+// Names and numbers of the current hero, map and difficulty on the start, pause and end screens.
 function showRunTexts() {
   const hero = G.hero, boss = BOSS_DEFS[MAP.mainBoss];
   const foes = new Set(MAP.waves.flatMap((w) => Object.keys(w.foes)));
@@ -92,6 +92,7 @@ function showRunTexts() {
     `1 ${boss.phases.length + 1}-Phase Boss`,
   ].map((chip) => `<span class="info-chip">${chip}</span>`).join("");
   $("pause-sub").textContent = `Catch your breath, ${hero.name}.`;
+  for (const el of document.querySelectorAll(".run-difficulty")) el.textContent = `Difficulty: ${G.difficulty.name}`; // in the pause and at the end
   $("end-boss-name").textContent = boss.shortName;
 }
 

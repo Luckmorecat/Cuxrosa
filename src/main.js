@@ -116,7 +116,7 @@ function init() {
 
 // Lightweight verification hook (non-intrusive for players)
 window.__GAME__ = {
-  start: (choice) => startRun(choice), // { hero: id, map: id }, both optional
+  start: (choice) => startRun(choice), // { hero: id, map: id, difficulty: id }, all optional
   setQuality: (q) => useGraphics(QUALITIES[q].values),
   getState: () => ({
     mode: appMode,

@@ -380,9 +380,9 @@ $("btn-interact").addEventListener("click", () => {
 // UI Buttons
 // Those of the HUD do not take the keyboard when they are clicked. Otherwise Space would press them again on the next screen
 document.querySelector(".util-row").addEventListener("mousedown", (e) => e.preventDefault());
-$("btn-play").addEventListener("click", restartRun);
-$("btn-play-again").addEventListener("click", restartRun);
-$("btn-restart-pause").addEventListener("click", restartRun);
+$("btn-play").addEventListener("click", () => restartRun());
+$("btn-play-again").addEventListener("click", () => restartRun());
+$("btn-restart-pause").addEventListener("click", () => restartRun(G.difficulty.id)); // the choice is for a new run, not for this one
 $("btn-touch-debug").addEventListener("click", () => {
   touchDebug = !touchDebug;
   $("btn-touch-debug").textContent = `Touch Debug: ${touchDebug ? "On" : "Off"}`;

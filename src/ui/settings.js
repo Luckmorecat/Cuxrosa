@@ -27,6 +27,15 @@ const SETTINGS = {
       $("btn-cam").textContent = on ? "AUTO" : "FREE";
     },
   },
+  // Of the next run. The one that is going on keeps its own, see G.difficulty
+  difficulty: {
+    usual: () => DEFAULT_RUN.difficulty,
+    valid: (v) => Object.keys(DIFFICULTIES).includes(v),
+    use(id) {
+      nextDifficulty = id;
+      showDifficulty();
+    },
+  },
 };
 
 const SETTINGS_KEY = "cuxrosa.settings.v1"; // another number if old values can no longer be understood
@@ -66,4 +75,22 @@ const SVG_SFX_OFF = `<svg width="14" height="14" viewBox="0 0 24 24" fill="curre
 function toggleMute() {
   sfx.unlock();
   choose("sound", sfx.muted);
+}
+
+/* ---------- Difficulty ----------
+   The same choice above both buttons that start a run: the start screen is only seen once. Radio buttons as in the menu of the
+   graphics, so Tab and the arrows work, and screen readers know them. */
+function showDifficulty() {
+  for (const [place, title] of [["start-difficulty", "Difficulty"], ["next-difficulty", "Difficulty of the next run"]]) {
+    const box = $(place);
+    if (!box.childElementCount) {
+      box.innerHTML = `
+        <div class="gfx-picks" role="radiogroup" aria-label="${title}" aria-describedby="${place}-help">${Object.values(DIFFICULTIES).map(({ id, name }) => (
+          `<label><input type="radio" name="${place}" value="${id}"><span>${name}</span></label>`)).join("")}</div>
+        <p class="gfx-help" id="${place}-help" role="status"></p>`;
+      box.addEventListener("change", ({ target }) => choose("difficulty", target.value));
+    }
+    for (const input of box.querySelectorAll("input")) input.checked = input.value === nextDifficulty;
+    $(`${place}-help`).textContent = DIFFICULTIES[nextDifficulty].help;
+  }
 }

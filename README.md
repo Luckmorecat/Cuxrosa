@@ -11,6 +11,9 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 
 - **Single Level**: *Sunlit Pine Valley* — low-poly rolling-hills arena with pine trees, mossy boulders, breakable clay pots, 4 Charge Shrines, 6 escalating-cost Treasure Chests, and the north hilltop **Boss Skull Portal**.
 - **Single Playable Character**: *Sir Bonk* — starts with the **Bonk Sword**, double jump, and the **Reinforced Bonk** passive (+2% Armor and +2% Damage per level).
+- **3 Difficulties**: *Easy*, *Normal* and *Hard*, chosen on the start screen and again at the end of each run. They begin much alike. With
+  every minute, foes on Normal and Hard come faster, and they, the mini-bosses and the king hold out longer and hit harder than on Easy.
+  Elites leave fewer free chests. How fast foes move and how they warn of their attacks is always the same.
 - **3 Unique Foes** (plus crowned **Elite** variants):
   1. **Goblin Bonker** — fast melee pack chaser.
   2. **Bone Archer** — keeps distance and fires telegraphed bone arrows.
@@ -31,7 +34,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 60 draw calls, no more than one of 20. Procedural Web Audio SFX and a camera-aligned circular minimap.
   - **Graphics Settings**: Low, Medium and High, or your own mix of resolution, smooth edges, shading, outlines, shadows and effects, with the running game next to the menu. The first choice fits the device, and the resolution drops by itself while the game stutters. How far you see, foes and everything that warns of danger are the same in every setting.
   - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
-  - **Considerate**: Remembers graphics, sound and camera mode in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
+  - **Considerate**: Remembers graphics, sound, camera mode and difficulty in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
 
 ## Controls
 
@@ -75,7 +78,8 @@ window and the graphics options. Nothing is sent anywhere. See `src/ui/recorder.
 - **Models**: every hero, foe, boss, prop and pickup on a turntable, in its poses, as a whole or part by part, with its size
   and triangles.
 - **Run**: pause, single steps, slow motion, foes that stand still, a hero who cannot be hurt, any foe or boss on demand,
-  another hero, map or seed, and a jump to any moment of a run.
+  another hero, map, difficulty or seed, and a jump to any moment of a run. The sandbox and the benchmark are on Easy unless one
+  chooses another.
 - **Stats**: frame times, processor time, draw calls, triangles, everything that is alive, and every single graphics option.
 - **Benchmark**: the same seven scenes in every graphics preset, several times, in about 75 seconds (or 30). It compares
   the result with an earlier one and marks what is clearly better or worse. Times are marked only when both runs had the same
@@ -92,6 +96,7 @@ sandbox.html?scene=crowd&foes=60&quality=high      sandbox.html?model=goblin&pos
 sandbox.html?scene=boss&phase=2&shield=1&ui=0      sandbox.html?scene=effects&show=firestaff&view=levels
 sandbox.html?scene=final-swarm&view=layers         sandbox.html?bench=short
 sandbox.html?scene=boss-swarm&quality=low&shade=full&outline=off
+sandbox.html?scene=run&difficulty=hard&time=200
 ```
 
 All options are listed at the top of `src/sandbox/main.js`. `node tests/bench.js` runs the benchmark from the command line.
@@ -102,7 +107,7 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 
 | folder | holds |
 |---|---|
-| `src/content` | heroes, foes, bosses, maps, props, weapons, shots, hazards, effects, upgrades, models |
+| `src/content` | heroes, foes, bosses, maps, difficulties, props, weapons, shots, hazards, effects, upgrades, models |
 | `src/game` | rules: state, stats, combat, spawning, the step of 1/60 s |
 | `src/render`, `src/audio` | WebGL engine and shaders, graphics options and presets (`looks.js`), automatic resolution, models, ground, light, marks on the ground, effects, motion between two steps, 2D overlay, minimap, sounds |
 | `src/ui` | HUD, screens, settings and the menu for the graphics, full screen, input, what interrupts a run, the recorder for the speed |
@@ -126,8 +131,12 @@ and a weapon with new shots and effects fits into one file: see the examples at 
 `src/game/definitions.js`. What hurts the hero looks the same at every level, and red, orange and yellow on the ground always mean
 danger.
 
+How hard Normal and Hard are stands in one file, `src/content/difficulties.js`: a few factors on the numbers of Easy, which are those of
+the foes, bosses and maps themselves.
+
 A new foe or boss appears once a map lists it. The start screen has no choice of hero and map yet:
-`__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with others than the default.
+`__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with others than the default. With `difficulty: "hard"` in it,
+that run has another difficulty than the one chosen on the screen.
 
 After changing anything in `css` or `src`, run `node tests/version.js`. It writes a new version into `index.html`, so that
 browsers do not mix the new files with older ones that they have kept. Tests: see `tests/README.md`.

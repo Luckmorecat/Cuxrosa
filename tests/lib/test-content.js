@@ -3,7 +3,7 @@
 /* Content that only the tests load, as one more file (see content.test.js). The examples of docs/adding-content.md, which the
    tests also play, have a hero with parts, a foe that charges and a main boss with two phases. So here is what they leave out: a
    model without parts, a foe that splits, one that floats and has a shot and a hazard of its own, a mini-boss, a main boss with
-   three phases and an escort, a prop with several models, and a map that sets everything about its light. */
+   three phases and an escort, a prop with several models, a map that sets everything about its light, and one more difficulty. */
 {
   defineHero({
     id: "test-hero", name: "Testa", title: "Lady of the Bench", icon: "🧪",
@@ -134,4 +134,6 @@
     miniBosses: [{ at: 45, boss: "test-crab" }],
     mainBoss: "test-idol",
   });
+
+  defineDifficulty({ id: "test-mild", name: "Mild", help: "For those who want to sleep.", foes: 0.8, foeHp: 0.5, elites: 1, bossHp: 0.7, damage: 0.5, eliteChests: 1 });
 }

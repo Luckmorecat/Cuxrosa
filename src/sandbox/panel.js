@@ -120,6 +120,7 @@
           section("Start with",
             select("Hero", names(HEROES), G.hero.id, (hero) => Sandbox.set({ hero })),
             select("Map", names(MAPS), G.map.id, (map) => Sandbox.set({ map })),
+            select("Difficulty", names(DIFFICULTIES), o().difficulty, (difficulty) => Sandbox.set({ difficulty })),
             el("label", { className: "sbx-field" }, el("span", {}, "Seed"), el("input", {
               type: "number", inputMode: "numeric", min: 0, value: o().seed ?? "", placeholder: "of the scene",
               onchange: ({ target: { value } }) => Sandbox.set({ seed: value ? clamp(Math.round(Number(value)) || 0, 0, 4294967295) : undefined }),

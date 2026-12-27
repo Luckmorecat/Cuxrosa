@@ -22,6 +22,7 @@ The guide shows one way for each kind. Everything else that you can write is lis
    | a map from above, and from the ground | `sandbox.html?scene=valley&map=marsh`, `sandbox.html?scene=empty&map=marsh` |
    | a boss, from its second phase on | `sandbox.html?scene=boss&map=marsh&phase=2` |
    | a run, 60 seconds after its start | `sandbox.html?scene=run&hero=witch&map=marsh&time=60` |
+   | the same on Hard, the sandbox is on Easy | `sandbox.html?scene=run&map=marsh&difficulty=hard&time=60` |
 
    With an id that is not there, for example `scene=x`, the page lists all that are. With `&god=1` the hero cannot die.
 
@@ -32,8 +33,9 @@ The guide shows one way for each kind. Everything else that you can write is lis
    __GAME__.start({ hero: "witch", map: "marsh" })
    ```
 
-   Both are optional. `__GAME__.summonMainBoss()`, `__GAME__.damageBossToPhase(2)`, `__GAME__.clearAltars()` and
-   `__GAME__.killBoss()` take you through a boss fight without playing five minutes for it.
+   Both are optional, and so is `difficulty: "hard"`: without it the run has the difficulty chosen on the screen.
+   `__GAME__.summonMainBoss()`, `__GAME__.damageBossToPhase(2)`, `__GAME__.clearAltars()` and `__GAME__.killBoss()` take you through a boss
+   fight without playing five minutes for it.
 5. **Run `node tests/version.js`** when you are done. It gives the files a new version, so that no browser keeps old ones. It also names
    the files that you forgot in the manifest.
 6. **Run the tests**, see [Tests](#tests).
@@ -441,6 +443,16 @@ The `label` stands below the countdown. On phones there is room for 14 letters, 
 
 The game checks at its start that a map can be played to the end: that all ids exist, that portal, altars and shrines stand inside the
 arena, and that the times fit the duration.
+
+## Easy, Normal and Hard
+
+The numbers in your files are those of Easy. The other difficulties multiply them: how fast foes come, their health, that of bosses, and
+everything that hurts the hero. This begins at 1 and grows until the end of the stage, so test the last minute and the main boss on Hard,
+too. Your foe needs nothing for it, and must not do it a second time: `e.dmg` and the `dmg` of shots, waves and meteors stay as you wrote
+them, and the factor is added when the hero is hit.
+
+All factors are in [`src/content/difficulties.js`](../src/content/difficulties.js). For one more difficulty add one more
+`defineDifficulty({ ... })` there. Its button appears by itself on the start and the end screen, and its `help` below it.
 
 ## Common mistakes
 

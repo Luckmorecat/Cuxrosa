@@ -41,6 +41,7 @@
     // The run
     hero: { ...oneOf(ids(HEROES), LISTED), restage: true, keep: true },
     map: { ...oneOf(ids(MAPS), LISTED), restage: true, keep: true },
+    difficulty: { ...oneOf(ids(DIFFICULTIES), LISTED), restage: true, keep: true },
     seed: { ...number(0, 4294967295), restage: true, keep: true },
     time: { ...number(0, 3600), restage: true }, // seconds that are played at top speed first
     // Controls
@@ -74,6 +75,7 @@
       scene: id, quality: probe.quality(), view: "normal",
       foes: undefined, mix: undefined, phase: 1, shield: false, show: undefined,
       hero: undefined, map: undefined, seed: undefined, time: 0,
+      difficulty: "easy", // not the usual one: the scenes and the benchmark stay comparable with older ones
       pause: Boolean(s.still), speed: 1, freeze: Boolean(s.freeze), god: !s.play,
       immortal: choices.includes("foes") || choices.includes("show"), cards: !s.play && id !== "upgrade-cards",
       play: Boolean(s.play), hud: Boolean(s.hud), sound: false,
@@ -126,6 +128,7 @@
     shakeAmt = 0; hudTick = 0; menuTime = 0; fxTime = 0; fxSeed = 1; camDist = 17.5; camManualCooldown = 0;
     lastPicture = Infinity; // whoever is in the first picture is simply there, whatever was shown before
     SETTINGS.autoCam.use(o.play && defaultAutoCam);
+    SETTINGS.difficulty.use(o.difficulty);
     const wanted = o.scene === "model" ? choice : { ...choice, ...(o.hero && { hero: o.hero }), ...(o.map && { map: o.map }) };
     startRun(wanted);
   }
@@ -399,6 +402,13 @@
     };
     document.addEventListener("click", follow(".util-row, #screen-pause"));
     document.addEventListener("change", follow("#screen-graphics"));
+    // The start and the end screen can change the difficulty of the next run
+    document.addEventListener("change", (e) => {
+      if (!e.target.closest(".difficulty")) return;
+      o.difficulty = nextDifficulty;
+      writeAddress();
+      Sandbox.panel.refresh();
+    });
   }
 
   /* ---------- Buttons ---------- */

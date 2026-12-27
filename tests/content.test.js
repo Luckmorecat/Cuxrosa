@@ -146,17 +146,23 @@ module.exports = [
         ["boss", { phases: [{ below: 50, altars: 1 }] }, /"phases\[0\]\.below" must be a number from 0 to 1, but it is 50/],
         ["prop", { others: [], radius: () => undefined }, /radius\(\) has an error: it returned undefined instead of a number/],
         ["prop", { others: [], radius: () => nothing.at.all }, /radius\(\) has an error: nothing is not defined/],
+        ["difficulty", { damage: 0 }, /"damage" must be a number above 0, but it is 0/],
+        ["difficulty", { foes: "2" }, /"foes" must be a number above 0, but it is "2"/],
+        ["difficulty", { eliteChests: 65 }, /"eliteChests" must be a number from 0 to 1, but it is 65/],
+        ["difficulty", { bosHp: 2 }, /unknown field "bosHp"/],
+        ["difficulty", { help: undefined }, /missing field "help"/],
       ];
       for (const [kind, change, want] of cases) {
         const source = Object.entries(change).map(([k, v]) => `${k}: ${typeof v !== "function" ? JSON.stringify(v) : ["path", "rock"].includes(k) ? `(${v})()` : v}`).join(", ");
+        const body = ["map", "difficulty"].includes(kind) ? "" : "mesh: table[good].mesh, model: undefined, ";
         const said = await page.evaluate(`(() => {
           contentProblems.length = 0;
-          const [table, define, good] = { map: [MAPS, defineMap, "sunlit-valley"], foe: [FOE_DEFS, defineFoe, "goblin"], boss: [BOSS_DEFS, defineBoss, "king"], prop: [PROPS, defineProp, "rock"] }["${kind}"];
-          define({ ...table[good], id: "bad", mesh: ${kind === "map" ? "undefined" : 'table[good].mesh'}, model: undefined, ${source} });
+          const [table, define, good] = { map: [MAPS, defineMap, "sunlit-valley"], foe: [FOE_DEFS, defineFoe, "goblin"], boss: [BOSS_DEFS, defineBoss, "king"], prop: [PROPS, defineProp, "rock"], difficulty: [DIFFICULTIES, defineDifficulty, "hard"] }["${kind}"];
+          define({ ...table[good], id: "bad", ${body}${source} });
           if (!contentProblems.length) checkContent();
           delete table.bad;
           return contentProblems.splice(0).join("\\n");
-        })()`.replace(kind === "map" ? "mesh: undefined, model: undefined, " : "\0", "")).catch((err) => { throw new Error(source + ": " + err.message); });
+        })()`).catch((err) => { throw new Error(source + ": " + err.message); });
         assert(want.test(said), `${source}: it says ${JSON.stringify(said)}`);
         assert.equal(said.split("\n").length, 1, `${source}: more than one message\n${said}`);
       }
@@ -173,6 +179,11 @@ module.exports = [
         return { color, problems: contentProblems };
       });
       assert.deepEqual(good, { color: [1, 0, 0.2], problems: [] });
+
+      // Whoever starts a run with another difficulty in the console may mistype it
+      const start = (id) => page.evaluate((difficulty) => { try { __GAME__.start({ difficulty }); return `${G.difficulty.id} ${G.map.id}`; } catch (err) { return err.message; } }, id);
+      assert.equal(await start("hrad"), `Unknown difficulty "hrad" (known: easy, normal, hard)`);
+      assert.equal(await start("hard"), "hard sunlit-valley");
 
       // A portal in the middle works as long as the run starts elsewhere: it pulls the player to its front.
       const middle = await page.evaluate(() => {
@@ -414,8 +425,9 @@ module.exports = [
           const seen = new Set(), did = new Set();
           let top = 0;
           __T.begin(5);
+          document.querySelector("#start-difficulty input[value=test-mild]").click(); // it has a button by itself
           startRun({ hero: "test-hero", map: "test-island" });
-          const start = [G.hero.id, G.map.id, G.player.x, Object.keys(G.weapons).join(), document.getElementById("hero-name").textContent];
+          const start = [G.hero.id, G.map.id, G.difficulty.id, G.player.x, Object.keys(G.weapons).join(), document.getElementById("hero-name").textContent];
           run(61);
           // Split up when killed, and the same blow does not reach the parts
           G.enemies = [];
@@ -446,7 +458,7 @@ module.exports = [
           };
         });
         assert.deepEqual(out, {
-          start: ["test-hero", "test-island", -14, "firestaff", "Testa — Lady of the Bench"],
+          start: ["test-hero", "test-island", "test-mild", -14, "firestaff", "Testa — Lady of the Bench"],
           seen: "goblin,test-crab,test-idol,test-slime,test-slimelet,test-wisp", hopped: true, parts: "test-slimelet,test-slimelet",
           did: ["meteor", "test-crab charge", "test-crab windup", "test-idol shielded", "test-idol stunned", "test-puddle", "test-spit"],
           pulled: 18, inside: true, front: true, phases: [[2, true, 1], [2, false, 0], [3, true, 2], [3, false, 0]], escort: true,

@@ -38,6 +38,8 @@ node tests/run.js trace:foes --ref ../good
 If the change is intended, `node tests/run.js trace:foes --update` rewrites the files and prints the first difference of
 each. `--kind fx` limits checking and updating to one kind, which leaves the other files as proof. A refactor updates nothing.
 
+- The traces are played on Easy, whose numbers are those of the content files. Normal and Hard have tests of their own (`rule:*`), so
+  another factor in `src/content/difficulties.js` changes no trace.
 - Randomness that is only visual must not shift gameplay rolls: effects use `fxRandom()` instead of `Math.random()`.
 - New weapons, foes, relics, tomes and blessings (`src/content`) are picked up from the game's tables. They change what
   can be rolled, so they need an update. Mini-bosses are numbered in the order of `src/manifest.js`.
@@ -58,6 +60,11 @@ steps of 1/60 s, or when a list of `G` never shows up in its scenes: then add it
 the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` holds `settings:*` (kept, damaged or blocked
 storage), `graphics:*` (the browser takes the graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
 hidden or loses the focus). `rule:*` are decisions about the rules.
+
+`rule:difficulty-*` work with the factors of `src/content/difficulties.js`, so other numbers there need no other test. They fail when a
+factor counts twice or not at all, when an attack changes its way or its warning, when Easy, Normal and Hard are no steps, or when one blow on
+Normal could kill a hero with full health. `SHOW=1 node tests/run.js rule:difficulty` prints what comes of the factors. `smoke:difficulty-*`
+looks whether the choice and the button that starts a run fit on small and large screens together.
 
 ## Layers over the 3D picture (`layers:*`)
 

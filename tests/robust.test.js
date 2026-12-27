@@ -93,6 +93,53 @@ module.exports = [
     },
   },
   {
+    name: "settings:difficulty", // of the next run. Normal is only the usual one, so it is not kept before somebody has chosen
+    async run(env) {
+      const { page } = await env.open(FIRST);
+      // On both screens: the button that is on, and what it means. And the difficulty of the run
+      const shown = () => page.evaluate(() => [...["start-difficulty", "next-difficulty"].map((id) => {
+        const box = document.getElementById(id), on = [...box.querySelectorAll("input:checked")].map((input) => input.value).join();
+        return box.querySelector("p").textContent === DIFFICULTIES[on]?.help ? on : `${on}, but it says ${box.innerText}`;
+      }), G.difficulty.id]);
+      const click = (screen, name) => page.locator(`#screen-${screen}`).getByRole("radio", { name }).click();
+      const end = async () => { await page.evaluate(() => { summaryIn = 0; finishRun(true); }); };
+      assert.deepEqual([await shown(), await stored(page)], [["normal", "normal", "normal"], null]);
+      await page.click("#btn-play");
+      assert.deepEqual([await shown(), await stored(page)], [["normal", "normal", "normal"], null]);
+      await page.reload();
+      await click("start", "Hard");
+      assert.deepEqual([await shown(), await stored(page), await mode(page)], [["hard", "hard", "normal"], `{"difficulty":"hard"}`, "start"], "after a click on Hard");
+      await page.click("#btn-play");
+      assert.deepEqual(await shown(), ["hard", "hard", "hard"]);
+      // The summary changes the next run, not what it says about this one
+      await end();
+      await click("end", "Easy");
+      assert.deepEqual([await shown(), await stored(page), await mode(page)], [["easy", "easy", "hard"], `{"difficulty":"easy"}`, "end"]);
+      assert.match(await page.locator("#screen-end").innerText(), /Difficulty: Hard/);
+      await page.click("#btn-play-again");
+      assert.deepEqual(await shown(), ["easy", "easy", "easy"]);
+      await page.reload();
+      assert.deepEqual(await shown(), ["easy", "easy", "normal"], "forgotten after a reload"); // the last one is only the picture behind the menu
+      // A run from the console with another one: the pause says which, and starting again keeps it
+      await page.evaluate(() => __GAME__.start({ difficulty: "hard" }));
+      await page.keyboard.press("Escape");
+      assert.match(await page.locator("#screen-pause").innerText(), /Difficulty: Hard/);
+      await page.click("#btn-restart-pause");
+      assert.deepEqual([await shown(), await mode(page), await stored(page)], [["easy", "easy", "hard"], "play", `{"difficulty":"easy"}`]);
+      await end();
+      await page.click("#btn-play-again");
+      assert.deepEqual(await shown(), ["easy", "easy", "easy"]);
+
+      for (const value of [`"ultra"`, `"Hard"`, `"constructor"`, `"__proto__"`, `["hard"]`, `{"id":"hard"}`, "2", "null", "true", `""`]) {
+        await store(page, KEY, `{"difficulty":${value},"sound":false}`);
+        await page.reload();
+        assert.deepEqual([await shown(), (await settings(page)).sound], [["normal", "normal", "normal"], false], `after reading ${value}`);
+      }
+      await click("start", "Hard");
+      assert.deepEqual(JSON.parse(await stored(page)), { sound: false, difficulty: "hard" }, "the next choice repairs it");
+    },
+  },
+  {
     name: "settings:blocked-storage",
     async run(env) {
       for (const how of ["forbidden", "full"]) {
@@ -103,7 +150,9 @@ module.exports = [
         }, how);
         await page.reload();
         assert.deepEqual(await settings(page), USUAL, how);
+        await page.getByRole("radio", { name: "Hard" }).click();
         await chooseGraphics(page, "Preset", "High"); await page.click("#btn-start-sfx"); await page.click("#btn-play"); await page.click("#btn-cam");
+        assert.equal(await page.evaluate(() => G.difficulty.id), "hard", how);
         const now = await settings(page);
         assert.deepEqual([await mode(page), now.quality, now.sound, now.autoCam], ["play", "high", false, true], how);
       }
@@ -113,14 +162,16 @@ module.exports = [
     name: "settings:sandbox-leaves-them-alone",
     async run(env) {
       const { page } = await env.open(FIRST);
-      const mine = `{"sound":false,"autoCam":true}`, graphics = `{"v":1,"preset":"medium"}`;
+      const mine = `{"sound":false,"autoCam":true,"difficulty":"hard"}`, graphics = `{"v":1,"preset":"medium"}`;
       await store(page, KEY, mine); await store(page, GRAPHICS_KEY, graphics);
       await page.goto(pathToFileURL(path.dirname(env.game) + path.sep).href + "sandbox.html");
       await page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready);
       assert.equal(await page.evaluate(() => engine.quality), "high", "the sandbox starts with the settings of the player");
       await page.evaluate(() => {
+        Sandbox.set({ difficulty: "normal" });
         Sandbox.set({ quality: "low", sound: true, play: true }); Sandbox.set({ shadow: "all" }); Sandbox.set({ quality: "high", sound: false });
         for (const id of ["btn-gfx", "btn-sfx", "btn-cam"]) document.getElementById(id).click();
+        document.querySelector("#next-difficulty input").click();
       });
       assert.deepEqual([await stored(page), await stored(page, GRAPHICS_KEY)], [mine, graphics], "the sandbox changes the settings of the player");
     },

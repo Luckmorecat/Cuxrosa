@@ -17,7 +17,8 @@ let camManualCooldown = 0;
 let shakeAmt = 0;
 let menuTime = 0;
 
-const DEFAULT_RUN = { hero: "sir-bonk", map: "sunlit-valley", difficulty: "easy" };
+const DEFAULT_RUN = { hero: "sir-bonk", map: "sunlit-valley", difficulty: "normal" };
+let nextDifficulty = DEFAULT_RUN.difficulty; // id, what the player has chosen for the next run, see settings.js
 
 // A new run. `choice` may name others: { hero: id, map: id, difficulty: id }.
 function freshState(choice) {

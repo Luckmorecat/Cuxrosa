@@ -252,12 +252,36 @@ module.exports = [
       assert.deepStrictEqual(await again.page.evaluate(() => [G.enemies.length, G.enemies[0].x, { ...Sandbox.options }]), [second.foes, second.first, second.options]);
     },
   },
+  {
+    name: "sandbox:difficulty", // Easy if nobody asks for another, also in the benchmark: older results stay comparable
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=crowd&foes=5&pause=1&seed=5");
+      const now = () => page.evaluate(() => [G.difficulty.id, Sandbox.options.difficulty, new URL(Sandbox.link()).searchParams.get("difficulty")]);
+      assert.deepStrictEqual(await now(), ["easy", "easy", null]);
+      await press(page, "Run");
+      await page.getByRole("combobox", { name: "Difficulty" }).selectOption({ label: "Hard" });
+      assert.deepStrictEqual(await now(), ["hard", "hard", "hard"]);
+      // It stays in other scenes, and only there
+      const others = await page.evaluate(() => ["run", "boss", "model"].map((scene) => { Sandbox.set({ scene }); return G.difficulty.id; }));
+      assert.deepStrictEqual(others, ["hard", "hard", "hard"]);
+      const bench = await page.evaluate(() => Sandbox.bench.SCENES.map((entry) => { Sandbox.stage({ scene: entry.scene, foes: entry.foes }); return G.difficulty.id; }));
+      assert.deepStrictEqual([...new Set(bench)], ["easy"]);
+      // From the address, and as the game itself changes it: at the end of a run
+      const other = await openSandbox(env, "?scene=run&difficulty=normal");
+      const { page: run } = other;
+      assert.deepStrictEqual(await run.evaluate(() => [G.difficulty.id, document.querySelectorAll("#sbx-problems button").length]), ["normal", 0]);
+      await run.evaluate(() => { Sandbox.panel.makeWay = () => {}; finishRun(true); document.querySelector("#next-difficulty input[value=hard]").click(); });
+      assert.deepStrictEqual(await run.evaluate(() => [Sandbox.options.difficulty, new URL(Sandbox.link()).searchParams.get("difficulty")]), ["hard", "hard"]);
+      await run.evaluate(() => document.getElementById("btn-play-again").click());
+      assert.strictEqual(await run.evaluate(() => G.difficulty.id), "hard");
+    },
+  },
   ...Object.entries(SCREENS).map(([screen, context]) => ({ // mistakes are named and do not stop anything
     name: "sandbox:address-mistakes-" + screen,
     async run(env) {
       const mistakes = {
         "foes=900": "foes=900 must be a number from 0 to 200", "nonsense=1": 'unknown option "nonsense"',
-        "quality=ultra": "quality=ultra must be one of", "model=nobody": /model=nobody must be one of.*Is its file listed in src\/manifest\.js\?/,
+        "quality=ultra": "quality=ultra must be one of", "difficulty=ultra": "difficulty=ultra must be one of: easy, normal, hard", "model=nobody": /model=nobody must be one of.*Is its file listed in src\/manifest\.js\?/,
       };
       const { page } = await openSandbox(env, "?scene=crowd&" + Object.keys(mistakes).join("&"), { context });
       await page.evaluate(() => showNote("This foe has an error")); // mistakes in content files take the same way

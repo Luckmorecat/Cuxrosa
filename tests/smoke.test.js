@@ -140,6 +140,68 @@ module.exports = [
       await page.waitForTimeout(150); // keep drawing behind the summary
     },
   },
+  // The difficulty and the button that starts a run fit on the screen together, on both screens and without scrolling. The last one is the smallest iPhone, sideways
+  ...Object.entries({ phone: [390, 844], sideways: [844, 390], small: [320, 568], desktop: [1280, 720], "small-sideways": [568, 320] }).map(([size, [width, height]]) => ({
+    name: "smoke:difficulty-" + size,
+    async run(env) {
+      const touch = size !== "desktop";
+      const { page } = await env.open({ context: { viewport: { width, height }, isMobile: touch, hasTouch: touch } });
+      const press = (what) => touch ? what.tap() : what.click();
+      const box = async (what) => { const b = await what.boundingBox(); return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }; };
+      for (const [id, start, prepare] of [["screen-start", "btn-play", () => {}], ["screen-end", "btn-play-again", () => page.evaluate(() => { finishRun(true); })]]) {
+        await prepare();
+        const screen = page.locator("#" + id), button = page.locator("#" + start), radios = screen.getByRole("radio"), lines = [], places = [];
+        assert.equal(await radios.count(), 3);
+        for (const name of ["Hard", "Easy", "Normal"]) {
+          await press(screen.getByRole("radio", { name }));
+          assert.deepEqual(await page.evaluate(() => [nextDifficulty, appMode]), [name.toLowerCase(), id === "screen-start" ? "start" : "end"], "a choice starts nothing");
+          const help = screen.getByRole("status"), line = await box(help);
+          lines.push(await help.innerText());
+          assert(line.bottom - line.top < 20, `${name} on ${id}: the help is ${line.bottom - line.top} pixels high, that is more than one line`);
+          const all = [await box(button), line, ...await Promise.all([0, 1, 2].map((i) => box(radios.nth(i))))];
+          for (const b of all) assert(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, `${name} on ${id}: something is outside of the screen: ${JSON.stringify(all)}`);
+          for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `${name} on ${id}: something lies on something else`);
+          for (const b of all.slice(2)) assert(b.bottom - b.top >= (touch ? 44 : 34) && b.right - b.left >= 44, `${name} on ${id}: too small for a finger`);
+          places.push(JSON.stringify(all.filter((b) => b !== line)));
+        }
+        assert.equal(new Set(places).size, 1, `${id}: the buttons move when one is chosen`);
+        assert.equal(new Set(lines).size, 3, lines.join());
+        assert.equal(await screen.evaluate((el) => el.scrollTop), 0, "it had to be scrolled");
+        await press(screen.getByRole("radio", { name: "Hard" }));
+        await press(button);
+        assert.deepEqual(await page.evaluate(() => [appMode, G.difficulty.id]), ["play", "hard"]);
+        await page.evaluate(() => choose("difficulty", "normal"));
+      }
+    },
+  })),
+  {
+    name: "smoke:difficulty-with-the-keyboard", // and what a screen reader is told
+    async run(env) {
+      const { page } = await env.open();
+      const { keyboard } = page, now = () => page.evaluate(() => [appMode, nextDifficulty, document.activeElement.value || document.activeElement.id]);
+      const group = page.getByRole("radiogroup", { name: "Difficulty", exact: true });
+      assert.deepEqual(await group.getByRole("radio").evaluateAll((list) => list.map((el) => [el.parentElement.innerText, el.checked])), [["Easy", false], ["Normal", true], ["Hard", false]]);
+      await keyboard.press("Tab");
+      assert.deepEqual(await now(), ["start", "normal", "normal"], "Tab goes to the difficulty first");
+      assert(await page.evaluate(() => getComputedStyle(document.activeElement.nextElementSibling).outlineStyle) !== "none", "nobody sees where the focus is");
+      for (const [key, id] of [["ArrowRight", "hard"], ["ArrowRight", "easy"], ["ArrowLeft", "hard"], ["Space", "hard"], ["Enter", "hard"], ["KeyW", "hard"]]) {
+        await keyboard.press(key);
+        assert.deepEqual(await now(), ["start", id, id], key);
+        const about = await group.evaluate((el) => document.getElementById(el.getAttribute("aria-describedby")).textContent);
+        assert.equal(about, await page.evaluate((id) => DIFFICULTIES[id].help, id));
+      }
+      await keyboard.press("Tab");
+      await keyboard.press("Enter");
+      assert.deepEqual(await page.evaluate(() => [appMode, G.difficulty.id]), ["play", "hard"], "Tab goes on to PLAY");
+      // The arrows belong to the hero now
+      await keyboard.press("ArrowLeft"); await keyboard.press("ArrowRight");
+      assert.deepEqual((await now()).slice(0, 2), ["play", "hard"]);
+      await page.evaluate(() => { finishRun(true); });
+      await page.getByRole("radiogroup", { name: "Difficulty of the next run" }).getByRole("radio", { name: "Hard" }).focus();
+      await keyboard.press("ArrowLeft");
+      assert.deepEqual(await now(), ["end", "normal", "normal"]);
+    },
+  },
   {
     name: "smoke:keyboard",
     async run(env) {
