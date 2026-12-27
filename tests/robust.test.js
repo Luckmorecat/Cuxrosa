@@ -376,6 +376,27 @@ module.exports = [
     },
   },
   {
+    name: "errors:no-graphics", // a browser without WebGL. The player learns what helps
+    async run(env) {
+      const refuse = () => {
+        const { getContext } = HTMLCanvasElement.prototype;
+        HTMLCanvasElement.prototype.getContext = function (type, ...more) { return type.includes("webgl") ? null : getContext.call(this, type, ...more); };
+      };
+      const spoil = () => { WebGLRenderingContext.prototype.getProgramParameter = () => false; }; // a mistake of ours, a new browser does not help
+      for (const [change, helps] of [[refuse, true], [spoil, false]]) {
+        const game = await env.open({ context: PHONE }), { page } = game;
+        await page.addInitScript(change);
+        await page.reload();
+        const text = await fatal(game);
+        assert.match(text, /Cuxrosa could not start/);
+        assert.deepEqual([/update it or try another one/, /hardware acceleration/].map((part) => part.test(text)), [helps, helps], text);
+        assert(await page.isDisabled("#btn-play"), "PLAY can be pressed");
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the message is wider than the screen");
+        await game.close();
+      }
+    },
+  },
+  {
     name: "errors:map-that-cannot-start",
     async run(env) {
       const game = await env.open(), { page } = game;

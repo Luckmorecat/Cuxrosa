@@ -299,10 +299,10 @@ module.exports = [
     },
   },
   {
-    name: "smoke:hud-buttons-have-room", // five of them, next to the slots and the boss bar
+    name: "smoke:hud-buttons-have-room", // five of them, next to the slots and the boss bar. The messages have some, too
     async run(env) {
-      for (const size of ["320x568", "344x882", "360x740", "390x844", "568x320", "667x375", "844x390", "1280x720"]) {
-        const [width, height] = size.split("x").map(Number), phone = width < 1000;
+      for (const size of ["320x568", "344x882", "360x740", "390x844", "568x320", "667x375", "844x390", "884x1104", "1024x768", "1280x720", "1440x900"]) {
+        const [width, height] = size.split("x").map(Number), phone = width < 1100;
         const { page, close } = await env.open({ frozen: true, context: { viewport: { width, height }, isMobile: phone, hasTouch: phone } });
         await page.addStyleTag({ content: "* { transition: none !important; animation: none !important; }" });
         const look = (text) => page.evaluate((text) => {
@@ -324,10 +324,46 @@ module.exports = [
           choose("autoCam", true);
           for (const id of Object.keys(WEAPONS).slice(0, 4)) G.weapons[id] = { lvl: 8 };
           for (const id of Object.keys(TOMES).slice(0, 4)) G.tomes[id] = 8;
-          G.overchargeTimer = G.magnetTimer = 10; G.finalSwarm = true; G.gold = G.kills = 888;
+          G.overchargeTimer = G.magnetTimer = 10; G.finalSwarm = true; G.timeLeft = -605; G.gold = 12345; G.kills = 2351; G.chestOpened = 40;
           __GAME__.summonMainBoss();
           updateSlotsUI(); updateHUD(120);
         });
+        // The longest messages at once. Nothing on the screen may lie on something else
+        const crossings = (cutout) => page.evaluate((cutout) => {
+          "trbl".split("").forEach((side, i) => document.documentElement.style.setProperty(`--safe-${side}`, cutout[i] + "px"));
+          const relic = Object.values(RELICS).sort((a, b) => b.desc.length - a.desc.length)[0], found = new Set();
+          showToast(relic.icon, `GOLDEN: ${relic.name}`, relic.desc);
+          $("btn-interact").textContent = "📦 OPEN CHEST (825g)"; $("btn-interact").className = "active";
+          const parts = ["#announce-banner", "#relic-toast", "#timer-box", "#wave-label", "#boss-bar-wrap", ".mini-stats", ".stat-row", ".slot-badge", ".util-btn", "#minimap",
+            "#fps-tag", "#joy-base", "#btn-jump", "#btn-slide", "#btn-interact"];
+          for (const text of ["⚡ CAPTURE 2 RUNIC ALTARS TO SHATTER SHIELD!", "☠ Lich of the Hollow Hill Defeated! FREE Golden Chest!"]) {
+            showBanner(text, "danger", 9);
+            for (const [id, most] of [["announce-banner", innerHeight <= 460 ? 32 : 56], ["relic-toast", 68]]) { // one line sideways, else two
+              if ($(id).offsetHeight > most) found.add(`#${id} has too many lines`);
+            }
+            const all = parts.flatMap((part) => [...document.querySelectorAll(part)].filter((el) => el.offsetWidth && getComputedStyle(el).opacity !== "0").map((el) => ({ part, r: el.getBoundingClientRect() })));
+            all.forEach(({ part, r }, i) => {
+              if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) found.add(`${part} leaves the screen`);
+              for (const { part: other, r: o } of all.slice(i + 1)) {
+                if (Math.min(r.right, o.right) - Math.max(r.left, o.left) > 0.5 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 0.5) found.add(`${part} on ${other}`);
+              }
+            });
+          }
+          const hidden = parts.filter((part) => ![...document.querySelectorAll(part)].some((el) => el.offsetWidth && getComputedStyle(el).opacity !== "0"));
+          $("announce-banner").classList.remove("show"); $("relic-toast").classList.remove("show"); $("btn-interact").className = "";
+          return { found: [...found], hidden };
+        }, cutout);
+        const known = { // the smallest phones have no room for everything. Messages let taps through
+          "320x568": ["#relic-toast on #btn-interact"],
+          "568x320": ["#relic-toast has too many lines", "#announce-banner on #relic-toast", "#announce-banner on .slot-badge", "#announce-banner on #joy-base"],
+        }[size] || [];
+        const cutouts = [[0, 0, 0, 0]], hidden = phone ? [] : ["#joy-base"];
+        if (size === "390x844") cutouts.push([47, 0, 34, 0]);
+        if (size === "844x390") cutouts.push([0, 47, 21, 47]);
+        for (const cutout of cutouts.reverse()) {
+          const got = await crossings(cutout);
+          assert.deepEqual(got, { found: known, hidden }, `${size}, cutout ${cutout}: ${JSON.stringify(got)}`);
+        }
         for (const text of ["LOW", "MED", "HIGH", "OWN"]) {
           const { narrow, small, ...rest } = await look(text);
           assert.deepEqual(rest, { count: 5, outside: 0, covered: [], missed: [], cut: [] }, `${size}, ${text}: ${JSON.stringify(rest)}`);
@@ -335,6 +371,7 @@ module.exports = [
         }
         const boss = await page.locator("#boss-bar-wrap").boundingBox();
         assert(boss.y + boss.height < height * 0.4, `${size}: the boss bar lies over the fight`);
+        assert(boss.width > 280 && boss.height < 50, `${size}: the boss bar is ${boss.width} x ${boss.height}, too narrow for its text`);
         if (phone) { // iPhones have only four, those can be as wide as a finger needs them on every phone
           await page.evaluate(() => { $("btn-full").hidden = true; });
           const { narrow, covered } = await look("HIGH");
@@ -349,6 +386,76 @@ module.exports = [
         });
         const { count, outside, missed, cut } = await look();
         assert.deepEqual({ count, outside, missed, cut }, { count: 5, outside: 0, missed: [], cut: [] }, `${size}, large text: ${JSON.stringify({ outside, missed, cut })}`);
+        await close();
+      }
+    },
+  },
+  {
+    name: "smoke:touch-or-keyboard", // stick and buttons for fingers, the keys on the cards for a keyboard. The player decides by using one
+    async run(env) {
+      const look = (page) => page.evaluate(() => {
+        __GAME__.triggerLevelUp();
+        const keys = document.querySelector(".upg-key").offsetWidth > 0;
+        pickUpgrade(0, true);
+        const stick = getComputedStyle($("joy-base")).opacity !== "0", large = [$("btn-jump"), $("btn-slide")].every((el) => el.offsetWidth >= 60 && el.offsetHeight >= 60);
+        return stick === large && large !== keys ? (keys ? "keyboard" : "touch") : JSON.stringify({ keys, stick, large });
+      });
+      const start = async (context) => {
+        const { page } = await env.open({ context });
+        await page.addStyleTag({ content: "* { transition: none !important; }" });
+        await quietRun(page);
+        return page;
+      };
+      const desk = await start({ viewport: { width: 1280, height: 720 } });
+      assert.equal(await look(desk), "keyboard", "a computer without touch");
+      await desk.mouse.move(200, 500); await desk.mouse.down();
+      assert.equal(await look(desk), "touch", "the mouse takes the stick, or a finger that the browser reports as a mouse");
+      await desk.mouse.up();
+      await desk.keyboard.press("KeyD");
+      assert.equal(await look(desk), "keyboard", "back to the keys");
+
+      for (const context of [PHONE, { viewport: { width: 1280, height: 720 }, hasTouch: true }]) { // the second: a laptop with a touch screen
+        const page = await start(context), where = `${context.viewport.width} wide`;
+        assert.equal(await look(page), "touch", `${where}: in doubt the buttons are there`);
+        for (const key of ["AudioVolumeUp", "Tab", "Escape"]) await page.keyboard.press(key);
+        await page.evaluate(() => setModeUI("play"));
+        assert.equal(await look(page), "touch", `${where}: keys that phones have, too`);
+        await page.keyboard.press("KeyW");
+        assert.equal(await look(page), "keyboard", `${where}: with a keyboard`);
+        // The first finger already does what it touches, although the buttons are small until then
+        await page.evaluate(() => { G.player.slideCd = 0; });
+        const f = await fingers(page);
+        await f.press(1, ...(await centre(page, "#btn-slide")));
+        assert.deepEqual(await page.evaluate(() => [inputState.slideHeld, inputState.jumpQueue > 0]), [true, false], `${where}: the first touch presses something else`);
+        await f.lift(1);
+        assert.equal(await look(page), "touch", `${where}: a finger brings the buttons back`);
+        await page.keyboard.press("Space");
+        await page.evaluate(() => setModeUI("pause"));
+        await page.tap("#btn-resume");
+        assert.equal(await look(page), "touch", `${where}: also a finger on a menu`);
+      }
+    },
+  },
+  {
+    name: "smoke:portal-pin", // it shows the way, but not to a portal that fills the picture
+    async run(env) {
+      for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+        const { page, close } = await env.open({ frozen: true, context: { viewport } });
+        const seen = await page.evaluate(() => {
+          __GAME__.start(); G.enemies = [];
+          const labels = [], write = fxCtx.fillText;
+          fxCtx.fillText = function (text, ...at) { labels.push(text); return write.call(this, text, ...at); };
+          const pin = (metres, turn, swarm = false) => {
+            G.finalSwarm = swarm;
+            G.player.x = PORTAL_X + Math.sin(PORTAL_YAW) * metres; G.player.z = PORTAL_Z + Math.cos(PORTAL_YAW) * metres;
+            G.player.y = terrainHeight(G.player.x, G.player.z);
+            camYaw = PORTAL_YAW + turn; labels.length = 0;
+            renderScene();
+            return labels.includes("PORTAL");
+          };
+          return { near: [24, 16, 8, 4].flatMap((d) => [pin(d, 0), pin(d, 0, true)]), far: pin(45, 0), behind: [80, 40, 16].flatMap((d) => [pin(d, Math.PI), pin(d, Math.PI, true)]) };
+        });
+        assert.deepEqual(seen, { near: Array(8).fill(false), far: true, behind: Array(6).fill(true) }, `${viewport.width} wide: ${JSON.stringify(seen)}`);
         await close();
       }
     },
