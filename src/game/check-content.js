@@ -21,7 +21,16 @@ function checkContent() {
     for (const def of Object.values(table)) findNamed(kind, def, "mesh", def.mesh, MODEL_BUILDERS, "model");
   }
   for (const hero of Object.values(HEROES)) findNamed("hero", hero, "weapon", hero.weapon, WEAPONS, "weapon");
-  for (const boss of Object.values(BOSS_DEFS)) if (boss.escort) findNamed("boss", boss, "escort.foe", boss.escort.foe, FOE_DEFS, "foe");
+  for (const boss of Object.values(BOSS_DEFS)) {
+    if (boss.escort) findNamed("boss", boss, "escort.foe", boss.escort.foe, FOE_DEFS, "foe");
+    boss.phases.forEach(({ below }, i) => { if (i && below >= boss.phases[i - 1].below) contentProblem("boss", boss, `"phases[${i}].below" is ${below}, but the phase before it ends at ${boss.phases[i - 1].below}: he loses hp, so the largest comes first`); });
+  }
+  for (const prop of Object.values(PROPS)) {
+    try {
+      const radius = prop.radius(1);
+      if (!isNumber(radius)) throw new Error(`it returned ${describe(radius)} instead of a number`);
+    } catch (err) { contentProblem("prop", prop, `radius() has an error: ${err.message}${lineOf(err)}`); }
+  }
   for (const shot of Object.values(SHOTS)) {
     if (shot.model) findNamed("shot", shot, "model", shot.model, MODEL_BUILDERS, "model");
     else if (!shot.look.length) contentProblem("shot", shot, `it needs a "look" or a "model", or nobody would see it`);
@@ -37,7 +46,7 @@ function reportMistake(kind, def, where, err) {
   if (kinds.includes(kind)) return;
   reported.set(def, [...kinds, kind]);
   console.error(err); // says the line
-  showNote(contentProblem(kind, def, `${where} has an error: ${err.message}`));
+  showNote(contentProblem(kind, def, `${where} has an error: ${err.message}${lineOf(err.cause || err)}`));
 }
 
 function checkMap(map) {
@@ -95,5 +104,5 @@ function checkMap(map) {
         }
       }
     }
-  } catch (err) { say(`the ground has an error: ${err.message}`); }
+  } catch (err) { say(`the ground has an error: ${err.message}${lineOf(err)}`); }
 }

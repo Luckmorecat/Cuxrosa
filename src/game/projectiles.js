@@ -5,14 +5,27 @@
 
 function addShot(pr) {
   findUsed("addShot()", pr.kind, SHOTS, "shot");
+  const { x, y, z, dmg } = pr;
+  checkNumbers("addShot", { x, y, z, dmg });
   G.projectiles.push(pr);
+}
+
+// One without a place or an end would fly on for ever, and nobody would see it. Not every kind has a `life`
+function checkShot(pr) {
+  if (Number.isFinite(pr.x + pr.y + pr.z) && !Number.isNaN(pr.life)) return;
+  const wrong = ["x", "y", "z", "life"].filter((k) => Number.isNaN(pr[k])).map((k) => `pr.${k} is NaN`);
+  throw new Error(`${wrong.join(", ")}. Does addShot() get everything that update() uses?`);
 }
 
 function updateProjectiles(dt) {
   for (let i = G.projectiles.length - 1; i >= 0; i--) {
     const pr = G.projectiles[i], shot = SHOTS[pr.kind];
     let gone = true;
-    try { gone = shot.update(pr, dt); } catch (err) { reportMistake("shot", shot, "update()", err); }
+    try {
+      const over = shot.update(pr, dt);
+      if (!over) checkShot(pr);
+      gone = over;
+    } catch (err) { reportMistake("shot", shot, "update()", err); }
     if (gone) G.projectiles.splice(i, 1);
   }
 }
@@ -35,6 +48,7 @@ function touchesFoe(pr, reach) {
 }
 // Damages every foe in the circle and pushes it away from the middle
 function hurtFoesAround(x, z, r, dmg, knock, airborne) {
+  checkNumbers("hurtFoesAround", { x, z, r, dmg });
   for (let j = 0; j < G.enemies.length; j++) {
     const e = G.enemies[j];
     if (!e.dead && Math.hypot(e.x - x, e.z - z) <= r + e.radius) damageEnemy(e, dmg, e.x - x, e.z - z, knock, airborne);

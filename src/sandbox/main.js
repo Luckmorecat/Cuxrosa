@@ -18,7 +18,8 @@
     read: (v) => { const n = Number(v); need(v !== "" && n >= min && n <= max, `a number from ${min} to ${max}`); return n; },
     write: (v) => String(Math.round(v * 1000) / 1000),
   });
-  const oneOf = (list) => ({ read: (v) => { need(list().includes(v), `one of: ${list().join(", ")}`); return v; }, write: String });
+  const oneOf = (list, hint = "") => ({ read: (v) => { need(list().includes(v), `one of: ${list().join(", ")}${hint}`); return v; }, write: String });
+  const LISTED = ". Is its file listed in src/manifest.js?";
   const ids = (table) => () => Object.keys(table);
   // One of the values of a graphics option. In the address on and off are 1 and 0, as everywhere
   function valueOf(values) {
@@ -33,13 +34,13 @@
     view: { ...oneOf(() => Object.keys(views.TITLES)), keep: true }, // see views.js
     // Choices of a scene
     foes: { ...number(0, 200), restage: true },
-    mix: { read: (v) => v.split(",").map((id) => oneOf(ids(FOE_DEFS)).read(id)), write: (v) => v.join(","), restage: true }, // foe ids
+    mix: { read: (v) => v.split(",").map((id) => oneOf(ids(FOE_DEFS), LISTED).read(id)), write: (v) => v.join(","), restage: true }, // foe ids
     phase: { ...number(1, 9), restage: true },
     shield: { ...flag(), restage: true },
     show: { ...oneOf(() => ["weapons", ...Object.keys(WEAPONS), ...Object.keys(SCENES.effects.stations), ...Object.keys(SCENES["effects-short"].stations)]), restage: true },
     // The run
-    hero: { ...oneOf(ids(HEROES)), restage: true, keep: true },
-    map: { ...oneOf(ids(MAPS)), restage: true, keep: true },
+    hero: { ...oneOf(ids(HEROES), LISTED), restage: true, keep: true },
+    map: { ...oneOf(ids(MAPS), LISTED), restage: true, keep: true },
     seed: { ...number(0, 4294967295), restage: true, keep: true },
     time: { ...number(0, 3600), restage: true }, // seconds that are played at top speed first
     // Controls
@@ -53,7 +54,7 @@
     model: {
       read(v) {
         const m = viewer.find(v);
-        need(m, `one of: ${viewer.MODELS.map((x) => viewer.nameOf(x)).join(", ")}`);
+        need(m, `one of: ${viewer.MODELS.map((x) => viewer.nameOf(x)).join(", ")}${LISTED}`);
         return viewer.nameOf(m);
       },
       write: String, restage: true,
@@ -432,7 +433,11 @@
 
   function open() {
     const { given, problems } = readAddress();
-    stage({ scene: "lineup", ...given });
+    try { stage({ scene: "lineup", ...given }); } catch (err) {
+      console.error(err);
+      showFatal("This scene could not be opened", describeError(err));
+      return;
+    }
     if (o.play) Sandbox.panel.makeWay();
     Sandbox.panel.openTab(o.scene === "model" ? "models" : "scenes");
     for (const text of problems) Sandbox.panel.problem("Address: " + text);

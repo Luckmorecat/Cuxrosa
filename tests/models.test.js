@@ -62,27 +62,24 @@ async function open(env) {
 }
 const show = (rows) => { if (process.env.SHOW) console.log(rows.map((row) => "        " + (Array.isArray(row) ? row.map((v) => typeof v === "number" ? +v.toFixed(3) : v).join("  ") : row)).join("\n")); };
 
-/* Triangles that a model may have. A foe is there up to a hundred times, a boss once */
-const MOST = { hero: 1090, foe: 700, boss: 1260, prop: 300, other: 300, bossPortal: 720 };
-
 module.exports = [
   {
     name: "models:limits",
     async run(env) {
       const { page } = await open(env);
-      const rows = await page.evaluate(() => Object.entries(MODEL_BUILDERS).map(([name, { def }]) => {
-        const kind = Object.entries({ hero: HEROES, foe: FOE_DEFS, boss: BOSS_DEFS, prop: PROPS }).find(([, table]) => table[def.id] === def), rig = models[name];
-        return [name, kind ? kind[0] : "other", rig.tris, rig.parts.length, new Set(rig.parts.map((p) => p.mesh)).size];
-      }));
+      // The limits are in MODEL_LIMITS in definitions.js. Above them each picture takes too much time
+      const rows = await page.evaluate(() => Object.keys(MODEL_BUILDERS).map((name) => [name, models[name].tris, models[name].parts.length, tooMuchOf(models[name])]));
       show(rows);
       // Eyes and paint are not drawn a second time for the outline
       const twice = await page.evaluate(() => fighters().map((def) => [def.id, models[def.mesh].parts.reduce((sum, { mesh }) => sum + mesh.lined, 0) / models[def.mesh].parts.reduce((sum, { mesh }) => sum + mesh.count, 0)]));
-      for (const [id, share] of twice) assert(share > 0.5 && share < 0.98, `${id}: ${(share * 100).toFixed(0)}% of the triangles have an outline`);
-      for (const [name, kind, tris, parts, meshes] of rows) {
-        const most = MOST[name] || MOST[kind];
-        assert(tris <= most, `${name} has ${tris} triangles, but a ${kind} may have ${most}`);
-        assert(parts <= 10 && meshes <= 8, `${name} has ${parts} parts with ${meshes} different shapes: each costs time in every picture`);
-      }
+      for (const [id, share] of twice) assert(share > 0.5 && (share < 0.98 || share === 1), `${id}: ${(share * 100).toFixed(0)}% of the triangles have an outline`); // all: it has no eyes and no paint
+      assert(twice.filter(([, share]) => share < 0.98).length > 6, "eyes and paint have an outline");
+      for (const [,,, much] of rows) assert(!much, much);
+      const wrong = await page.evaluate(() => {
+        const rig = (kind, tris, parts, shapes, name = "x") => tooMuchOf({ name, def: Object.values(kind)[0], tris, parts: Array.from({ length: parts }, (_, i) => ({ mesh: Math.min(i, shapes - 1) })) });
+        return [rig(FOE_DEFS, 700, 10, 8), rig(FOE_DEFS, 701, 1, 1), rig(HEROES, 1090, 11, 8), rig(PROPS, 301, 9, 9), rig([{}], 720, 1, 1, "bossPortal")];
+      });
+      assert.deepEqual(wrong, ["", 'the model "x" has 701 triangles, but a foe may have 700', 'the model "x" has 11 parts, but 10 is the most', 'the model "x" has 301 triangles, but a prop may have 300, and 9 different shapes of parts, but 8 is the most', ""]);
       return `${rows.length} models`;
     },
   },
@@ -110,7 +107,7 @@ module.exports = [
         return out;
       });
       show(rows);
-      for (const [name, share, where] of rows) assert(share < 0.004, `${name}: ${(share * 100).toFixed(1)}% of it is the back of triangles (${where})`);
+      for (const [name, share, where] of rows) assert(share < 0.004, `${name}: ${(share * 100).toFixed(1)}% of it is the back of triangles (${where}). Is a tube or a turned shape open there?`);
     },
   },
   {
@@ -125,7 +122,7 @@ module.exports = [
         return out;
       });
       show(rows);
-      for (const [a, b, share] of rows) assert(share < 0.72, `${a} and ${b} look the same from far away: they share ${(share * 100).toFixed(0)}% of their shape`);
+      for (const [a, b, share] of rows) assert(share < 0.72, `${a} and ${b} look the same from far away: they share ${(share * 100).toFixed(0)}% of their shape, 72% is too much`);
     },
   },
   {
@@ -182,7 +179,7 @@ module.exports = [
         return out;
       });
       show(rows);
-      for (const [name, what, share] of rows) assert(share > 0.2, `${name} ${what}: only ${(share * 100).toFixed(0)}% of its shape differs from a walk`);
+      for (const [name, what, share] of rows) assert(share > 0.2, `${name} ${what}: only ${(share * 100).toFixed(0)}% of its shape differs from a walk, it takes more than 20%`);
       for (const who of ["golem", "boar", "king"]) assert(rows.some(([name, what]) => name === who && what === "before a charge"), who);
     },
   },
@@ -193,9 +190,13 @@ module.exports = [
       const { page } = await open(env);
       const rows = await page.evaluate(() => {
         document.getElementById("hud").style.display = "none";
-        for (const [id, stone] of [["flat-grass", 0], ["flat-stone", 1]]) {
-          const valley = MAPS["sunlit-valley"];
-          defineMap({ ...valley, id, height: () => 0, groundColor: () => valley.groundColor(0, 0, 0, 1), path: { ...valley.path, amount: () => stone }, rock: undefined, portal: { x: 0, z: -60, arena: 10 } });
+        // The grass and the path of each map, with the foes that it names. One that no map names is looked at on the first
+        const grounds = [], maps = Object.values(MAPS), names = (map) => [...map.waves.flatMap((w) => Object.keys(w.foes)), ...map.miniBosses.map((m) => m.boss), map.mainBoss];
+        for (const map of maps) for (const [ground, stone] of [["grass", 0], ["stone", 1]]) {
+          if (stone && !map.path) continue;
+          const id = `flat-${ground} of ${map.id}`, others = maps.filter((other) => other !== map).flatMap(names);
+          defineMap({ ...map, id, height: () => 0, groundColor: () => map.groundColor(0, 0, 0, 1), path: map.path && { ...map.path, amount: () => stone }, rock: undefined, portal: { x: 0, z: -map.radius * 0.8, arena: 10 } });
+          grounds.push([id, (def) => HEROES[def.id] === def || names(map).includes(def.id) || (map === maps[0] && !others.includes(def.id))]);
         }
         // Differences between colours as people see them: CIE L*a*b*
         const light = Float64Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
@@ -215,13 +216,13 @@ module.exports = [
           return px;
         };
         const out = [];
-        const list = [
-          ...fighters().map((def) => [def.mesh, def.scale || 1, def.hover ? def.hover.height : 0, { speed: 1, phase: 1 }]),
+        const things = (isThere) => [
+          ...fighters().filter(isThere).map((def) => [def.mesh, def.scale || 1, def.hover ? def.hover.height : 0, { speed: 1, phase: 1 }]),
           ...Object.values(PICKUPS).map(({ mesh, size }) => [mesh, size * 1.5, 0.8, null]), ["arrow", 1.5, 0.8, null], ["banana", 1.5, 0.8, null],
         ];
-        for (const ground of ["grass", "stone"]) {
-          useMap(MAPS["flat-" + ground]);
-          for (const theme of ["day", "swarm", "boss"]) for (const thing of list) {
+        for (const [ground, isThere] of grounds) {
+          useMap(MAPS[ground]);
+          for (const theme of ["day", "swarm", "boss"]) for (const thing of things(isThere)) {
             const empty = shot([], theme, 0);
             let far = 0, all = 0, sum = 0;
             const alone = Array.from({ length: 5 }, () => thing), seen = shot(alone, theme, 0), white = shot(alone, theme, 0.9); // in five directions
@@ -237,7 +238,7 @@ module.exports = [
         return out;
       });
       show(rows);
-      for (const [name, where, mean, share] of rows) assert(mean > 35 && share > 0.78, `${name} (${where}): it differs from the ground by ${mean.toFixed(0)}, and ${(share * 100).toFixed(0)}% of it can be seen well`);
+      for (const [name, where, mean, share] of rows) assert(mean > 35 && share > 0.78, `${name} (${where}): it differs from the ground by ${mean.toFixed(0)}, and ${(share * 100).toFixed(0)}% of it can be seen well. It takes 35, and 78%`);
       return `the weakest: ${rows.reduce((a, b) => b[2] < a[2] ? b : a).slice(0, 3).map((v) => typeof v === "number" ? v.toFixed(0) : v).join(", ")}`;
     },
   },
@@ -415,7 +416,7 @@ module.exports = [
         return Object.values(BOSS_DEFS).map((def) => [def.id, lowest([0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2].map((attack) => lowest(heights(cornersOf(def.mesh, { touch: true, attack }, def.scale), def.radius + 0.5)))), hero]);
       });
       show([["boss", "lowest over the hero", "height of the hero"], ...rows]);
-      for (const [id, low, hero] of rows) assert(low < hero, `${id}: his blow stays ${low.toFixed(2)} m above the ground, the hero is ${hero.toFixed(2)} m high`);
+      for (const [id, low, hero] of rows) assert(low < hero, low === 99 ? `${id}: with s.attack and s.touch no part of him gets over the hero, half a metre in front of his radius` : `${id}: his blow stays ${low.toFixed(2)} m above the ground, the hero is ${hero.toFixed(2)} m high`);
     },
   },
   {
@@ -452,13 +453,18 @@ module.exports = [
       const { page } = await open(env);
       const out = await page.evaluate(() => {
         const drawn = {}, draw = drawModel;
-        __T.begin(3);
-        drawModel = (rig) => { drawn[rig.name] = (drawn[rig.name] || 0) + 1; };
-        try { renderScene(); } finally { drawModel = draw; }
-        return Object.values(PROP_MODELS).flat().map((name) => [name, drawn[name] || 0]);
+        // On every map that has props. A prop that no map uses cannot be there
+        const maps = Object.values(MAPS).filter((map) => map.props.length);
+        for (const { id } of maps) {
+          __T.begin(3);
+          startRun({ map: id });
+          drawModel = (rig) => { drawn[rig.name] = (drawn[rig.name] || 0) + 1; };
+          try { renderScene(); } finally { drawModel = draw; }
+        }
+        return [...new Set(maps.flatMap((map) => map.props.map(({ prop }) => prop)))].flatMap((id) => PROP_MODELS[id]).map((name) => [name, drawn[name] || 0]);
       });
       show(out);
-      for (const [name, count] of out) assert(count > 3, `"${name}" is there ${count} times`);
+      for (const [name, count] of out) assert(count > 3, `"${name}" is there ${count} times, a map should have more than 3 of each kind`);
     },
   },
   {

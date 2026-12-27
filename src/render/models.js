@@ -9,8 +9,10 @@ function buildAllModels(engine) {
   for (const name in MODEL_BUILDERS) {
     const { model, def } = MODEL_BUILDERS[name];
     try { M[name] = buildModel(name, model, baked, def); } catch (err) {
-      throw new Error(`The model "${name}" has an error${err.part ? ` in its part "${err.part}"` : ""}: ${err.message}`, { cause: err });
+      throw new Error(`The model "${name}" has an error${err.part ? ` in its part "${err.part}"` : ""}: ${err.message}${lineOf(err)}`, { cause: err });
     }
+    const much = tooMuchOf(M[name]);
+    if (much) console.warn(`${contentFiles.get(def)}: ${much}`); // it works, but not on every phone
   }
   const meshes = engine.loadModels(baked);
   for (const name in M) for (const part of M[name].parts) part.mesh = meshes[part.mesh];
@@ -20,6 +22,16 @@ function buildAllModels(engine) {
   M._totalAssetTris = triangles + M.terrain.count / 3;
   fitToModels(M);
   return M;
+}
+// Says what about a model is above MODEL_LIMITS, or nothing
+function tooMuchOf({ name, def, tris, parts }) {
+  const tables = { hero: HEROES, foe: FOE_DEFS, boss: BOSS_DEFS, prop: PROPS }, kind = Object.keys(tables).find((k) => tables[k][def.id] === def) || "other";
+  const { triangles, parts: mostParts, shapes: mostShapes } = MODEL_LIMITS, most = triangles[name] || triangles[kind], shapes = new Set(parts.map((p) => p.mesh)).size;
+  const much = [];
+  if (tris > most) much.push(`${tris} triangles, but a ${kind} may have ${most}`);
+  if (parts.length > mostParts) much.push(`${parts.length} parts, but ${mostParts} is the most`);
+  if (shapes > mostShapes) much.push(`${shapes} different shapes of parts, but ${mostShapes} is the most`);
+  return much.length ? `the model "${name}" has ${much.join(", and ")}` : "";
 }
 // What goes with the size of a body: the place of health bar, crown and damage numbers, and the dome of a boss
 function fitToModels(M) {
@@ -73,7 +85,7 @@ function buildModel(name, model, baked, def = null) {
   const reaches = ({ corners }) => { for (const p of corners) rig.reach = Math.max(rig.reach, Math.hypot(p[0], p[1] - rig.middle, p[2])); };
   reaches(attached); reaches(standing);
   // The poses that reach far. What needs a real foe for them is as large as when it stands
-  if (rig.pose) for (const far of [{ soon: 1 }, { windup: 1 }, { attack: 1 }, { attack: 0.5 }, { open: 0.4 }]) try {
+  if (rig.pose) for (const far of [{ soon: 1 }, { windup: 1 }, { attack: 1 }, { attack: 0.5 }, { open: 0.4 }, { fallen: 1 }]) try {
     for (const id in rig.poses) rig.poses[id].reset();
     rig.pose(rig.poses, { ...STANDING, memory: {}, ...far });
     reaches(measure(rig, baked));

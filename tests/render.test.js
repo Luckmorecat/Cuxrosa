@@ -617,14 +617,14 @@ module.exports = [
               many = Math.max(many, glassy); last = px;
             }
             Object.assign(GLASS, { solid, thin });
-            list.push({ name: `${def.id}, outlines: ${outline}`, outline, most, share, many, first, calls: calls.size });
+            list.push({ name: `${def.id}, outlines: ${outline}`, outline, most, share, many, all: 2 * models[def.mesh].parts.length, first, calls: calls.size });
           }
         }
         return list;
       });
       if (process.env.SHOW) console.log(out);
-      for (const { name, outline, most, share, many, first, calls } of out) {
-        assert(many > 8 && first > 0.21, `${name}: ${many} of its parts became glass, the first at ${first}`);
+      for (const { name, outline, most, share, many, all, first, calls } of out) {
+        assert(many >= Math.min(9, all) && first > 0.21, `${name}: ${many} of its parts became glass, the first at ${first}`);
         // Thin outlines get wider pixel by pixel. Everything else changes little by little
         if (outline === "off") assert(share < 0.004, `${name}: ${(share * 100).toFixed(2)}% of the picture jump`); else assert(most <= 10, `${name}: a pixel jumps by ${most} of 255`);
         if (outline !== "off") assert.equal(calls, 1, `${name}: glass changes the number of draw calls`);
@@ -1031,7 +1031,7 @@ module.exports = [
           return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
         };
         const far = (px, i, qx, j) => { const a = lab(px[i], px[i + 1], px[i + 2]), b = lab(qx[j], qx[j + 1], qx[j + 2]); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
-        const valley = MAPS["sunlit-valley"], GROUNDS = { grass: [0, 0], path: [1, 0], rock: [0, 1] };
+        const GROUNDS = { grass: [0, 0], path: [1, 0], rock: [0, 1] };
         const HAZARDS = {
           meteor: { kind: "meteor", r: 4.5, life: 1, maxLife: 1.25 }, lane: { kind: "lane", ang: 0.5, len: 14, width: 2.4, life: 0.7, maxLife: 0.72 },
           shockwave: { kind: "shockwave", r: 5, maxR: 24, speed: 14, life: 1.2 },
@@ -1041,11 +1041,14 @@ module.exports = [
           for (const bend of [true, false]) {
             __GAME__.setQuality(q);
             setUse({ heightTexture: bend });
-            for (const [ground, [path, rock]] of Object.entries(GROUNDS)) {
-              useMap({ ...valley, path: { ...valley.path, amount: () => path }, rock: { ...valley.rock, amount: () => rock } });
+            // The ground of each map, all of it grass, path or rock
+            for (const map of Object.values(MAPS)) for (const [ground, [path, rock]] of Object.entries(GROUNDS)) {
+              if (ground !== "grass" && !map[ground]) continue;
+              const only = { ...map, path: map.path && { ...map.path, amount: () => path }, rock: map.rock && { ...map.rock, amount: () => rock } };
+              useMap(only);
               for (const light of ["day", "swarm", "boss"]) {
                 __T.begin(6);
-                useMap({ ...valley, path: { ...valley.path, amount: () => path }, rock: { ...valley.rock, amount: () => rock } });
+                useMap(only);
                 Object.assign(G, { props: [], pots: [], chests: [], shrines: [], weapons: {}, finalSwarm: light !== "day", mainBossSummoned: light === "boss", spawnTimer: 1e6 });
                 camYaw = 0.2; camPitch = 0.75; camDist = 17.5;
                 const none = shot();
@@ -1077,7 +1080,7 @@ module.exports = [
                   const low = (v) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.05)];
                   let covered = 0;
                   for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - none[i]) + Math.abs(px[i + 1] - none[i + 1]) + Math.abs(px[i + 2] - none[i + 2]) > 12) covered++;
-                  list.push({ where: `${q}/${bend ? "bent" : "flat"}/${ground}/${light}/${kind}`, fill: low(inside), edge: low(edge), n: [inside.length, edge.length], covered });
+                  list.push({ where: `${q}/${bend ? "bent" : "flat"}/${ground}/${light}/${kind}/${map.id}`, fill: low(inside), edge: low(edge), n: [inside.length, edge.length], covered });
                 }
               }
             }
@@ -1085,7 +1088,7 @@ module.exports = [
         }
         return list;
       }, QUALITIES);
-      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(36)} fill ${x.fill.toFixed(0)} edge ${x.edge.toFixed(0)} ${x.n} ${x.covered}`).join("\n"));
+      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} fill ${x.fill.toFixed(0)} edge ${x.edge.toFixed(0)} ${x.n} ${x.covered}`).join("\n"));
       // Measured as CIE76. 20 is a difference that nobody overlooks, black and white are 100 apart
       for (const { where, fill, edge, n } of out) {
         assert(n[0] > 30 && n[1] > 20, `${where}: too few points in the picture (${n})`);

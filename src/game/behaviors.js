@@ -26,13 +26,14 @@ function keepDistance(e, dt, aim, options) {
    One object describes the attack and goes to both functions. */
 const CHARGE_OPTIONS = {
   windup: POSITIVE,               // seconds of warning
-  len: POSITIVE, width: POSITIVE, // of the red lane
+  len: POSITIVE, width: POSITIVE, // of the red lane. len: at least as far as it runs, which is speed * time
   drag: NUMBER,                   // slows it down while it winds up, 0.8 = 20% per tick
   speed: POSITIVE, time: POSITIVE,
   rest: NUMBER,                   // seconds until the next attack
 };
 function startCharge(e, aim, charge, windup = charge.windup) {
   checkOptions("startCharge", charge, CHARGE_OPTIONS);
+  if (charge.len < charge.speed * charge.time) throw new Error(`startCharge(): "len" is ${charge.len}, but it runs ${(charge.speed * charge.time).toFixed(1)} metres (speed * time). It would hurt where no lane has warned`);
   e.state = "windup"; e.stateTimer = e.windupTime = windup;
   e.chargeDx = aim.nx; e.chargeDz = aim.nz;
   addHazard({

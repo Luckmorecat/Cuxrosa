@@ -81,7 +81,8 @@
         const alive = ["hero", "foe", "boss"].includes(m.kind), poses = viewer.poses(m);
         return [
           section(null, el("p", { className: "sbx-fact" },
-            el("b", {}, m.name), ` ${Math.round(m.info.tris)} triangles, ${m.height.toFixed(1)} high`, el("span", { id: "sbx-drawn" }))),
+            el("b", {}, m.name), ` ${Math.round(m.info.tris)} triangles, ${m.height.toFixed(1)} high`, el("span", { id: "sbx-drawn" })),
+            m.info.much && el("p", { className: "sbx-error", textContent: `Too much: ${m.info.much}` })),
           alive && section("Animation",
             pick(poses.map((id) => [id, viewer.POSES[id].title]), poses.includes(o().pose) ? o().pose : "idle",
               (pose) => Sandbox.set({ pose })),

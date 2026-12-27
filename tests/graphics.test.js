@@ -36,7 +36,8 @@ module.exports = [
           } else __GAME__.setQuality(kind);
           return [__T.runTrace(name).parts.map((p) => [p.name, p.sim.map, p.sim.hash]), n];
         }, [name, kind]);
-        assert.deepEqual(parts, golden(name), `${name}: the run is another one`);
+        const wanted = golden(name), other = parts.filter((part, i) => JSON.stringify(part) !== JSON.stringify(wanted[i])).map(([part]) => part);
+        assert(!other.length && parts.length === wanted.length, `${name}: the run is another one than the recorded one, in: ${other.join(", ")}. If trace:${name} fails, too, look there first`);
         changes += n;
         await close();
       }
@@ -63,7 +64,7 @@ module.exports = [
         const hero = putHero, SCENES = {
           ground: () => { only(); putHero = () => {}; },
           things: () => { only("props", "pots", "chests"); putHero = () => {}; },
-          figures: () => { only("enemies"); G.enemies.length = 12; putHero = hero; },
+          figures: () => { only("enemies"); G.enemies = G.enemies.filter((e) => ["goblin", "archer", "golem"].includes(e.type)).slice(0, 12); putHero = hero; }, // the same whatever is added to the game
           effects: () => { only(); putHero = () => {}; playEffect("explosion", G.player.x, G.player.y + 1, G.player.z, { size: 3 }); passEffects(0.1); },
         };
         let triangles = 0; // of models, in one picture

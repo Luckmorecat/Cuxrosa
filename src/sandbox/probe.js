@@ -93,7 +93,8 @@
       const quality = QUALITIES[engine.quality] ? engine.quality : base, { values } = QUALITIES[quality], now = engine.graphics;
       return { quality, ...Object.fromEntries(Object.keys(values).map((id) => [id, now[id] === values[id] ? undefined : now[id]])) };
     },
-    // Size, triangles and names of the parts of a model as it is defined, without outline, shadow and other additions
-    model: (name) => ({ tris: models[name].tris, min: models[name].min, max: models[name].max, parts: models[name].parts.map((p) => p.name) }),
+    // Size, triangles and names of the parts of a model as it is defined, without outline, shadow and other additions. much: a
+    // text if it is above the limits
+    model: (name) => ({ tris: models[name].tris, much: tooMuchOf(models[name]), min: models[name].min, max: models[name].max, parts: models[name].parts.map((p) => p.name) }),
   };
 }

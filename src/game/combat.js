@@ -30,6 +30,7 @@ function rollPlayerDamage(base, isAirborne) {
 
 function damageEnemy(e, rawDmg, kx, kz, knockPow, isAirborne) {
   if (e.dead) return;
+  if (!isNumber(rawDmg)) throw new Error(`damageEnemy(): the damage must be a number, but it is ${describe(rawDmg)}`); // nothing could kill this foe any more
   if (e.shielded) {
     addFloat(e.x, e.y + e.hTop + 0.8, e.z, "SHIELDED", "#7dd3fc", false);
     if (e.isMainBoss) hitShield(e, G.player.x, G.player.z);

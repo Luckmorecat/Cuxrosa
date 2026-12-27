@@ -213,9 +213,12 @@ module.exports = [
           Sandbox.set({ model: "test-cactus", scene: "model" });
           [...document.querySelectorAll("#sbx-panel nav button")][1].click();
           out.viewer = ["Testa", "Test Slime", "Test cactus"].filter((n) => !names().includes(n));
+          MODEL_LIMITS.triangles.prop = 5; // the viewer says when a model is too large
+          Sandbox.set({ model: "test-slime" }); Sandbox.set({ model: "test-cactus" });
+          out.much = document.querySelector("#sbx-body .sbx-error").textContent;
           return out;
         });
-        assert.deepStrictEqual(found, { hero: "test-hero", map: "test-island", foes: ["test-slime"], mix: true, viewer: [] });
+        assert.deepStrictEqual(found, { hero: "test-hero", map: "test-island", foes: ["test-slime"], mix: true, viewer: [], much: 'Too much: the model "test-cactus" has 24 triangles, but a prop may have 5' });
         // However many kinds there are, a crowd has all of them
         const missing = await page.evaluate(() => {
           while (Object.keys(FOE_DEFS).length < 9) { const id = "more-" + Object.keys(FOE_DEFS).length; FOE_DEFS[id] = { ...FOE_DEFS["test-slime"], id }; }
@@ -254,7 +257,7 @@ module.exports = [
     async run(env) {
       const mistakes = {
         "foes=900": "foes=900 must be a number from 0 to 200", "nonsense=1": 'unknown option "nonsense"',
-        "quality=ultra": "quality=ultra must be one of", "model=nobody": "model=nobody must be one of",
+        "quality=ultra": "quality=ultra must be one of", "model=nobody": /model=nobody must be one of.*Is its file listed in src\/manifest\.js\?/,
       };
       const { page } = await openSandbox(env, "?scene=crowd&" + Object.keys(mistakes).join("&"), { context });
       await page.evaluate(() => showNote("This foe has an error")); // mistakes in content files take the same way

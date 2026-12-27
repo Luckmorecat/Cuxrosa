@@ -2,7 +2,9 @@
 
 /* What the game is made of. Every hero, foe, boss, map, prop and weapon is one define...() call in a file below
    src/content, and its behaviour travels with it as functions. To add one: create the file, add one line to
-   src/manifest.js. The formats below are the reference; fields with a default are optional.
+   src/manifest.js. The formats below are the reference; fields with a default are optional. docs/adding-content.md goes the
+   whole way with a short example of each kind. What usual numbers are, one sees best in the files that are there: sir-bonk.js,
+   goblin.js (runs), archer.js (shoots), golem.js (charges), king.js (a boss with phases), sunlit-valley.js.
 
    - Start the file with "use strict" and wrap its own constants and functions in { }. All files share one scope: a
      helper called face() outside of { } would replace the game's face() for everybody. The loader reports that.
@@ -21,9 +23,8 @@ const SHOTS = {};
 const HAZARDS = {};
 
 /* ---------- Models ----------
-   A model stands on y = 0 and faces +Z. Its left hand is at +X. A foe may have 700 triangles, and everybody 10 parts of 8
-   different shapes: there can be a hundred foes at once. The test models:limits has all limits and checks them. There are two
-   ways to write a model.
+   A model stands on y = 0 and faces +Z. Its left hand is at +X. How large it may be: MODEL_LIMITS below. There are two ways to
+   write a model.
 
    1. A function that adds shapes to a MeshBuilder, see render/mesh-builder.js. That is all it takes: the outline, the soft
       shading and a swaying walk come by themselves.
@@ -97,7 +98,7 @@ const HAZARDS = {};
         airborne rising sliding               true or false
         flip                after a jump in the air, 1 down to 0
         landed              after a jump, 1 down to 0
-        fallen              goes up to 1 when he has lost: he falls, and lies there
+        fallen              goes up to 1 when he has lost: he falls, and lies there. At 1 no part may be higher than 1 metre
        only of chests, shrines and altars:
         open                how far a chest is open
         used                true when its blessing is gone
@@ -106,6 +107,12 @@ const HAZARDS = {};
                             Chests, shrines, altars and foes that vanish share one, so it is of no use to them
         e                   the foe or hero itself, to be read only. null when the game measures how high the model is
       A mistake in pose() is shown on screen, and the model stands still. */
+// Triangles, by kind. Foes are the cheapest, because there can be a hundred at once. The model viewer of the sandbox shows what a
+// model has, and what is too much in red. The test models:limits checks it
+const MODEL_LIMITS = {
+  triangles: { hero: 1090, foe: 700, boss: 1260, prop: 300, other: 300, bossPortal: 720 },
+  parts: 10, shapes: 8,      // for everybody. Parts with `same` share a shape
+};
 const PART_FORMAT = {
   build: [FUNCTION],         // build(mb) adds the shapes. (0, 0, 0) is the point around which the part turns
   same: [TEXT],              // instead of build: the shapes of that part above, for the other leg. It costs nothing extra
@@ -202,8 +209,9 @@ const defineHero = (def) => registerWithModel("hero", HEROES, HERO_FORMAT, def);
      atkCd atkStep stateTimer    timers and counters, free to use. Nobody else counts them down: e.atkCd -= dt. It starts at 1.2 to 2.4
                  (a boss: firstAttack)
      state       "chase" at first. runCharge() uses "windup" and "charge" with stateTimer (windupTime: how long the
-                 wind-up lasts), a main boss also has "shielded" and "stunned", see holdStill()
-     phase       of a main boss, 1, 2, ...
+                 wind-up lasts), a main boss also has "shielded" and "stunned"
+     phase       of a main boss, 1, 2, ... Its update() starts with if (holdStill(e, dt)) return; or it would walk and attack
+                 while its shield is up and while it is stunned
      bob         a number that grows by 4.5 per second, for swaying: Math.sin(e.bob)
      flash       seconds that it still lights up
    Fields of your own start undefined, so give them a first value: e.fuse = (e.fuse ?? 2) - dt. */
@@ -240,9 +248,10 @@ const BOSS_FORMAT = {
   // Main bosses only:
   shortName: [TEXT],         // on the summon button and the end screen
   pin: [TEXT, "BOSS"],       // on the arrow that points to it when it is off screen
-  // Phase 1, 2, ... each end at `below` (share of hp): the shield goes up until that many altars are captured.
+  // Phase 1, 2, ... each end at `below` (share of hp): the shield goes up until that many altars are captured. The last phase
+  // has no end but its death, so two phases are one entry: [{ below: 0.5, altars: 2 }]
   // mark: where the HP bar shows it, if not exactly there.
-  phases: [listOf(group({ below: NUMBER, altars: POSITIVE, mark: [NUMBER] })), []],
+  phases: [listOf(group({ below: SHARE, altars: POSITIVE, mark: [NUMBER] })), []],
   shield: [group({ y: NUMBER, r: POSITIVE, h: POSITIVE })], // dome around it; by default it fits the model
   escort: [group({ foe: TEXT, max: POSITIVE, every: POSITIVE })], // foes that keep coming during the fight
 };
@@ -254,14 +263,14 @@ function defineBoss(def) {
 }
 
 /* ---------- Maps ----------
-   The arena is a circle around x = 0, z = 0. Times called `at` are what the countdown shows, in seconds. checkMap() in
-   check-content.js makes sure that a map can be played to the end. */
+   The arena is a circle around x = 0, z = 0. Times called `at` are what the countdown shows, in seconds; `until` and `after`
+   are seconds since the start. checkMap() in check-content.js makes sure that a map can be played to the end. */
 const SCATTER = {
   count: NUMBER,
   dist: RANGE,               // from the middle of the arena
   even: [FLAG, true],        // spread evenly over the area; false puts more of them near the middle
   clear: NUMBER,             // free space it needs around it
-  tries: [POSITIVE, 400],    // give up after this many places that were not free
+  tries: [POSITIVE, 400],    // give up after this many places that were not free, so there may be fewer than `count`
 };
 /* Light and colours. Only `sky` has to be given, the rest fits a sunny day. What `swarm` and `boss` leave out they take from
    `day`. The game changes softly from one to the next. */
@@ -303,7 +312,9 @@ const MAP_FORMAT = {
   props: [listOf(group({ prop: TEXT, scale: RANGE, ...SCATTER })), []],    // trees, rocks: placed in this order
   pots: group(SCATTER),
   chests: group(SCATTER),
-  waves: listOf(group({ until: [UNTIL, Infinity], foes: tableOf(NUMBER) })), // until this second: foe id -> weight. Earliest first
+  // Which foes come, until so many seconds have passed: foe id -> how often, compared with the others. The earliest first; the
+  // last one goes on to the end
+  waves: listOf(group({ until: [UNTIL, Infinity], foes: tableOf(NUMBER) })),
   spawnEvery: group({ start: POSITIVE, end: POSITIVE, finalSwarm: POSITIVE }), // seconds between foes, shrinking from start to end
   elites: group({ after: NUMBER, chance: NUMBER }),
   swarms: [listOf(group({ at: NUMBER, foes: POSITIVE, text: TEXT, time: [POSITIVE, 2] })), []], // in the order they come. text: banner, time: how long it shows
@@ -322,7 +333,7 @@ const defineMap = (def) => register("map", MAPS, MAP_FORMAT, def);
 const PROP_FORMAT = {
   id: TEXT, ...BODY,
   others: [listOf(MODEL), []], // more models of it, so that a forest is not made of copies. Its place decides how one looks
-  radius: FUNCTION,
+  radius: FUNCTION,          // radius(scale) -> metres
 };
 const PROP_MODELS = {}; // id -> names of all its models
 function defineProp(def) {
@@ -333,8 +344,14 @@ function defineProp(def) {
 }
 
 /* ---------- Weapons ----------
-   fire(w, shot) runs when the cooldown is over: w is the player's own copy (w.lvl ...), shot = { p, count, dmg,
-   airborne }. Return false if there was nothing to shoot at, the weapon then tries again a moment later. */
+   fire(w, shot) runs when the cooldown is over, with this weapon as `this`: this.range, this.speed. Return false if there was
+   nothing to shoot at, the weapon then tries again a moment later. Every weapon can turn up on the upgrade cards by itself.
+     shot   { p, count, dmg, airborne }: the hero, how many shots, damage of each, and whether he is in the air (pass that on)
+     w      what the upgrades have made of it: w.lvl, w.sizeMult ... dmg has them already. For a size there is
+            weaponSize(w, this.splash), for the way to look for foes findNearestEnemy(x, z, this.range * G.stats.sizeMult),
+            which is null if nobody is near
+   addShot() needs { kind, fromPlayer: true, x, y, z, dmg, life } and what the update() of the shot uses: vx and vz for flyOn(),
+   a radius, airborne. A whole weapon is in content/weapons/firestaff.js. */
 const WEAPON_FORMAT = {
   id: TEXT, name: TEXT, icon: TEXT,
   desc: TEXT,                // {hero} stands for the hero's name
@@ -409,7 +426,8 @@ function defineEffect(def) {
 
 /* ---------- Shots ----------
    Everything that flies. `look` is a list of rows as above, `model` a model, or both. A foe shoots with shoot() and its
-   friends from game/behaviors.js, a weapon with addShot().
+   friends from game/behaviors.js, a weapon with addShot(), see "Weapons". The building blocks for update(pr, dt), flyOn(),
+   touchesFoe() and hurtFoesAround(), are in game/projectiles.js.
 
    Example: a foe that shoots green embers needs no new kind, only a colour. Dark rim and white core stay, so that it is
    still seen as danger:

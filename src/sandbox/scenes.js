@@ -422,7 +422,7 @@ function makeScenes(begin) {
       stage() {
         const k = put(bossArena(8, 9, 18), PORTAL_X - 1, PORTAL_Z + 9);
         weapon("firestaff", 2); weapon("banana");
-        k.phase = 3; k.hp = k.maxHp * 0.25; k.atkCd = 5;
+        k.phase = k.def.phases.length + 1; k.hp = k.maxHp * 0.25; k.atkCd = 5;
         const flat = (x, z) => ({ x, y: ground(x, z) + 0.15, z });
         G.hazards.push({ kind: "shockwave", ...flat(k.x, k.z), r: 9, maxR: 34, speed: 13, dmg: 0, hit: true, life: 2 });
         G.hazards.push({ kind: "lane", ...flat(k.x, k.z), ang: 0.7, len: 26, width: 4.5, life: 0.5, maxLife: 0.62 });

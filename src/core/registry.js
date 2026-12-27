@@ -14,6 +14,12 @@ function contentProblem(kind, def, text) {
   return message;
 }
 
+// Where in a file below src/content a mistake was made, as the end of a message. Nothing if the browser does not tell
+function lineOf(err) {
+  const found = /src\/content\/(?:[^\s?:)]*\/)?([^\s?:)/]+\.js)[^\s:)]*:(\d+)/.exec(String(err && err.stack));
+  return found ? ` (${found[1]}, line ${found[2]})` : "";
+}
+
 /* ---------- Types ----------
    A type has a name for messages and a check(value, path, say) that reports what is wrong through say(). `convert`
    turns a right value into the form that the game works with. */

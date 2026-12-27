@@ -33,8 +33,10 @@ const shield = { age: 9, hit: 0, rest: 0, toX: 0, toZ: 1 }; // rest: seconds unt
      count           for the rows with `share`: how many sparks there are in all
      toX, toZ        the way that sparks fly, for the rows with a `spread`
      speed, life     factors for all rows */
-const NO_OPTIONS = {};
-function playEffect(id, x, y, z, { size = 1, color = DARK, bright = color, count = 1, toX = 0, toZ = 0, speed = 1, life = 1 } = NO_OPTIONS) {
+const NO_OPTIONS = {}, EFFECT_OPTIONS = ["size", "color", "bright", "count", "toX", "toZ", "speed", "life"];
+function playEffect(id, x, y, z, options = NO_OPTIONS) {
+  let { size = 1, color = DARK, bright = color, count = 1, toX = 0, toZ = 0, speed = 1, life = 1 } = options;
+  for (const k in options) if (!EFFECT_OPTIONS.includes(k)) throw new Error(`playEffect(): unknown option "${k}" (known: ${EFFECT_OPTIONS.join(", ")})`);
   const effect = findUsed("playEffect()", id, EFFECTS, "effect"), times = (particles.started.get(effect) || 0) + 1;
   if (times > effect.most) return; // a hundred hits at once are not a hundred times as pretty
   particles.started.set(effect, times);

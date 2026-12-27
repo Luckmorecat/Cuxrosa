@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const { serve, chooseGraphics } = require("./lib/game.js");
 const { withCopy, addTestContent } = require("./lib/copy.js");
-const { fingerprint, versionsIn } = require("./version.js");
+const { fingerprint, versionsIn, unlisted } = require("./version.js");
 
 const frozen = { frozen: true };
 // Opens a page that is expected to complain, and returns what it says.
@@ -29,6 +29,16 @@ module.exports = [
       const versions = versionsIn(env.game), want = fingerprint(path.dirname(env.game));
       assert(versions.length >= 2 && versions.every((v) => v === want),
         `css/ or src/ changed, but the version in index.html did not (it is ${versions.join(", ")}, not ${want}).\nRun this, otherwise browsers mix old and new files after the release:\n  node tests/version.js`);
+    },
+  },
+  {
+    name: "load:every-file-is-listed", // a forgotten line in the manifest is not a mistake that the game can see
+    async run(env) {
+      assert.deepEqual(unlisted(path.dirname(env.game)), [], "these files are not in src/manifest.js, so nothing loads them");
+      await withCopy(env.game, async (copy) => {
+        copy.edit("src/manifest.js", '  "src/content/foes/goblin.js",\n', "");
+        assert.deepEqual(unlisted(copy.dir), ["src/content/foes/goblin.js"]);
+      });
     },
   },
   {
@@ -79,7 +89,7 @@ module.exports = [
         ["forgotten in the manifest", replace("src/manifest.js", '  "src/content/foes/golem.js",\n', ""), /unknown foe "golem".*listed in src\/manifest\.js/s],
         ["syntax error", replace("src/content/foes/goblin.js", "defineFoe({", "defineFoe({{"), /src\/content\/foes\/goblin\.js has an error/],
         ["misspelled field", replace("src/content/foes/goblin.js", "speed: 8.4", "sped: 8.4"), /src\/content\/foes\/goblin\.js: foe "goblin": unknown field "sped", did you mean "speed"/],
-        ["broken model", replace("src/content/foes/archer.js", "build(mb) {", 'build(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error in its part "body": undefined is not a colour/],
+        ["broken model", replace("src/content/foes/archer.js", "build(mb) {", 'build(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error in its part "body": undefined is not a colour.*Is a number missing before it.* \(archer\.js, line \d+\)/],
         ["mistake in an effect", replace("src/content/effects.js", 'kind: "star", count: 3, size: [0.4', 'kind: "stra", count: 3, size: [0.4'), /src\/content\/effects\.js: effect "hit": "rows\[0\]\.kind" must be .* but it is "stra"/],
         ["mistake in a shot", replace("src/content/shots.js", 'hurts: "hero", model: "arrow"', 'hurst: "hero", model: "arrow"'), /src\/content\/shots\.js: shot "arrow": unknown field "hurst", did you mean "hurts"/],
         ["function that hides one of the game", replace("src/content/foes/goblin.js", '"use strict";', '"use strict";\nfunction killEnemy() {}'), /goblin\.js replaces the function killEnemy\(\) of src\/game\/combat\.js/],
@@ -129,13 +139,17 @@ module.exports = [
         ["foe", { color: "#12345" }, /"color" must be a colour/],
         ["foe", { hp: "32" }, /"hp" must be a number above 0, but it is "32"/],
         ["foe", { mesh: "nothing", model: undefined }, /"mesh" names an unknown model "nothing"/],
+        ["boss", { phases: [{ below: 0.3, altars: 1 }, { below: 0.6, altars: 1 }] }, /"phases\[1\]\.below" is 0\.6, but the phase before it ends at 0\.3/],
+        ["boss", { phases: [{ below: 50, altars: 1 }] }, /"phases\[0\]\.below" must be a number from 0 to 1, but it is 50/],
+        ["prop", { others: [], radius: () => undefined }, /radius\(\) has an error: it returned undefined instead of a number/],
+        ["prop", { others: [], radius: () => nothing.at.all }, /radius\(\) has an error: nothing is not defined/],
       ];
       for (const [kind, change, want] of cases) {
         const source = Object.entries(change).map(([k, v]) => `${k}: ${typeof v !== "function" ? JSON.stringify(v) : ["path", "rock"].includes(k) ? `(${v})()` : v}`).join(", ");
         const said = await page.evaluate(`(() => {
           contentProblems.length = 0;
-          const [table, define, good] = "${kind}" === "map" ? [MAPS, defineMap, "sunlit-valley"] : [FOE_DEFS, defineFoe, "goblin"];
-          define({ ...table[good], id: "bad", mesh: ${kind === "map" ? "undefined" : '"goblin"'}, model: undefined, ${source} });
+          const [table, define, good] = { map: [MAPS, defineMap, "sunlit-valley"], foe: [FOE_DEFS, defineFoe, "goblin"], boss: [BOSS_DEFS, defineBoss, "king"], prop: [PROPS, defineProp, "rock"] }["${kind}"];
+          define({ ...table[good], id: "bad", mesh: ${kind === "map" ? "undefined" : 'table[good].mesh'}, model: undefined, ${source} });
           if (!contentProblems.length) checkContent();
           delete table.bad;
           return contentProblems.splice(0).join("\\n");
@@ -277,6 +291,8 @@ module.exports = [
         "chase(e, dt, aim);": /e\.vx is NaN, e\.vz is NaN\. Is an argument or a field missing/,
         "e.stateTimer -= e.fuse;": /e\.stateTimer is NaN/,
         "keepDistance(e, dt, aim, { near: 5, far: 9, back: 1, circel: 2, circle: 1, grip: 4 });": /keepDistance\(\): unknown field "circel"/,
+        "startCharge(e, aim, { windup: 1, len: 9, width: 2, drag: 0.8, speed: 20, time: 0.5, rest: 1 });": /startCharge\(\): "len" is 9, but it runs 10\.0 metres/,
+        "damageEnemy(e, e.power, 0, 0, 0, false);": /damageEnemy\(\): the damage must be a number, but it is undefined/,
         "startCharge(e, aim, { windUp: 1, len: 9, width: 2, drag: 0.8, speed: 9, time: 1, rest: 1 });": /startCharge\(\): unknown field "windUp", did you mean "windup"/,
         "shockwave(e, { maxR: 9, speed: 9, dmg: 1, life: 1, dealy: 1 });": /shockwave\(\): unknown field "dealy", did you mean "delay"/,
         "meteors(2, { spred: 5, r: 2, life: 1, dmg: 1 });": /meteors\(\): unknown field "spred", did you mean "spread"/,
@@ -333,8 +349,8 @@ module.exports = [
         addTestContent(copy); // one file, one line
         const { page } = await env.open({ ...frozen, game: copy.page });
         const out = await page.evaluate(() => {
-          const run = (seconds) => {
-            for (let i = 0; i < seconds * 60 && appMode !== "end"; i++) {
+          const run = (seconds, done = () => false) => { // at most so long
+            for (let i = 0; i < seconds * 60 && appMode !== "end" && !done(); i++) {
               if (appMode === "upgrade") pickUpgrade(0, true);
               G.player.hp = G.stats.maxHp;
               if (i % 90 === 0) __T.jump();
@@ -342,11 +358,12 @@ module.exports = [
               if (altar) __T.steer(altar.x - G.player.x, altar.z - G.player.z); else __T.steer(Math.cos(i * 0.013), Math.sin(i * 0.013));
               stepGameplay(1 / 60);
               __T.now += 1000 / 60;
-              for (const e of G.enemies) { seen.add(e.type); if (e.type === "test-slime") top = Math.max(top, e.y - terrainHeight(e.x, e.z)); }
+              for (const e of G.enemies) { seen.add(e.type); if (e.type === "test-slime") top = Math.max(top, e.y - terrainHeight(e.x, e.z)); if (e.state !== "chase") did.add(`${e.type} ${e.state}`); }
+              for (const { kind } of [...G.projectiles, ...G.hazards]) if (/^(test|meteor)/.test(kind)) did.add(kind);
               if (i % 60 === 0) { updateHUD(60); renderScene(); }
             }
           };
-          const seen = new Set();
+          const seen = new Set(), did = new Set();
           let top = 0;
           __T.begin(5);
           startRun({ hero: "test-hero", map: "test-island" });
@@ -363,18 +380,27 @@ module.exports = [
           G.player.x = -30; G.player.z = 0;
           summonMainBoss();
           const pulled = Math.round(Math.hypot(G.player.x - PORTAL_X, G.player.z - PORTAL_Z)), inside = G.player.x < PORTAL_X;
-          const king = G.enemies.find((e) => e.isMainBoss), front = king.x < PORTAL_X;
-          __GAME__.damageBossToPhase(2);
-          run(30);
-          const phase = king.phase, shielded = king.shielded;
+          const idol = G.enemies.find((e) => e.isMainBoss), front = idol.x < PORTAL_X, phases = [];
+          for (const phase of [2, 3]) {
+            __GAME__.damageBossToPhase(phase);
+            phases.push([idol.phase, idol.shielded, G.altars.length]);
+            run(40, () => !idol.shielded);
+            phases.push([idol.phase, idol.shielded, G.altars.length]);
+          }
+          run(8);
+          const escort = G.enemies.filter((e) => e.type === "test-slimelet").length;
           __GAME__.killBoss();
-          return { start, seen: [...seen].sort().join(), hopped: top > 1.4, parts, pulled, inside, front, phase, shielded, mode: appMode, end: document.getElementById("end-sub").textContent };
+          return {
+            start, seen: [...seen].sort().join(), did: [...did].sort(), hopped: top > 1.4, parts, pulled, inside, front, phases, escort: escort > 0 && escort <= 4,
+            mode: appMode, end: document.getElementById("end-sub").textContent, notes: document.querySelectorAll(".content-note").length,
+          };
         });
         assert.deepEqual(out, {
           start: ["test-hero", "test-island", -14, "firestaff", "Testa — Lady of the Bench"],
-          seen: "boar,goblin,king,test-slime,test-slimelet", hopped: true, parts: "test-slimelet,test-slimelet",
-          pulled: 18, inside: true, front: true, phase: 2, shielded: false,
-          mode: "end", end: "You vanquished The Obsidian King and saved Test Island!",
+          seen: "goblin,test-crab,test-idol,test-slime,test-slimelet,test-wisp", hopped: true, parts: "test-slimelet,test-slimelet",
+          did: ["meteor", "test-crab charge", "test-crab windup", "test-idol shielded", "test-idol stunned", "test-puddle", "test-spit"],
+          pulled: 18, inside: true, front: true, phases: [[2, true, 1], [2, false, 0], [3, true, 2], [3, false, 0]], escort: true,
+          mode: "end", end: "You vanquished The Test Idol and saved Test Island!", notes: 0,
         });
       });
     },

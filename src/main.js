@@ -143,14 +143,17 @@ window.__GAME__ = {
   damageBossToPhase: (phase) => {
     const b = G && G.enemies.find(e => e.isMainBoss && !e.dead);
     if (!b) return;
+    const end = b.def.phases[phase - 2]; // of the phase before
+    if (!end) return;
     b.shielded = false;
-    if (phase === 2) { b.phase = 1; damageEnemy(b, b.maxHp * 0.4, 0, 0, 0, false); }
-    else if (phase === 3) { b.phase = 2; b.hp = b.maxHp * 0.5; damageEnemy(b, b.maxHp * 0.25, 0, 0, 0, false); }
+    b.phase = phase - 1;
+    b.hp = Math.min(b.hp, b.maxHp * (end.below + 0.2));
+    damageEnemy(b, b.maxHp * (phase === 2 ? 0.4 : 0.25), 0, 0, 0, false);
   },
   clearAltars: () => { if (G && G.altars.length) { G.altars.forEach(a => a.done = true); finishBossAltars(); } },
   killBoss: () => {
     const b = G && G.enemies.find(e => e.isMainBoss && !e.dead);
-    if (b) { b.shielded = false; b.phase = 3; damageEnemy(b, 99999, 0, 0, 0, false); }
+    if (b) { b.shielded = false; b.phase = b.def.phases.length + 1; damageEnemy(b, 99999, 0, 0, 0, false); }
   },
 };
 

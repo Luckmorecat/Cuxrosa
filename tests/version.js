@@ -25,10 +25,17 @@ function fingerprint(root) {
 // The versions that a page asks for, one per css or script address; undefined where there is none.
 const versionsIn = (page) => [...fs.readFileSync(page, "utf8").matchAll(ADDRESS)].map((m) => m[2]);
 
-module.exports = { fingerprint, versionsIn };
+// Scripts that src/manifest.js does not name: nothing loads them.
+function unlisted(root) {
+  const manifest = fs.readFileSync(path.join(root, "src/manifest.js"), "utf8");
+  return filesIn(path.join(root, "src")).map((f) => path.relative(root, f).split(path.sep).join("/")).filter((f) => f.endsWith(".js") && f !== "src/manifest.js" && !manifest.includes(`"${f}"`));
+}
+
+module.exports = { fingerprint, versionsIn, unlisted };
 
 if (require.main === module) {
   const root = path.join(__dirname, ".."), page = path.join(root, "index.html"), version = fingerprint(root);
   fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace(ADDRESS, `$1?v=${version}"`));
   console.log(`index.html: version ${version}`);
+  for (const f of unlisted(root)) console.log(`${f} is not in src/manifest.js, so nothing loads it`);
 }

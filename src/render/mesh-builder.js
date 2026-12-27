@@ -11,7 +11,7 @@
 
    What looks good from far away: a large head and large hands, two or three colours that differ from each other, nothing smaller
    than 0.08 metres, and weapons held away from the body. The shapes may run into each other, that gives lines for free. Most of
-   them cost 20 to 80 triangles, and the model viewer of the sandbox shows the sum: a foe should stay below 700.
+   them cost 20 to 80 triangles, and the model viewer of the sandbox shows the sum. The most are MODEL_LIMITS in game/definitions.js.
 
    Rounding, soft shading and the dark outline come by themselves. mb.style({ ... }) changes them for the shapes that follow;
    what it does not name is back to normal, so mb.style({}) ends it: */

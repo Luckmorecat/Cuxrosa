@@ -2,7 +2,7 @@
 
 /* Numbers, angles, colours and 4x4 matrices. */
 function hexToRgb(hex) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${describe(hex)} is not a colour like "#3f6212" or [r, g, b]`);
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${describe(hex)} is not a colour like "#3f6212" or [r, g, b]${typeof hex === "string" ? "" : ". Is a number missing before it, or one too many?"}`);
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }

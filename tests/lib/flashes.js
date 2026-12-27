@@ -139,7 +139,10 @@
     "mostly banana": { weapons: ["banana"], lvl: 7, tomes: { quantity: 5, haste: 4, size: 3 }, over: true, foes: 60, tough: true, most: 4 },
     "mostly firestaff": { weapons: ["firestaff"], lvl: 7, tomes: { quantity: 5, haste: 4, size: 3 }, over: true, foes: 60, tough: true, most: 4 },
   };
-  window.flashFights = { builds: Object.keys(BUILDS), limits: Object.fromEntries(Object.entries(BUILDS).map(([name, b]) => [name, b.most || 3])), places: ["swarm", "boss", "day"] };
+  // A weapon that no build above has gets one of its own
+  const unknown = Object.keys(WEAPONS).filter((id) => !Object.values(BUILDS).some((b) => b.weapons.includes(id))).map((id) => [`mostly ${id}`, { ...BUILDS["mostly firestaff"], weapons: [id] }]);
+  Object.assign(BUILDS, Object.fromEntries(unknown));
+  window.flashFights = { added: unknown.map(([name]) => name), builds: Object.keys(BUILDS), limits: Object.fromEntries(Object.entries(BUILDS).map(([name, b]) => [name, b.most || 3])), places: ["swarm", "boss", "day"] };
   window.measureFight = (name, place, level, { steps = 180, seed = 9, weapons } = {}) => {
     const build = { ...BUILDS[name], ...(weapons && { weapons }) }, better = RARITIES[1];
     engine.look = { ...engine.look, effects: level };

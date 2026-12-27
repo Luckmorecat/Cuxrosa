@@ -491,7 +491,8 @@ module.exports = [
     name: "effects:calm-one-weapon", slow: true, // the same for builds that put everything into one weapon
     async run(env) {
       const { page } = await openFlashes((o) => env.open(o), "desktop"), said = [];
-      for (const [build, place, level] of [["large bananas", "day", 2], ["mostly banana", "swarm", 0], ["mostly firestaff", "swarm", 2]]) {
+      const added = await page.evaluate(() => flashFights.added); // new weapons
+      for (const [build, place, level] of [["large bananas", "day", 2], ["mostly banana", "swarm", 0], ["mostly firestaff", "swarm", 2], ...added.flatMap((name) => [[name, "swarm", 2], [name, "day", 2]])]) {
         const { light, whole, most } = await page.evaluate(([build, place, level]) => ({ ...measureFight(build, place, level), most: flashFights.limits[build] }), [build, place, level]);
         assert(light <= most && whole <= 3, `${build}, ${place}, level ${level}: ${light} flashes in a second, the light of a whole window changes ${whole} times`);
         said.push(light);
@@ -680,6 +681,10 @@ module.exports = [
         foe("no-effect", (e) => playEffect("explosoin", e.x, e.y, e.z));
         foe("no-hazard", (e) => addHazard({ ...at, kind: "acid" }));
         foe("no-shot", (e) => addShot({ ...at, kind: "arow" }));
+        foe("no-option", (e) => playEffect("hit", e.x, e.y, e.z, { sise: 2 }));
+        foe("no-damage", (e) => addShot({ ...at, kind: "arrow", dmg: undefined }));
+        defineShot({ id: "no-end", hurts: "foes", look: [{ kind: "flame", size: 1 }], update: (pr, dt) => flyOn(pr, dt, 1) });
+        addShot({ ...at, kind: "no-end", life: undefined });
         foe("own-shot", (e, dt, aim) => shoot(e, 1, 0, { kind: "fireball", from: 1, speed: 1, dmg: 1, life: 1, r: 1 }));
         foe("odd-colour", (e, dt, aim) => shoot(e, 1, 0, { kind: "ember", color: "green", from: 1, speed: 1, dmg: 1, life: 1, r: 1 }));
         defineShot({ id: "bad-shot", hurts: "hero", look: [{ kind: "shot", size: 1 }], update(pr) { pr.nothing.x = 1; } });
@@ -692,6 +697,7 @@ module.exports = [
       const wanted = [
         /foe "no-effect": update\(\) has an error: playEffect\(\): there is no effect "explosoin", did you mean "explosion"/, /foe "no-hazard": .*there is no hazard "acid" \(known: shockwave/,
         /foe "no-shot": .*there is no shot "arow", did you mean "arrow"/, /foe "own-shot": .*"kind" must be "arrow" or "ember".*but it is "fireball"/, /foe "odd-colour": .*"color" must be a colour/,
+        /foe "no-option": .*playEffect\(\): unknown option "sise" \(known: size, /, /foe "no-damage": .*addShot\(\): "dmg" must be a number, but it is undefined/, /shot "no-end": .*pr\.life is NaN\./,
         /shot "bad-shot": update\(\) has an error/, /hazard "bad-hazard": update\(\) has an error/,
       ];
       for (const want of wanted) assert.equal(notes.said.filter((n) => want.test(n)).length, 1, `${want}: ${notes.said.join("\n")}`);
