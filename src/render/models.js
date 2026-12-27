@@ -48,7 +48,7 @@ function fitToModels(M) {
      pose, poses     the function of the model, and what it gets: name of a part -> its Pose, and `whole`
      tris, min, max  triangles, and extent of the parts as they are attached
      top             its height when it stands there in its pose
-     high            [x, z, half its width, half its depth] of what is higher than a step: the gate without its base
+     high            { midX, midZ, halfX, halfZ }: middle and half the size of what is higher than a step: the gate without its base
      middle, reach } for the ball around it that decides whether it is in sight */
 function buildModel(name, model, baked, def = null) {
   const simple = typeof model === "function";
@@ -99,7 +99,7 @@ const STEP = 1; // metres
 function extentAbove(height, { corners }) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, y, z] of corners) if (y >= height) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  return [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2];
+  return { midX: (x0 + x1) / 2, midZ: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 };
 }
 // Its corners and extent as its parts are now
 function measure(rig, baked) {
@@ -244,12 +244,14 @@ function stateOfHero(p) {
   s.turn = last.turn;
   s.flip = fading(last.flip, FLIP_TIME); s.landed = fading(last.landed, LANDING_TIME);
   s.stunned = s.shielded = s.slowed = false;
-  const lost = p.hp <= 0 && !G.mainBossDefeated;
-  if (!lost) last.fell = -1; else if (last.fell < 0) last.fell = fxTime;
-  s.fallen = lost ? 1 - fading(last.fell, FALLING_TIME) : 0;
-  s.hurt = lost ? 0 : Math.min(1, p.flash * 6);
+  if (!hasLost(p)) last.fell = -1; else if (last.fell < 0) last.fell = fxTime;
+  s.fallen = fallenShare(p);
+  s.hurt = hasLost(p) ? 0 : Math.min(1, p.flash * 6);
   return s;
 }
+const hasLost = (p) => p.hp <= 0 && !G.mainBossDefeated;
+// 0 to 1: how far he has fallen over, since the first picture in which he has lost
+function fallenShare(p) { const last = lastSteps.get(p); return last && last.fell >= 0 && hasLost(p) ? 1 - fading(last.fell, FALLING_TIME) : 0; }
 
 /* A pose function may go from one pose to the next at once: here each foe gets there softly, within about a tenth of a second.
    Parts that hang loosely take longer, so ears and capes come after the body. */
@@ -306,14 +308,16 @@ function multiplyRows(o, a, b) {
 }
 
 /* ---------- Drawing ----------
-   place(...), then drawModel(...). The first says where, the second what and how. */
-const target = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, spin: 0 };
+   place(...), then drawModel(...). The first says where, the second what and how. lift() between them is for what hops all the
+   time. That is only drawn: whether it hides the hero goes by restY, or it would be more and less like glass with every hop. */
+const target = { x: 0, y: 0, restY: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, spin: 0 };
 // spin: turns it around its own upright axis, however it leans
 function place(x, y, z, rx, ry, rz, sx, sy = sx, sz = sx, spin = 0) {
-  target.x = x; target.y = y; target.z = z;
+  target.x = x; target.y = target.restY = y; target.z = z;
   target.rx = rx; target.ry = ry; target.rz = rz;
   target.sx = sx; target.sy = sy; target.sz = sz; target.spin = spin;
 }
+function lift(by) { target.y += by; }
 
 // Is any of the model in sight at that place? Before anything is worked out: most things are behind the camera
 function modelInSight(rig) {

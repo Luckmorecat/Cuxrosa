@@ -742,17 +742,20 @@ module.exports = [
     name: "render:danger-behind-what-hides-the-hero", // warnings on the ground and enemy shots can be told through it
     async run(env) {
       const { page } = await open(env, { frozen: true, context: { viewport: { width: 844, height: 390 } } });
-      const out = await page.evaluate((PRESETS) => PRESETS.flatMap((q) => [false, true].flatMap((boss) => ["portal", "tree", "altar"].map((what) => {
+      const out = await page.evaluate((PRESETS) => PRESETS.flatMap((q) => [false, true].flatMap((boss) => ["portal", "tree", "altar", "pillar"].map((what) => {
         useGraphics(QUALITIES[q].values);
         const p = emptyMap(), change = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
         if (boss) Object.assign(G, { mainBossSummoned: true, finalSwarm: true });
         if (what === "portal") { p.x = PORTAL_X; p.z = PORTAL_Z - 5; p.y = terrainHeight(p.x, p.z); }
+        // He is in the gate, seen from the side: the shots are nearer to the camera than its middle, but behind the pillar
+        if (what === "pillar") { p.x = PORTAL_X; p.z = PORTAL_Z; p.y = terrainHeight(p.x, p.z); camYaw = Math.PI / 2; }
         const at = { x: p.x, z: p.z + 3.5, y: terrainHeight(p.x, p.z + 3.5) };
         if (what === "tree") G.props = [{ kind: "tree", ...at, r: 1.2, sc: 1.2, ry: 1 }];
         if (what === "altar") G.altars = [{ ...at, r: 4, progress: 1, done: true }]; // a used one, without its own marks
         renderScene(); lighting.run = null;
         const lane = { kind: "lane", x: p.x - 1, z: p.z + 6, y: p.y, ang: Math.PI + 0.1, len: 14, width: 2.4, life: 0.5, maxLife: 0.72 };
-        const shots = (what === "altar" ? [0.1] : [-1.4, 1.1]).flatMap((x) => ["arrow", "ember"].map((kind, i) => ({ kind, fromPlayer: false, x: p.x + x, y: p.y + 0.9 + i * 1.1, z: p.z + 0.6, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 })));
+        const enemyShot = (kind, x, y, z) => ({ kind, fromPlayer: false, x: p.x + x, y: p.y + y, z: p.z + z, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 });
+        const shots = what === "pillar" ? [-1.2, 0, 1.2].map((z) => enemyShot("ember", 0.6, 1.4, z)) : (what === "altar" ? [0.1] : [-1.4, 1.1]).flatMap((x) => [enemyShot("arrow", x, 0.9, 0.6), enemyShot("ember", x, 2, 0.6)]);
         const picture = (danger) => { G.hazards = danger === "lane" ? [lane] : []; G.projectiles = danger === "shots" ? shots : []; return shot(); };
         const places = [putPlaces, putPortalSwirl], free = (danger) => { putPlaces = putPortalSwirl = () => {}; try { return picture(danger); } finally { [putPlaces, putPortalSwirl] = places; } };
         return { where: `${what}, ${q}, ${boss ? "boss" : "day"}`, tell: ["lane", "shots"].map((danger) => {
@@ -762,7 +765,17 @@ module.exports = [
           return [danger, under, told / under];
         }) };
       }))), QUALITIES);
-      if (process.env.SHOW) for (const { where, tell } of out) console.log(where, tell.join(" "));
+      // An orb between two trees, in front of one that is only just beginning to be like glass
+      const between = await page.evaluate(() => {
+        const p = emptyMap(), tree = (x, z) => ({ kind: "tree", x: p.x + x, z: p.z + z, y: terrainHeight(p.x + x, p.z + z), r: 1.2, sc: 1.1, ry: 1 });
+        camPitch = 0.3; G.props = [tree(4.5, 2), tree(-0.6, 9)];
+        const orb = { kind: "ember", fromPlayer: false, x: p.x + 4.6, y: p.y + 1.6, z: p.z + 4.6, vx: 0, vy: 0, vz: -9, r: 0.65, life: 1, dmg: 1 };
+        const size = () => { const [without, withIt] = [[], [orb]].map((list) => { G.projectiles = list; return shot(); }); return differ(without, withIt, 20); };
+        const now = size(), hiding = engine.sortedFloats.filter((v, i) => i % INSTANCE_WORDS === 14 && i < engine.stats.instances * INSTANCE_WORDS && v < 1).length;
+        return { hiding, share: now / unaware(size) };
+      });
+      if (process.env.SHOW) { for (const { where, tell } of out) console.log(where, tell.join(" ")); console.log("between two trees", between); }
+      assert(between.hiding > 1 && between.share > 0.95, `only ${(between.share * 100).toFixed(0)}% of an orb between two trees can be seen, ${between.hiding} parts are like glass`);
       for (const { where, tell } of out) for (const [danger, under, told] of tell) assert(under > 100 && told > 0.75, `${where}: ${(told * 100).toFixed(0)}% of ${under} pixels tell of the ${danger} behind it`);
       return `at least ${(Math.min(...out.flatMap(({ tell }) => tell.map((t) => t[2]))) * 100).toFixed(0)}% of what it covers`;
     },
@@ -803,6 +816,10 @@ module.exports = [
         }
         { const p = emptyMap(); G.pots = [{ x: p.x, y: p.y, z: p.z + 2.5, alive: true, r: 0.9 }]; renderScene(); where.pot = how(models.clayPot); }
         { const p = emptyMap(); spawnFoe("goblin", p.x, p.z + 1.6); renderScene(); where.goblin = how(models.goblin); }
+        { // He dies high in the air, and a tree is before the place where his body comes down
+          const p = emptyMap(); G.props = [tree(p.x, p.z + 2.6)]; p.y += 7; p.hp = 0;
+          where["before one who falls"] = [0, 1].map((seconds) => { passFxTime(seconds); renderScene(); return all(); }).join();
+        }
 
         // He runs along behind a row of trees and then behind the portal. How solid is each thing from picture to picture?
         const paths = {}, solidOf = (rig) => { const batch = rig.parts[0].mesh.id * PASSES + HIDING; return engine.batchSize[batch] ? engine.sortedFloats[engine.batchFrom[batch] * INSTANCE_WORDS + 14] : 1; };
@@ -825,11 +842,31 @@ module.exports = [
         const shaken = new Set();
         { const p = emptyMap(); G.props = [tree(p.x + 4.2, p.z + 3)]; for (let i = 0; i < 9; i++) { shakeAmt = i && 1.5; renderScene(); shaken.add(Math.min(...PROP_MODELS.tree.map((n) => solidOf(models[n])))); } shakeAmt = 0; }
 
+        // What hops before him does not pulse. Of several like glass the furthest comes first, in whatever order they are put
+        const hops = {}, real = solidity;
+        for (const what of ["golden chest", "foe"]) {
+          const p = emptyMap(), seen = new Set(), at = { x: p.x, z: p.z + (what === "foe" ? 5 : 2.3) }; at.y = terrainHeight(at.x, at.z);
+          if (what === "foe") { spawnFoe("goblin", at.x, at.z); const e = G.enemies[0]; Object.assign(e, at, { yaw: Math.PI, atkCd: 99, scale: 1.75, def: { ...e.def, waddle: 0.4 } }); came.set(e, -1); }
+          else G.chests = [{ ...at, free: true, opened: false, ry: 0, bob: 0 }];
+          const rig = models[what === "foe" ? "goblin" : "goldenChest"], heights = new Set();
+          solidity = (r, isFoe) => { const v = real(r, isFoe); if (r === rig) { seen.add(v); heights.add(target.y); } return v; };
+          for (let bob = 0; bob < 3; bob += 0.3) { (G.enemies[0] || G.chests[0]).bob = bob; renderScene(); }
+          solidity = real; hops[what] = { seen: [...seen], heights: heights.size };
+        }
+        // A long thin wall that stands across the line: both its ends are far away from that
+        const p = emptyMap(), rig = { reach: 7, high: { midX: 0, midZ: 0, halfX: 6, halfZ: 0.2 }, min: [-6, 0, -0.2], max: [6, 5, 0.2] };
+        renderScene(); place(p.x, p.y, p.z + 7, 0, Math.PI / 4, 0, 1);
+        const wall = solidity(rig), order = [];
+        { const p = emptyMap(), kind = (t) => Math.floor(chance(t.x * 0.37 + t.z) * PROP_MODELS.tree.length);
+          G.props = [5, 2, 8, 3.5, 6.5].map((z) => { const t = tree(p.x, p.z + z); while (kind(t) !== 0) t.x += 0.001; return t; }); renderScene();
+          const batch = models[PROP_MODELS.tree[0]].parts[0].mesh.id * PASSES + HIDING;
+          for (let i = 0; i < engine.batchSize[batch]; i++) order.push(engine.sortedFloats[(engine.batchFrom[batch] + i) * INSTANCE_WORDS + 11] - p.z); }
+
         // Nobody moves, only the glass gets thinner. A beam, and shots in front of the tree and behind it, stay as they are
         const jumps = {}, calls = {};
         for (const q of PRESETS) {
           useGraphics(QUALITIES[q].values);
-          const p = emptyMap(), real = solidity;
+          const p = emptyMap();
           G.props = [tree(p.x, p.z + 4)];
           G.altars = [{ x: p.x + 1.5, z: p.z + 6, y: terrainHeight(p.x + 1.5, p.z + 6), r: 4, progress: 0, done: false }];
           G.projectiles = ["ember", "arrow"].flatMap((kind, i) => [1, 7].map((away) => ({ kind, fromPlayer: false, x: p.x + 0.8 - i * 1.6, y: p.y + 1, z: p.z + away, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 })));
@@ -843,19 +880,23 @@ module.exports = [
           }
           solidity = real; jumps[q] = most; calls[q] = [Math.min(...calls[q]), Math.max(...calls[q])];
         }
-        return { where, paths, shaken: [...shaken], jumps, calls };
+        return { where, paths, shaken: [...shaken], hops, wall, order, jumps, calls };
       }, QUALITIES);
-      const { where, paths, shaken, jumps, calls } = out;
+      const { where, paths, shaken, hops, wall, order, jumps, calls } = out;
       if (process.env.SHOW) console.log(JSON.stringify(out));
-      assert.deepEqual(where, { before: "HIDING", beside: "LINED", behind: "LINED", "near the camera, beside": "LINED", "portal behind him": "LINED", swirl: "0,1", "swirl beside him": "LINED,HIDING,1,0", pot: "LINED", goblin: "LINED" });
+      assert.deepEqual(where, { before: "HIDING", beside: "LINED", behind: "LINED", "near the camera, beside": "LINED", "portal behind him": "LINED", swirl: "0,1", "swirl beside him": "LINED,HIDING,1,0", pot: "LINED", goblin: "LINED", "before one who falls": "LINED,HIDING" });
       for (const name in paths) {
         const { most, turns, least } = paths[name];
         assert(least < 0.3 && turns === 2, `${name}: it has to become glass once and solid again, but changes ${turns} times, down to ${least}`);
         assert(most < 0.15, `${name}: from one picture to the next it changes by ${most.toFixed(2)}`);
       }
       assert(shaken.length === 1 && shaken[0] > 0.3 && shaken[0] < 0.95, `a tree flickers when the camera shakes: ${shaken}`);
+      for (const what in hops) assert(hops[what].heights > 5 && hops[what].seen.length === 1 && hops[what].seen[0] > 0.3 && hops[what].seen[0] < 0.95, `the glass of a ${what} that hops pulses: ${JSON.stringify(hops[what])}`);
+      assert(wall < 0.3, `a wall right across the line is ${wall.toFixed(2)} solid`);
+      assert(order.length === 5 && order.every((z, i) => !i || z > order[i - 1]), `the furthest has to come first, but they come like this: ${order.map((z) => z.toFixed(1))}`);
       for (const q of QUALITIES) {
         assert(jumps[q] < 0.0005, `${q}: ${(jumps[q] * 100).toFixed(2)}% of the picture jump while a tree becomes glass`); // thin outlines get wider pixel by pixel
+        // 5 of them are known: sprites and strips are drawn up to three times instead of once (behind it, what can hurt him, in front of it), arrows twice. 2 are spare
         assert(calls[q][1] - calls[q][0] <= 7, `${q}: glass takes ${calls[q][1] - calls[q][0]} draw calls more`);
       }
       return `${QUALITIES.map((q) => calls[q].join(" to ")).join(", ")} calls`;

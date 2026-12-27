@@ -49,7 +49,7 @@ function placeCamera() {
   view.x = p.x + Math.sin(camYaw) * horiz + sx;
   view.z = p.z + Math.cos(camYaw) * horiz;
   view.y = Math.max(drawnHeight(view.x, view.z) + 2.4, view.atY + Math.sin(camPitch) * effDist) + sy;
-  aimSight(view.x - sx, view.y - sy, view.z, p);
+  aimSight(view.x - sx, view.y - sy, view.z, p.x, heightOfHero(p), p.z);
 }
 
 /* ---------- What things look like ----------
@@ -181,7 +181,8 @@ function putPlaces(s) {
     const open = opening(c);
     if (open === 1 || hidden(c)) continue;
     const hop = c.free && !open ? Math.abs(Math.sin(c.bob)) : 0;
-    place(c.x, c.y + hop * 0.35, c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
+    place(c.x, c.y, c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
+    lift(hop * 0.35);
     if (c.free) drawThing(models.goldenChest, lines, stateOfThing(open), GOLDEN.glow, GOLDEN.line); else drawThing(models.chest, lines, stateOfThing(open));
   }
   for (let i = 0; i < s.altars.length; i++) {
@@ -209,13 +210,16 @@ function opening(c) {
   return Math.max(0.01, since(opened.get(c), OPENING_TIME));
 }
 
+// When he has lost, the rules stand still. So he comes down to the ground here
+function heightOfHero(p) {
+  const fallen = fallenShare(p);
+  return fallen ? lerp(p.y, terrainHeight(p.x, p.z), Math.min(1, fallen * 2) ** 2) : p.y;
+}
 function putHero(s) {
   const p = s.player, tall = 1 + (p.squashY - 1) * 0.4, wide = 1 / Math.sqrt(tall); // his pose does the rest
-  const state = stateOfHero(p), { fallen } = state;
-  // When he has lost, the rules stand still. So he comes down to the ground here, and stops being white
-  const y = fallen ? lerp(p.y, terrainHeight(p.x, p.z), Math.min(1, fallen * 2) ** 2) : p.y;
+  const state = stateOfHero(p), { fallen } = state; // when he falls, he stops being white
   const blink = p.invuln > 0 ? 0.35 * Math.abs(Math.sin(p.invuln * 14)) : 0, white = Math.max(p.flash * 5, blink) * Math.max(0, 1 - fallen * 4);
-  place(p.x, y, p.z, 0, p.yaw, 0, wide, tall, wide);
+  place(p.x, heightOfHero(p), p.z, 0, p.yaw, 0, wide, tall, wide);
   const lines = engine.look.lines.character ? Infinity : 0;
   drawModel(models[s.hero.mesh], lines, AS_IT_IS, Math.min(0.85, white), DARK, 0, state);
 }
@@ -266,7 +270,8 @@ function putFoes(s) {
     const rig = models[e.mesh], hop = Math.abs(Math.sin(e.bob)) * e.def.waddle;
     foesNow.push(e);
     const size = e.scale * growth(e); // before rising(), it notes when the foe came
-    place(e.x, e.y + hop + rising(e), e.z, 0, e.yaw, 0, size);
+    place(e.x, e.y + rising(e), e.z, 0, e.yaw, 0, size);
+    lift(hop);
     // Every hit shows at the outline, only a foe that is about to charge keeps its own. Elites and the king show it not at full strength: many elites
     // near the camera would flash four times in a second. And not at all while it is like glass, because then one sees the lines
     // of all its parts. It gets a hit all the time there, right in front of the hero

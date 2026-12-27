@@ -138,7 +138,7 @@ class Engine {
     this.comingFloats = new Float32Array(coming); this.comingWords = new Int32Array(coming);
     this.sortedFloats = new Float32Array(sorted); this.sortedBytes = new Uint8Array(sorted); this.sortedWords = new Int32Array(sorted);
     this.batchOf = new Uint16Array(MOST_INSTANCES); // mesh * PASSES + pass
-    this.glassy = []; this.depths = new Float32Array(MOST_INSTANCES); // those like glass, and how far away they are
+    this.glassy = new Uint32Array(MOST_INSTANCES); this.glassCount = 0; // those like glass, see noteGlass()
     this.portions = Array.from({ length: MOST_INSTANCES / PORTION }, (_, i) => new Uint8Array(sorted, 0, (i + 1) * PORTION * INSTANCE_BYTES));
     this.drawCalls = 0;
     this.stats = { instances: 0, outOfSight: 0 };
@@ -398,7 +398,7 @@ class Engine {
     const { gl, vp, proj, planes } = this;
     this.frame++;
     this.updatePrograms();
-    this.drawCalls = this.instances = this.stats.outOfSight = 0;
+    this.drawCalls = this.instances = this.glassCount = this.stats.outOfSight = 0;
     this.dangerFrom = Infinity;
     this.room = MOST_INSTANCES - KEPT_FREE;
     mat4Perspective(proj, FIELD_OF_VIEW, this.viewW / Math.max(1, this.viewH), NEAREST, FURTHEST);
@@ -447,11 +447,15 @@ class Engine {
     }
     this.instances = i + 1;
     this.batchOf[i] = mesh.id * PASSES + pass;
-    if (pass === GLASSY || pass === HIDING) { this.glassy.push(i); this.depths[i] = this.depthOf(rows[3], rows[7], rows[11]); }
+    if (pass === GLASSY || pass === HIDING) this.noteGlass(i, this.depthOf(rows[3], rows[7], rows[11]));
     const f = i * INSTANCE_WORDS, floats = this.comingFloats;
     for (let k = 0; k < 12; k++) floats[f + k] = rows[k];
     this.comingWords[f + 12] = color; this.comingWords[f + 13] = shine; floats[f + 14] = solid;
   }
+
+  /* One whole number says how near it is, in steps of less than a millimetre, and which instance it is. So send() can sort them by
+     themselves: with a function that compares two, sorting a crowd leaves a third of all the garbage of a picture. */
+  noteGlass(i, depth) { this.glassy[this.glassCount++] = Math.floor(clamp(1 - depth / FURTHEST, 0, 1) * (2 ** 32 / MOST_INSTANCES - 1)) * MOST_INSTANCES + i; }
 
   // What is put from now on can hurt the hero. There is always room for it, and foes like glass do not hide it, see drawGlass()
   putDanger() { this.dangerFrom = this.instances; this.room = MOST_INSTANCES; }
@@ -459,17 +463,16 @@ class Engine {
   /* Sorts the instances by mesh and hands them to the graphics card. Of those like glass the furthest comes first, so that one
      sees it through the others. */
   send() {
-    const { batchSize, batchFrom, batchNext, batchOf, dangerSize, glassy, depths, instances, gl } = this;
+    const { batchSize, batchFrom, batchNext, batchOf, dangerSize, glassy, glassCount, instances, gl } = this;
     this.stats.instances = instances;
     batchSize.fill(0); dangerSize.fill(0);
     for (let i = 0; i < instances; i++) batchSize[batchOf[i]]++;
     for (let i = this.dangerFrom; i < instances; i++) dangerSize[batchOf[i]]++;
     for (let b = 0, at = 0; b < batchSize.length; b++) { batchFrom[b] = batchNext[b] = at; at += batchSize[b]; }
     for (let i = 0; i < instances; i++) { const pass = batchOf[i] % PASSES; if (pass !== GLASSY && pass !== HIDING) this.sortIn(i); }
-    if (glassy.length > 1) glassy.sort((a, b) => depths[b] - depths[a]);
+    if (glassCount > 1) glassy.subarray(0, glassCount).sort();
     this.hasGlass = this.isHiding = false;
-    for (let i = 0; i < glassy.length; i++) { this.sortIn(glassy[i]); if (batchOf[glassy[i]] % PASSES === GLASSY) this.hasGlass = true; else this.isHiding = true; }
-    glassy.length = 0;
+    for (let k = 0; k < glassCount; k++) { const i = glassy[k] % MOST_INSTANCES; this.sortIn(i); if (batchOf[i] % PASSES === GLASSY) this.hasGlass = true; else this.isHiding = true; }
     if (!this.instanced || !instances) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.stream[this.frame % STREAM_BUFFERS]);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.portions[Math.ceil(instances / PORTION) - 1]);
@@ -568,19 +571,20 @@ class Engine {
      What can hurt the hero comes before it, so that no shot flies unseen behind it, and once more in its usual place. The other
      effects only come later: before it, those in front of the solid foes in these calls would be covered.
      Scenery that hides the hero comes last, in calls of its own: whoever is behind it, foes and effects, is there already. The effects
-     in front of it come in their usual place. */
+     in front of it come in their usual place. All that can hurt the hero counts as in front, and comes before it, too: a shot in front
+     of the middle of a portal may be behind one of its pillars, and one behind the nearest tree may be in front of the next. */
   drawGlass() {
     const { gl, hasGlass, isHiding } = this;
     if (hasGlass || isHiding) this.drawWarnings();
     if (hasGlass) {
-      this.drawEffects(PLAIN, true);
-      if (isHiding) this.drawEffects(IN_FRONT, true);
+      this.drawEffects(isHiding ? IN_FRONT : PLAIN, true);
       gl.enable(gl.BLEND);
       this.drawMeshes(PLAIN, GLASSY, true);
       gl.disable(gl.BLEND);
     }
     if (isHiding) {
       this.drawEffects(PLAIN);
+      this.drawEffects(IN_FRONT, true);
       gl.enable(gl.BLEND);
       this.drawPortal(HIDING);
       this.drawMeshes(HIDING, HIDING);

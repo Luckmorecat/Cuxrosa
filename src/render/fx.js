@@ -196,7 +196,7 @@ function putEffects(s) {
   putParticles(LAYERS.flame);
   putParticles(LAYERS.glow);
   putParticles(LAYERS.star);
-  engine.putDanger();
+  engine.putDanger(); noteDanger();
   putFallingHazards(s.hazards);
   putShotLooks(s, "hero");
 }
