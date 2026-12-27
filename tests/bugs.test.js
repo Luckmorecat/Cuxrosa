@@ -179,7 +179,7 @@ module.exports = [
       const out = await page.evaluate(() => {
         window.drawScene = () => {}; // faster
         const step = stepGameplay, usual = { appear: summonMainBoss, hz: 60, quality: "high", also() {} };
-        // The hero stays close to a boss from the moment that he appears: the step that hurts him first, and pictures of a push before that
+        // The hero stays close to a boss from the moment that he appears: the step that hurts him first, pictures of a push that does nothing, and does one announce it?
         const meet = (options) => {
           const { appear, hz, quality, also } = { ...usual, ...options };
           __GAME__.setQuality(quality);
@@ -188,16 +188,17 @@ module.exports = [
           appear();
           const [boss] = G.enemies, p = G.player, hp = p.hp;
           const follow = () => { p.x = boss.x; p.z = boss.z + boss.radius; };
-          let steps = 0, pushes = 0;
-          window.stepGameplay = (dt) => { if (p.hp === hp) { follow(); step(dt); steps++; } };
+          let steps = 0, vain = 0, announced = false;
+          window.stepGameplay = (dt) => { if (p.hp === hp) { const t = G.elapsed; follow(); step(dt); if (G.elapsed > t) steps++; } };
           follow();
           also(boss);
           for (let i = 0; i < hz * 2 && p.hp === hp; i++) {
             __T.pump(1000 / hz);
-            if (p.hp === hp && stateOfFoe(boss, models[boss.mesh]).touch) pushes++;
+            if (p.hp === hp && stateOfFoe(boss, models[boss.mesh]).touch) { if (boss.harmless > 0.2) vain++; else announced = true; }
+            if (i === 5) hitPause(0.2, true); // his second waits, too
             if (i === 9) { setModeUI("pause"); for (let k = 0; k < hz * 2; k++) __T.pump(1000 / hz); setModeUI("play"); }
           }
-          return [steps, pushes];
+          return [steps, vain, announced];
         };
         return {
           everywhere: [30, 60, 144].flatMap((hz) => ["high", "medium", "low"].map((quality) => meet({ hz, quality }).join())),
@@ -207,7 +208,7 @@ module.exports = [
           others: Object.values(MINIBOSS_DEFS).map(({ id }) => meet({ appear: () => spawnMiniBoss(id) })[0]),
         };
       });
-      assert.deepEqual([...new Set(out.everywhere)], ["60,0"], `steps until his touch hurts, and pushes before that: ${out.everywhere.join(" ")}`);
+      assert.deepEqual([...new Set(out.everywhere)], ["60,0,true"], `steps until his touch hurts, pushes for nothing, and one in time: ${out.everywhere.join(" ")}`);
       assert(out.wave < 20 && out.shot < 20 && out.meteor < 20, `what else he does hurts at once: ${JSON.stringify(out)}`);
       assert.deepEqual([...new Set(out.others)], [1], "mini-bosses hurt at once");
     },
