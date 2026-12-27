@@ -51,7 +51,7 @@ module.exports = [
         pictures(240, HZ);
         return recorder.report();
       }, HZ);
-      for (const hz of report.match(/display with nothing to draw: (.*)/)[1].match(/[\d.]+ Hz/g)) near(parseFloat(hz), 120, 0.1, "the display");
+      for (const hz of report.match(/display with nothing to draw and no touch: (.*)/)[1].match(/[\d.]+ Hz/g)) near(parseFloat(hz), 120, 0.1, "the display");
       const [, high, highFps, late] = report.match(/== high \d+x\d+: (\d+) pictures, ([\d.]+) per second, (\d+) late/).map(Number);
       assert.deepEqual([high, late], [620, 20]);
       near(highFps, 619 / (599 + 40) * 120, 0.1, "pictures per second with high");
@@ -66,6 +66,42 @@ module.exports = [
       near(numbers(report, "overlay")[1], 0.5, 0.01, "overlay");
       assert.equal(numbers(report, "late", "just before a late one")[3], 9, "the picture before a late one is not blamed");
       near(numbers(report, "others", "just before a late one")[3], 2, 0.01, "scene of the others");
+      assert.match(report, /late ones: 20 scattered, 0 in 0 stretches/);
+      assert.match(report, /^\S+s [1-9|]*1112111[1-9|]*$/m, "the rhythm");
+    },
+  },
+  {
+    // As a Galaxy Z Fold 8 did it: 120 Hz while a finger moves, 60 Hz soon after, and during the checks
+    name: "recorder:display-that-wants-to-be-touched",
+    async run(env) {
+      const { page } = await start(env);
+      const report = await page.evaluate((HZ) => {
+        pictures(120, HZ * 2);
+        setModeUI("play");
+        for (let i = 0; i < 4; i++) {
+          for (let k = 0; k < 100; k++) { window.dispatchEvent(new PointerEvent("pointermove", { pointerType: "touch", pointerId: 7 })); pictures(1, HZ); }
+          pictures(12, HZ); // the display takes a moment to notice
+          pictures(20, HZ * 2);
+        }
+        return recorder.report();
+      }, HZ);
+      near(parseFloat(report.match(/no touch: ([\d.]+) Hz/)[1]), 60, 0.1, "the display during the check");
+      near(parseFloat(report.match(/at its best: ([\d.]+) Hz/)[1]), 120, 0.1, "the display at its best");
+      assert.match(report, /== high \S+ 528 pictures, [\d.]+ per second, 80 late/);
+      assert.match(report, /late ones: 0 scattered, 80 in 4 stretches of 6 or more in a row \([\d.]+s:20 /);
+      assert.match(report, /last touch: up to 100 ms 0 of 4\d\d, up to 500 ms 80 of 8\d, up to 2000 ms 0 of 0, longer 0 of 0/); // one picture is right on the edge
+    },
+  },
+  {
+    name: "recorder:leaves-no-listeners",
+    async run(env) {
+      const { page } = await start(env);
+      assert.deepEqual(await page.evaluate(() => {
+        const move = () => { recorder.touched = 0; window.dispatchEvent(new PointerEvent("pointermove")); return recorder.touched > 0; };
+        const on = move();
+        recorder.stop();
+        return [on, move()];
+      }), [true, false]);
     },
   },
   {
@@ -73,7 +109,7 @@ module.exports = [
     async run(env) {
       const { page } = await start(env);
       const report = await page.evaluate(() => { pictures(200, 1000 / 60); setModeUI("play"); pictures(120, 1000 / 60); return recorder.report(); });
-      near(parseFloat(report.match(/display with nothing to draw: ([\d.]+) Hz/)[1]), 60, 0.1, "the display");
+      near(parseFloat(report.match(/display with nothing to draw and no touch: ([\d.]+) Hz/)[1]), 60, 0.1, "the display");
       assert.match(report, /120 pictures, 60\.0 per second, 0 late/, "pictures are not late if the display cannot do more");
     },
   },

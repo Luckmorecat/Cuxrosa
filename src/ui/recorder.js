@@ -12,8 +12,12 @@ const GPU_EVERY = 5; // asking the graphics card for its time is work, too, so o
 // ms of one picture. wait: from the beginning of the picture until the browser calls the game. after: what the browser does when
 // the game is done (layout, painting, handing over). gpu: time of the graphics card for the 3D picture, 0 if it was not asked
 const PARTS = ["wait", "rules", "hud", "scene", "overlay", "after", "gpu"];
-// at: seconds since the start. gap: ms since the picture before, 0 if there was none. steps: of the game. setup: index of setups
-const COLUMNS = [...PARTS, "at", "gap", "steps", "foes", "draws", "setup"];
+// at: seconds since the start. gap: ms since the picture before, 0 if there was none. touch: ms since a finger or the mouse
+// last did something. steps: of the game. setup: index of setups
+const COLUMNS = [...PARTS, "at", "gap", "touch", "steps", "foes", "draws", "setup"];
+const STRETCH = 6; // so many late pictures in a row are no accident: the display itself is slower then
+const TOUCHES = [100, 500, 2000, Infinity]; // ms, the report sorts the pictures by them
+const TOUCH_EVENTS = ["pointerdown", "pointermove", "pointerup"];
 
 class Recorder {
   constructor() {
@@ -31,6 +35,8 @@ class Recorder {
     this.timer = null;   // extension that measures the graphics card
     this.asked = [];     // { query, row } without an answer yet
     this.asking = false;
+    this.touched = -Infinity; // when a finger or the mouse last did something
+    this.touch = () => { this.touched = performance.now(); };
     // A message to itself arrives when the browser has finished the picture
     this.ended = new Float64Array(8);
     this.channel = new MessageChannel();
@@ -40,6 +46,7 @@ class Recorder {
   start() {
     if (!this.data) this.data = Object.fromEntries(COLUMNS.map((c) => [c, new Float32Array(MOST_RECORDED)]));
     this.on = true;
+    for (const event of TOUCH_EVENTS) window.addEventListener(event, this.touch, { capture: true, passive: true });
     this.count = this.before = 0;
     this.setups = []; this.checks = [];
     this.started = 0;
@@ -49,6 +56,7 @@ class Recorder {
   stop() {
     this.on = false;
     this.row = -1;
+    for (const event of TOUCH_EVENTS) window.removeEventListener(event, this.touch, { capture: true });
     this.endCheck();
     this.showButtons();
   }
@@ -73,6 +81,7 @@ class Recorder {
     for (const c of COLUMNS) data[c][row] = 0;
     data.at[row] = (ts - this.started) / 1000;
     data.gap[row] = this.before ? ts - this.before : 0;
+    data.touch[row] = Math.max(0, ts - this.touched);
     data.setup[row] = this.setupNow();
     this.before = ts;
     data.wait[row] = Math.max(0, performance.now() - ts);
@@ -129,7 +138,8 @@ class Recorder {
   /* ---------- The display alone ----------
      A phone may slow its display down to save its battery or because it is hot. To tell that from a game that is too slow, the
      first moments of every pause draw nothing but a thin line that grows: something has to move, else some displays rest. The
-     last picture of the game stays on the screen meanwhile. */
+     last picture of the game stays on the screen meanwhile. Nobody touches the screen then, and some phones are only fast
+     while somebody does, so this may be slower than the game. */
   startCheck(ts) {
     const { canvas } = engine;
     this.checking = { from: ts + CHECK_WARM, first: 0, last: 0, pictures: 0, canvas, width: canvas.width, height: canvas.height };
@@ -175,13 +185,19 @@ class Recorder {
      Plain text, short enough to paste into a chat. */
   report() {
     const { data: d, count, checks, setups } = this, all = Array.from({ length: count }, (_, i) => i);
-    // The pace of the display: as checked, else the usual time between two pictures
-    const pace = checks.length ? 1000 / Math.max(...checks.map((c) => c.hertz)) : quantile(all.map((i) => d.gap[i]).filter(Boolean), 0.5) || 1000 / 60;
+    // The display at its best: during the checks, or during the run if that was faster
+    const pace = Math.min(...checks.map((c) => 1000 / c.hertz), quantile(all.map((i) => d.gap[i]).filter(Boolean), 0.1) || Infinity, 1000 / 30);
     const isLate = (i) => d.gap[i] > pace * 1.5;
     const sum = (rows, c) => rows.reduce((s, i) => s + d[c][i], 0);
     const mean = (rows, c) => rows.length ? sum(rows, c) / rows.length : 0;
     // Pictures per second; without those after a pause, which have no gap
     const fps = (rows) => { const timed = rows.filter((i) => d.gap[i]); return timed.length ? timed.length / sum(timed, "gap") * 1000 : 0; };
+    // How late pictures follow each other: [first, how many] of every row of them
+    const runs = (late) => late.reduce((list, i) => {
+      const last = list[list.length - 1];
+      if (last && last[0] + last[1] === i) last[1]++; else list.push([i, 1]);
+      return list;
+    }, []);
     const known = (rows, part) => part === "gpu" ? rows.filter((i) => d.gpu[i]) : rows;
     const table = (head, lines) => [head, ...lines].map((line) => line.map((v, k) => String(v)[k ? "padStart" : "padEnd"](8)).join(""));
     const ms = (v) => v.toFixed(2);
@@ -192,8 +208,8 @@ class Recorder {
       `browser: ${navigator.userAgent}`,
       `gpu: ${engine.gpuName()}`,
       `window ${window.innerWidth}x${window.innerHeight}, pixel ratio ${+(window.devicePixelRatio || 1).toFixed(2)}, cores ${navigator.hardwareConcurrency || "?"}, memory ${navigator.deviceMemory || "?"}`,
-      `display with nothing to draw: ${checks.map((c) => `${c.hertz.toFixed(1)} Hz at ${c.at.toFixed(0)} s`).join(", ") || "not checked"}`,
-      `late: more than ${ms(pace * 1.5)} ms after the picture before`,
+      `display with nothing to draw and no touch: ${checks.map((c) => `${c.hertz.toFixed(1)} Hz at ${c.at.toFixed(0)} s`).join(", ") || "not checked"}`,
+      `display at its best: ${(1000 / pace).toFixed(1)} Hz. late: more than ${ms(pace * 1.5)} ms after the picture before`,
       ...(count === MOST_RECORDED ? ["The recording is full, it ends before the run."] : []),
     ];
     setups.forEach((name, s) => {
@@ -205,6 +221,13 @@ class Recorder {
           const list = known(rows, part).map((i) => d[part][i]);
           return list.length ? [part, average(rows, part), ...[0.5, 0.95, 0.99, 1].map((q) => ms(quantile(list, q)))] : [part, "unknown"];
         })));
+      const long = runs(late).filter(([, n]) => n >= STRETCH), inLong = long.reduce((s, [, n]) => s + n, 0);
+      out.push(`late ones: ${late.length - inLong} scattered, ${inLong} in ${long.length} stretches of ${STRETCH} or more in a row`
+        + (long.length ? ` (${long.slice(0, 10).map(([i, n]) => `${d.at[i].toFixed(1)}s:${n}`).join(" ")}${long.length > 10 ? " ..." : ""})` : ""));
+      out.push(`late by time since the last touch: ${TOUCHES.map((most, k) => {
+        const least = k ? TOUCHES[k - 1] : -1, those = rows.filter((i) => d.gap[i] && d.touch[i] > least && d.touch[i] <= most);
+        return `${most < Infinity ? `up to ${most} ms` : "longer"} ${those.filter(isLate).length} of ${those.length}`;
+      }).join(", ")}`);
       // What comes late is mostly the fault of the picture before
       const causes = late.map((i) => i - 1), others = rows.filter((i) => i + 1 < count && d.gap[i + 1] && !isLate(i + 1));
       if (causes.length) {
@@ -222,6 +245,12 @@ class Recorder {
       mean(rows, "foes").toFixed(0), mean(rows, "draws").toFixed(0), ms(["rules", "hud", "scene", "overlay"].reduce((s, c) => s + mean(rows, c), 0)),
       average(rows, "after"), average(rows, "gpu"),
     ])));
+
+    // A look at the rhythm: which pattern do the late ones have?
+    out.push("", "== beats of the display from picture to picture, for a few seconds of the first and the last part of the recording");
+    for (const from of new Set([Math.floor(count * 0.25), Math.floor(count * 0.85)])) {
+      out.push(`${d.at[from].toFixed(1)}s ${all.slice(from, from + 360).map((i) => d.gap[i] ? Math.min(9, Math.max(1, Math.round(d.gap[i] / pace))) : "|").join("")}`);
+    }
 
     const worst = all.filter((i) => i && isLate(i)).sort((a, b) => d.gap[b] - d.gap[a]).slice(0, 12).sort((a, b) => a - b);
     if (worst.length) {

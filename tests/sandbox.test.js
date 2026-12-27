@@ -437,7 +437,7 @@ module.exports = [
       const { page } = await openSandbox(env, "?scene=lineup&quality=low", { context: SMALL });
       await press(page, "Benchmark");
       await page.evaluate(() => { Sandbox.panel.runBench("test"); });
-      await page.waitForSelector("#sbx-panel .sbx-scroll table");
+      await page.waitForSelector("#sbx-panel .sbx-scroll table", { timeout: 30000 }); // a whole benchmark, next to other tests
       assert.strictEqual(await page.$$eval("#sbx-panel .sbx-scroll tbody tr", (rows) => rows.length), 14);
       await press(page, "Benchmark", "Save as baseline");
       await press(page, "Benchmark", "Baseline"); // can be chosen at once
