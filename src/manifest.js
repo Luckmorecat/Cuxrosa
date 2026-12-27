@@ -20,6 +20,7 @@ const GAME_FILES = [
   "src/render/fx.js",
   "src/render/particles.js",
   "src/render/smooth.js",
+  "src/render/sight.js",
   "src/render/scene.js",
   "src/render/overlay.js",
   "src/render/minimap.js",

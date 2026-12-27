@@ -16,8 +16,8 @@ const UPRIGHT = { puff: true, glow: true, plus: true };
 const CALM = { rays: 0.35, glow: 0.35, puff: 0.5, beacon: 0.45, ring: 0.6, star: 0.8 }, CALM_KIND = 0.25;
 const fxNumbers = new Float32Array(12);
 
-function putShape(mesh, color, opacity, bright, light) {
-  engine.put(mesh, PLAIN, fxNumbers, packBytes(color[0] / 2, color[1] / 2, color[2] / 2, opacity), packBytes(bright[0], bright[1], bright[2], light));
+function putShape(mesh, color, opacity, bright, light, pass = isInFront(fxNumbers[0], fxNumbers[2]) ? IN_FRONT : PLAIN, solid = 1) {
+  engine.put(mesh, pass, fxNumbers, packBytes(color[0] / 2, color[1] / 2, color[2] / 2, opacity), packBytes(bright[0], bright[1], bright[2], light), solid);
 }
 // (sx, sy, sz): stretched that way by so many metres. soft: it fades out so many metres above the ground
 function putSprite(kind, x, y, z, size, age, seed, turn, sx, sy, sz, soft, color, opacity, bright, light) {
@@ -294,10 +294,10 @@ function putFallingHazards(list) {
 
 // The swirl in the gate of the boss
 const SWIRL = { y: 3.62, half: 2.4, height: 2.85, color: [0.95, 0.12, 0.2], bright: [1, 0.86, 0.62] };
-function putPortalSwirl(s, x, y, z) {
+function putPortalSwirl(s, x, y, z, solid) {
   const m = fxNumbers;
   if (!engine.inSight(x, y + SWIRL.y, z, SWIRL.height * 1.3)) return;
   m[0] = x; m[1] = y + SWIRL.y; m[2] = z; m[3] = SWIRL.half;
   m[4] = SWIRL.height; m[5] = PORTAL_YAW; m[6] = clamp(s.portalProgress, 0, 1); m[7] = m[8] = m[9] = m[10] = m[11] = 0;
-  putShape(engine.shapes.portal, SWIRL.color, 1, SWIRL.bright, 0);
+  putShape(engine.shapes.portal, SWIRL.color, 1, SWIRL.bright, 0, solid < 1 ? HIDING : PLAIN, solid);
 }
