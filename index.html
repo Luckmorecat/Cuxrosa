@@ -6,7 +6,7 @@
 <meta name="description" content="Cuxrosa — low-poly 3D browser roguelike with mobile touch controls, auto-weapons, shrines, mini-bosses, and a 3-phase boss fight.">
 <title>Cuxrosa — Low-Poly 3D Roguelike</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e3a8a'/%3E%3Cpath d='M16 4l9 4v7c0 6-4 11-9 13-5-2-9-7-9-13V8l9-4z' fill='%2338bdf8' stroke='%23fbbf24' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/game.css?v=b439a5ad" onerror="this.dataset.failed = true">
+<link rel="stylesheet" href="css/game.css?v=cc0ca3b9" onerror="this.dataset.failed = true">
 </head>
 <body>
 
@@ -56,6 +56,7 @@
       <button type="button" class="util-btn" id="btn-cam" title="Camera Mode: Free / Auto-Follow">FREE</button>
       <button type="button" class="util-btn" id="btn-gfx" title="Graphics Quality">HI</button>
       <button type="button" class="util-btn" id="btn-sfx" title="Toggle Sound" aria-label="Toggle Sound"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1A9 9 0 0 0 14 3.2z"/></svg></button>
+      <button type="button" class="util-btn full-only" id="btn-full" title="Full Screen (F)" aria-label="Toggle Full Screen" hidden></button>
       <button type="button" class="util-btn" id="btn-pause" title="Pause" aria-label="Pause"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg></button>
     </div>
     <div id="fps-tag">-- FPS</div>
@@ -112,9 +113,12 @@
       <button type="button" class="sec-btn" id="btn-start-gfx" autocomplete="off" disabled>Graphics: High</button>
       <button type="button" class="sec-btn" id="btn-start-sfx" autocomplete="off" disabled>Sound: On</button>
     </div>
+    <div class="secondary-row full-only" hidden>
+      <button type="button" class="sec-btn" id="btn-start-full" autocomplete="off" disabled>Full Screen: Off</button>
+    </div>
     <div class="controls-note">
       <strong>Mobile:</strong> Left stick move &bull; Right buttons Jump/Slide &bull; Drag sky/right to look<br>
-      <strong>Desktop:</strong> WASD/Arrows &bull; Space Jump &bull; Shift/C Slide &bull; Drag/Q/E Camera
+      <strong>Desktop:</strong> WASD/Arrows &bull; Space Jump &bull; Shift/C Slide &bull; Drag/Q/E Camera<span class="full-only" hidden> &bull; F Full Screen</span>
     </div>
   </div>
 </div>
@@ -137,6 +141,9 @@
     <div class="secondary-row">
       <button type="button" class="sec-btn" id="btn-pause-gfx">Graphics: High</button>
       <button type="button" class="sec-btn" id="btn-pause-sfx">Sound: On</button>
+    </div>
+    <div class="secondary-row full-only" hidden>
+      <button type="button" class="sec-btn" id="btn-pause-full">Full Screen: Off</button>
     </div>
     <div class="secondary-row">
       <button type="button" class="sec-btn" id="btn-restart-pause">Restart Run</button>
@@ -171,8 +178,9 @@
 
 <!-- The start buttons are enabled by init() in src/main.js (autocomplete: Firefox would keep them enabled when reloading).
      Texts about the hero and the map are filled in by showRunTexts() in src/ui/modals.js.
+     What has the class full-only is shown by src/ui/fullscreen.js where the browser allows full screen.
      ?v= is written by tests/version.js, see src/manifest.js. -->
-<script src="src/manifest.js?v=b439a5ad"></script>
+<script src="src/manifest.js?v=cc0ca3b9"></script>
 <script>
 try { loadGame(); } catch (err) { // manifest.js is missing or did not run
   console.error(err);

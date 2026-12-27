@@ -64,7 +64,7 @@ async function openGame(browser, gameFile, { frozen = false, smooth = false, url
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function (type, options) { return getContext.call(this, type, options && { ...options, antialias: false }); };
   });
-  await page.goto(address);
+  await page.goto(address, { timeout: 30000 }); // the test before may have left the simulated graphics card with seconds of work
   if (frozen) {
     // The scenes always come from this repository, also when another copy of the game is tested
     for (const f of ["harness.js", "scenarios.js", "../../src/sandbox/scenes.js", "scenes.js"]) await page.addScriptTag({ path: path.join(LIB, f) });

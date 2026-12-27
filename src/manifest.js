@@ -41,6 +41,7 @@ const GAME_FILES = [
   "src/ui/hud.js",
   "src/ui/modals.js",
   "src/ui/settings.js",
+  "src/ui/fullscreen.js",
   "src/ui/input.js",
   "src/ui/interruptions.js",
   "src/ui/recorder.js",
