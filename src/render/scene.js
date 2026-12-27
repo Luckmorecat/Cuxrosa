@@ -268,8 +268,9 @@ function putFoes(s) {
     const size = e.scale * growth(e); // before rising(), it notes when the foe came
     place(e.x, e.y + hop + rising(e), e.z, 0, e.yaw, 0, size);
     // Every hit shows at the outline, only a foe that is about to charge keeps its own. Elites and the king show it not at full strength: many elites
-    // near the camera would flash four times in a second
-    const { hit } = STATES, light = hitLight(e), lit = light > 0.4 && e.state !== "windup";
+    // near the camera would flash four times in a second. And not at all while it is like glass, because then one sees the lines
+    // of all its parts. It gets a hit all the time there, right in front of the hero
+    const { hit } = STATES, light = hitLight(e), lit = light > 0.4 && e.state !== "windup" && solidity(rig, true) > 0.7;
     drawModel(rig, lines, look.tint, hit.flash * bodyLight(e, light), lit ? hit.glow : look.glow, lit ? Math.max(hit.line, look.line * 0.65) : look.line, stateOfFoe(e, rig), FOE);
     if (!e.elite) continue;
     place(e.x, e.y + e.hTop + CROWN_AT + Math.sin(e.bob) * 0.06, e.z, 0, fxTime * 2, 0, 1);

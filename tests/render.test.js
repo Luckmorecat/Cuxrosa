@@ -765,6 +765,24 @@ module.exports = [
     },
   },
   {
+    name: "render:hits-on-glass-are-calm", // a foe right before the hero gets a hit all the time, and through glass one sees the lines of all its parts
+    async run(env) {
+      const { page } = await open(env, { frozen: true, context: { viewport: { width: 195, height: 422 } } });
+      const out = await page.evaluate(() => {
+        const p = emptyMap();
+        spawnFoe("golem", p.x, p.z + 2.5);
+        const [golem] = G.enemies, { hit } = STATES, lit = () => { // how much of the picture its outline lights up
+          golem.flash = 0.12;
+          const seen = shot(); STATES.hit = { ...hit, line: 0, glow: STATES.usual.glow };
+          try { return differ(seen, shot(), 40); } finally { STATES.hit = hit; }
+        };
+        const glass = lit(), used = engine.hasGlass;
+        return { glass, used, solid: unaware(lit) };
+      });
+      assert(out.used && out.solid > 0.003 && out.glass === 0, `the outline of a golem like glass lights up when it is hit: ${JSON.stringify(out)}`);
+    },
+  },
+  {
     name: "render:only-what-hides-the-hero", // becomes glass, and softly: no jump, no flicker behind a row of trees, and hardly any calls more
     async run(env) {
       const { page } = await open(env);

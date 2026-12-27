@@ -96,6 +96,7 @@ more draw calls. What stands between the camera and the hero is like glass, too 
 More than half of his pixels must show; `SHOW=1` prints the numbers, and what they would be without glass.
 `render:danger-behind-what-hides-the-hero` looks at warnings and shots behind it, `render:only-what-hides-the-hero` makes sure that
 everything else stays solid, and that nothing jumps or flickers when he runs along behind a row of trees.
+`render:hits-on-glass-are-calm`: the outline of such a foe does not light up with every hit, that would flash too often.
 `render:looks-change-no-rules` plays the same run with and without pictures, up to the end of the hero.
 `render:zones-are-where-they-work` walks to the edge of each ring and looks whether the rules draw the line there, too.
 `render:wind-up-for-every-eye` looks at foes that are about to charge as somebody would who cannot tell red from green, and
