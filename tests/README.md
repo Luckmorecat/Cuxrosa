@@ -90,7 +90,13 @@ without leaving out what is not in sight, before and after the graphics were los
 arrows and embers behind him, one sees through him, and that his outline still says what he is about to do.
 `render:glass-changes-nothing-elsewhere` looks at effects and shots in front of solid foes meanwhile.
 `render:foes-become-glass-softly` lets every foe and boss become like glass step by step: no pixel may jump, and it must not take
-more draw calls. `render:looks-change-no-rules` plays the same run with and without pictures, up to the end of the hero.
+more draw calls. What stands between the camera and the hero is like glass, too (`src/render/sight.js`):
+`render:hero-behind-the-portal` holds W from the start, with both cameras and in three shapes of the screen, and
+`render:hero-is-never-hidden` puts him behind everything that a map can have, props of a new map included, and behind the bosses.
+More than half of his pixels must show; `SHOW=1` prints the numbers, and what they would be without glass.
+`render:danger-behind-what-hides-the-hero` looks at warnings and shots behind it, `render:only-what-hides-the-hero` makes sure that
+everything else stays solid, and that nothing jumps or flickers when he runs along behind a row of trees.
+`render:looks-change-no-rules` plays the same run with and without pictures, up to the end of the hero.
 `render:zones-are-where-they-work` walks to the edge of each ring and looks whether the rules draw the line there, too.
 `render:wind-up-for-every-eye` looks at foes that are about to charge as somebody would who cannot tell red from green, and
 makes sure that no wind-up changes back to light more than twice per second. `render:states-can-be-seen` has a line for everything that

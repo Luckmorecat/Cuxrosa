@@ -12,10 +12,11 @@
      FANCY   rim light, glints, blades of grass     GRADE   richer colours and darker corners     CLOUDS   clouds
    What warns of danger looks the same with and without them. */
 
-/* What an instance is: one copy of a mesh, or one mark on the ground. Always these five attributes, so that a single stream
+/* What an instance is: one copy of a mesh, or one mark on the ground. Always these six attributes, so that a single stream
    of memory serves everything, see put() and send() in engine.js.
-     iM0 iM1 iM2   the rows of its matrix      iTint   rgb = colour / 2, a = flash      iGlow   rgb = glow, a = glow of the outline */
-const INSTANCE = ["iM0", "iM1", "iM2", "iTint", "iGlow"];
+     iM0 iM1 iM2   the rows of its matrix      iTint   rgb = colour / 2, a = flash      iGlow   rgb = glow, a = glow of the outline
+     iSolid        how solid it is as a whole, see sight.js */
+const INSTANCE = ["iM0", "iM1", "iM2", "iTint", "iGlow", "iSolid"];
 
 const GLSL = {
   head: `
@@ -92,13 +93,14 @@ const PROGRAMS = {
 attribute vec3 aPos;
 attribute vec4 aNorm, aHull, aCol; // w: gloss (-1: this is the outline), width of the line, glow of its own
 attribute vec4 iM0, iM1, iM2, iTint, iGlow;
+attribute float iSolid;
 uniform mat4 uVP;
 uniform vec3 uEye;
 uniform vec4 uLine; // width in the world, least and most width in pixels, world units per pixel at distance 1
 uniform vec2 uFog;  // where it starts, 1 / length
 uniform vec3 uGlass; // foes near the camera: metres from which on they are solid, how fast that ends, how solid they are at least
 uniform vec2 uInk;  // the same for dark outlines: they get thinner and lighter before they end, else they would pop up
-uniform float uSeeThrough; // 0: solid, 1: like glass near the camera, 2: and the outline is only as wide as the body is like glass
+uniform vec2 uSeeThrough; // 0: solid, 1: like glass, 2: and the outline is only there as far as the body is like glass. y: 1 for foes, the camera counts, too
 varying vec3 vN, vV, vGlow;
 varying vec4 vCol; // a: how solid
 varying vec4 vMat; // gloss (-1: outline), glow of its own, fog, flash
@@ -112,19 +114,23 @@ void main() {
   vN = vec3(dot(iM0.xyz, aNorm.xyz), dot(iM1.xyz, aNorm.xyz), dot(iM2.xyz, aNorm.xyz));
   vMat = vec4(aNorm.w, aCol.a, clamp((dist - uFog.x) * uFog.y, 0.0, 1.0), iTint.a);
   vGlow = iGlow.rgb;
-  float solid = clamp(1.0 - (uGlass.x - clip.w) * uGlass.y, uGlass.z, 1.0);
-  vCol = vec4(base, uSeeThrough > 0.5 ? solid : 1.0);
+  float solid = min(iSolid, clamp(1.0 - (uGlass.x - clip.w) * uGlass.y * uSeeThrough.y, uGlass.z, 1.0));
+  vCol = vec4(base, uSeeThrough.x > 0.5 ? solid : 1.0);
+  // The camera can be inside a pillar while he runs away behind it. Of scenery like glass nothing is left right in front of it
+  float gone = (1.0 - uSeeThrough.y) * (1.0 - solid) / (1.0 - uGlass.z) * clamp(1.4 - clip.w * 0.4, 0.0, 1.0);
   if (aNorm.w < -0.5) {
     vec3 m = vec3(dot(iM0.xyz, aHull.xyz), dot(iM1.xyz, aHull.xyz), dot(iM2.xyz, aHull.xyz));
     float s = length(vec3(iM0.y, iM1.y, iM2.y)); // the size of the instance must not change the width
     float px = uLine.w * clip.w, far = clamp((dist - uInk.x) * uInk.y, 0.0, 1.0);
     float a = clamp(uLine.x, uLine.y * px, uLine.z * px) * aHull.w * (1.0 + 0.7 * iGlow.a) * (1.0 - far * (1.0 - iGlow.a));
     float says = step(0.01, iGlow.a); // such an outline must stay as it is
-    if (uSeeThrough > 1.5) a *= max(1.0 - solid, says);
+    float there = uSeeThrough.x > 1.5 ? max(1.0 - solid, says) : 1.0;
+    a *= there; // one that is too faint to be seen must not hide anything either
     clip += uVP * vec4(m * (2.0 * a / s), 0.0);
     vec3 ink = mix(base * 0.16 + vec3(0.02, 0.02, 0.05), base * 0.6, far);
-    vCol = vec4(mix(ink, iGlow.rgb, iGlow.a), max(says, mix(0.45, 1.0, vCol.a))); // dark ones fade a little, too, or a crowd at the camera is a tangle of lines
+    vCol = vec4(mix(ink, iGlow.rgb, iGlow.a), max(says, mix(0.45, 1.0, vCol.a) * (uSeeThrough.y > 0.5 ? 1.0 : min(1.0, there * 1.4)))); // dark ones fade a little, too, or a crowd at the camera is a tangle of lines
   }
+  vCol.a *= 1.0 - gone;
   gl_Position = clip;
 }`,
     fragment: GLSL.head + GLSL.light + GLSL.grade + `

@@ -34,10 +34,28 @@ async function open(env, options = frozen) {
       for (let i = 0; i < (s.steps || 0); i++) { G.player.hp = G.stats.maxHp; stepGameplay(1 / 60); }
       shakeAmt = 0;
     };
+    // How much of the hero can be told from what would be there without him, as a share of what one sees of him when nothing else is there
+    window.heroShare = () => {
+      const others = ["putPlaces", "putPortalSwirl", "putFoes", "putPickups", "putProjectiles", "putEffects"], all = [...others, "putHero"], real = all.map((name) => window[name]);
+      const without = (names) => { all.forEach((name, i) => { window[name] = names.includes(name) ? () => {} : real[i]; }); try { return shot(); } finally { all.forEach((name, i) => { window[name] = real[i]; }); } };
+      const count = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++; return n; };
+      const alone = count(without(others), without(all)), seen = count(without([]), without(["putHero"]));
+      if (alone < 100) throw new Error(`the hero is only ${alone} pixels large`);
+      return seen / alone;
+    };
+    // The same as if nothing became glass because of him
+    window.unaware = (work) => { const aim = aimSight; aimSight = () => {}; try { return work(); } finally { aimSight = aim; } };
+    window.emptyMap = (seed = 4) => {
+      __T.begin(seed);
+      Object.assign(G, { props: [], pots: [], chests: [], shrines: [], enemies: [], weapons: {}, spawnTimer: 1e6 });
+      camYaw = 0; camPitch = 0.44; camDist = 17.5;
+      return G.player;
+    };
     window.setUse = (changes) => { Object.assign(engine.use, changes); engine.setup(); };
   });
   return game;
 }
+const SHAPES = [["desktop", 640, 360], ["sideways", 422, 195], ["upright", 195, 422]];
 const QUALITIES = ["high", "medium", "low"], SCENES = ["crowd", "boss-swarm", "effects-heavy", "effects-foes", "valley", "slope", "pickups"];
 
 module.exports = [
@@ -593,6 +611,7 @@ module.exports = [
       const { page } = await open(env);
       const out = await page.evaluate(() => {
         const list = [], { solid, thin } = GLASS, STEP = 0.004, START = 0.2; // where even the king is still solid
+        aimSight = () => {}; // only the camera counts here
         for (const outline of ["characters", "off"]) {
           useGraphics({ ...QUALITIES.low.values, outline });
           for (const def of [...Object.values(FOE_DEFS), ...Object.values(BOSS_DEFS)]) {
@@ -629,6 +648,179 @@ module.exports = [
         if (outline === "off") assert(share < 0.004, `${name}: ${(share * 100).toFixed(2)}% of the picture jump`); else assert(most <= 10, `${name}: a pixel jumps by ${most} of 255`);
         if (outline !== "off") assert.equal(calls, 1, `${name}: glass changes the number of draw calls`);
       }
+    },
+  },
+  {
+    name: "render:hero-behind-the-portal", slow: true, // start a run and hold W: after some five seconds he runs through the portal
+    async run(env) {
+      const said = [];
+      for (const [shape, width, height] of SHAPES) {
+        const { page } = await open(env, { frozen: true, context: { viewport: { width, height } } });
+        const out = await page.evaluate(() => [false, true].map((follows) => {
+          emptyMap(7);
+          autoCam = follows; keys.KeyW = true;
+          const now = [], before = [];
+          for (let step = 0; step < 60 * 7.5; step++) {
+            stepGameplay(1 / 60); passFxTime(1 / 60);
+            if (step > 60 * 3.5 && step % 9 === 0) { now.push(heroShare()); before.push(unaware(heroShare)); }
+          }
+          autoCam = keys.KeyW = false;
+          return { follows, at: G.player.z - PORTAL_Z, least: Math.min(...now), lost: before.filter((v) => v < 0.3).length * 9 / 60 };
+        }));
+        for (const { follows, at, least, lost } of out) {
+          const where = `${shape}, ${follows ? "automatic" : "free"} camera`;
+          assert(at < -14 && lost > 0.4, `${where}: he has to run behind the portal, but is at ${at.toFixed(1)}, and solid it would hide him for ${lost.toFixed(1)} s`);
+          assert(least > 0.5, `${where}: only ${(least * 100).toFixed(0)}% of him can be seen`);
+        }
+        said.push(`${shape}: at least ${out.map(({ least }) => `${(least * 100).toFixed(0)}%`).join(" ")}`);
+      }
+      return said.join(", ");
+    },
+  },
+  {
+    name: "render:hero-is-never-hidden", slow: true, // by nothing that a map can have, and by no boss
+    async run(env) {
+      const said = [];
+      for (const [shape, width, height] of SHAPES) {
+        const { page } = await open(env, { frozen: true, context: { viewport: { width, height } } });
+        const out = await page.evaluate(() => {
+          const list = [], spot = (p, away) => { const z = p.z + away; return { x: p.x, z, y: terrainHeight(p.x, z) }; };
+          // Right before him, and half-way to the camera if it is high enough there. Everything that a map has, also what the next one brings
+          const things = {
+            altar: (s, at) => { s.altars = [{ ...at, r: 4, progress: 0, done: false }]; }, usedAltar: (s, at) => { s.altars = [{ ...at, r: 4, progress: 1, done: true }]; },
+            shrine: (s, at) => { s.shrines = [{ ...at, r: 4.5, progress: 0, used: false }]; },
+            chest: (s, at) => { s.chests = [{ ...at, free: false, opened: false, ry: 0.4, bob: 0 }]; }, goldenChest: (s, at) => { s.chests = [{ ...at, free: true, opened: false, ry: 0.4, bob: 0 }]; },
+          };
+          for (const id in PROPS) PROP_MODELS[id].forEach((name, i) => { things[name] = (s, at) => {
+            const kinds = PROP_MODELS[id];
+            while (Math.floor(chance(at.x * 0.37 + at.z) * kinds.length) !== i) at.x += 0.001;
+            s.props = [{ kind: id, ...at, sc: 1.3, r: PROPS[id].radius(1.3), ry: 0.7 }];
+          }; });
+          for (const def of [FOE_DEFS.golem, ...Object.values(BOSS_DEFS)]) things[def.id] = (s, at) => {
+            if (def.role) addBoss(def, at.x, at.z, { phase: 1, shielded: false, stunTimer: 0 }); else spawnFoe(def.id, at.x, at.z);
+            Object.assign(s.enemies[0], { x: at.x, z: at.z, y: at.y, yaw: Math.PI, atkCd: 99 });
+          };
+          for (const theme of ["day", "boss"]) for (const name in things) for (const [away, pitch] of [["near", 0.44], ["near", 0.25], ["far", 0.25]]) {
+            const p = emptyMap(), rig = models[name] || models[({ usedAltar: "altar" })[name]] || models[(FOE_DEFS[name] || BOSS_DEFS[name]).mesh];
+            if (theme === "boss") Object.assign(G, { mainBossSummoned: true, finalSwarm: true });
+            camPitch = pitch;
+            const wide = BOSS_DEFS[name] ? BOSS_DEFS[name].radius + 0.6 : Math.max(1.6, Math.min(2.2, rig.max[2] + 0.5));
+            things[name](G, spot(p, away === "near" ? wide : 5.5));
+            renderScene(); lighting.run = null; // the light of now, at once
+            list.push([`${name}, ${away}, camera ${pitch}, ${theme}`, heroShare(), unaware(heroShare)]);
+          }
+          // Around the portal in the arena of the boss, on its steps and down the hill, with the camera on all sides
+          for (const [x, z] of [[0, -4], [-3.4, -9], [4, -2.5], [-6.5, 0], [4.5, 2], [0, 4], [4, 8], [6, -8]]) for (let yaw = 0; yaw < 6.2; yaw += Math.PI / 4) {
+            const p = emptyMap();
+            Object.assign(G, { mainBossSummoned: true, finalSwarm: true }); camYaw = yaw;
+            Object.assign(p, { x: PORTAL_X + x, z: PORTAL_Z + z, y: terrainHeight(PORTAL_X + x, PORTAL_Z + z) });
+            renderScene(); lighting.run = null;
+            list.push([`portal, ${x} ${z}, camera at ${yaw.toFixed(1)}`, heroShare(), unaware(heroShare)]);
+          }
+          return list;
+        });
+        if (process.env.SHOW) for (const [what, now, before] of out) console.log(shape, what, now.toFixed(2), before.toFixed(2));
+        for (const [what, now] of out) assert(now > 0.5, `${shape}, ${what}: only ${(now * 100).toFixed(0)}% of the hero can be seen`);
+        const hidden = out.filter(([, , before]) => before < 0.3).length;
+        assert(hidden > out.length * 0.35, `${shape}: solid, only ${hidden} of ${out.length} would hide him`);
+        said.push(`${shape}: ${(Math.min(...out.map(([, now]) => now)) * 100).toFixed(0)}% at least`);
+      }
+      return said.join(", ");
+    },
+  },
+  {
+    name: "render:danger-behind-what-hides-the-hero", // warnings on the ground and enemy shots can be told through it
+    async run(env) {
+      const { page } = await open(env, { frozen: true, context: { viewport: { width: 844, height: 390 } } });
+      const out = await page.evaluate((PRESETS) => PRESETS.flatMap((q) => [false, true].flatMap((boss) => ["portal", "tree", "altar"].map((what) => {
+        useGraphics(QUALITIES[q].values);
+        const p = emptyMap(), change = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+        if (boss) Object.assign(G, { mainBossSummoned: true, finalSwarm: true });
+        if (what === "portal") { p.x = PORTAL_X; p.z = PORTAL_Z - 5; p.y = terrainHeight(p.x, p.z); }
+        const at = { x: p.x, z: p.z + 3.5, y: terrainHeight(p.x, p.z + 3.5) };
+        if (what === "tree") G.props = [{ kind: "tree", ...at, r: 1.2, sc: 1.2, ry: 1 }];
+        if (what === "altar") G.altars = [{ ...at, r: 4, progress: 1, done: true }]; // a used one, without its own marks
+        renderScene(); lighting.run = null;
+        const lane = { kind: "lane", x: p.x - 1, z: p.z + 6, y: p.y, ang: Math.PI + 0.1, len: 14, width: 2.4, life: 0.5, maxLife: 0.72 };
+        const shots = (what === "altar" ? [0.1] : [-1.4, 1.1]).flatMap((x) => ["arrow", "ember"].map((kind, i) => ({ kind, fromPlayer: false, x: p.x + x, y: p.y + 0.9 + i * 1.1, z: p.z + 0.6, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 })));
+        const picture = (danger) => { G.hazards = danger === "lane" ? [lane] : []; G.projectiles = danger === "shots" ? shots : []; return shot(); };
+        const places = [putPlaces, putPortalSwirl], free = (danger) => { putPlaces = putPortalSwirl = () => {}; try { return picture(danger); } finally { [putPlaces, putPortalSwirl] = places; } };
+        return { where: `${what}, ${q}, ${boss ? "boss" : "day"}`, tell: ["lane", "shots"].map((danger) => {
+          const none = free(), alone = free(danger), solid = [unaware(() => picture()), unaware(() => picture(danger))], now = [picture(), picture(danger)];
+          let under = 0, told = 0;
+          for (let i = 0; i < none.length; i += 4) if (change(none, alone, i) >= 60 && change(...solid, i) < 20) { under++; if (change(...now, i) > 25) told++; }
+          return [danger, under, told / under];
+        }) };
+      }))), QUALITIES);
+      if (process.env.SHOW) for (const { where, tell } of out) console.log(where, tell.join(" "));
+      for (const { where, tell } of out) for (const [danger, under, told] of tell) assert(under > 100 && told > 0.75, `${where}: ${(told * 100).toFixed(0)}% of ${under} pixels tell of the ${danger} behind it`);
+      return `at least ${(Math.min(...out.flatMap(({ tell }) => tell.map((t) => t[2]))) * 100).toFixed(0)}% of what it covers`;
+    },
+  },
+  {
+    name: "render:only-what-hides-the-hero", // becomes glass, and softly: no jump, no flicker behind a row of trees, and hardly any calls more
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate((PRESETS) => {
+        const how = (rig) => { const batch = rig.parts[0].mesh.id * PASSES; return ["PLAIN", "LINED", "GLASSY", "WARNING", "HIDING"].filter((_, pass) => engine.batchSize[batch + pass]).join(); };
+        const tree = (x, z, sc = 1.1) => ({ kind: "tree", x, y: terrainHeight(x, z), z, r: 1.2, sc, ry: 1 }), all = () => [...new Set(PROP_MODELS.tree.map((name) => how(models[name])).filter(Boolean))].join();
+        const where = {};
+        for (const [name, x, z] of [["before", 0, 3], ["beside", 5.5, 3], ["behind", 0, -3], ["near the camera, beside", 6, 9]]) { const p = emptyMap(); G.props = [tree(p.x + x, p.z + z)]; renderScene(); where[name] = all(); }
+        { const p = emptyMap(); p.x = PORTAL_X; p.z = PORTAL_Z + 3; p.y = terrainHeight(p.x, p.z); renderScene(); where["portal behind him"] = how(models.bossPortal); }
+        { const p = emptyMap(); G.pots = [{ x: p.x, y: p.y, z: p.z + 9, alive: true, r: 0.9 }]; renderScene(); where.pot = how(models.clayPot); }
+        { const p = emptyMap(); spawnFoe("goblin", p.x, p.z + 1.6); renderScene(); where.goblin = how(models.goblin); }
+
+        // He runs along behind a row of trees and then behind the portal. How solid is each thing from picture to picture?
+        const paths = {}, solidOf = (rig) => { const batch = rig.parts[0].mesh.id * PASSES + HIDING; return engine.batchSize[batch] ? engine.sortedFloats[engine.batchFrom[batch] * INSTANCE_WORDS + 14] : 1; };
+        for (const [name, rig] of [["tree", null], ["portal", models.bossPortal]]) {
+          const p = emptyMap(); let last = 1, most = 0, turns = 0, way = 0, least = 1;
+          const trees = Array.from({ length: 6 }, (_, i) => tree(i * 4 - 10, 15.5));
+          if (!rig) G.props = trees;
+          const x0 = -14, z = rig ? PORTAL_Z - 5 : 12;
+          for (let x = x0; x < -x0; x += 9 / 60) {
+            Object.assign(p, { x, z, y: terrainHeight(x, z) });
+            if (rig) renderScene(); else { G.props = [trees[2]]; renderScene(); } // the others are the same, one after the other
+            const now = rig ? solidOf(rig) : Math.min(...PROP_MODELS.tree.map((n) => solidOf(models[n])));
+            most = Math.max(most, Math.abs(now - last)); least = Math.min(least, now);
+            if (now !== last && Math.sign(now - last) !== way) { turns++; way = Math.sign(now - last); }
+            last = now;
+          }
+          paths[name] = { most, turns, least };
+        }
+
+        // Nobody moves, only the glass gets thinner. A beam, and shots in front of the tree and behind it, stay as they are
+        const jumps = {}, calls = {};
+        for (const q of PRESETS) {
+          useGraphics(QUALITIES[q].values);
+          const p = emptyMap(), real = solidity;
+          G.props = [tree(p.x, p.z + 4)];
+          G.altars = [{ x: p.x + 1.5, z: p.z + 6, y: terrainHeight(p.x + 1.5, p.z + 6), r: 4, progress: 0, done: false }];
+          G.projectiles = ["ember", "arrow"].flatMap((kind, i) => [1, 7].map((away) => ({ kind, fromPlayer: false, x: p.x + 0.8 - i * 1.6, y: p.y + 1, z: p.z + away, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 })));
+          let last = null, most = 0;
+          for (let s = 1; s > GLASS.least; s -= 0.02) {
+            solidity = (rig) => rig.name.startsWith("tree") || rig === models.altar ? s : 1;
+            const px = shot();
+            (calls[q] = calls[q] || []).push(engine.drawCalls);
+            if (last) most = Math.max(most, differ(px, last, 14));
+            last = px;
+          }
+          solidity = real; jumps[q] = most; calls[q] = [Math.min(...calls[q]), Math.max(...calls[q])];
+        }
+        return { where, paths, jumps, calls };
+      }, QUALITIES);
+      const { where, paths, jumps, calls } = out;
+      if (process.env.SHOW) console.log(JSON.stringify(out));
+      assert.deepEqual(where, { before: "HIDING", beside: "LINED", behind: "LINED", "near the camera, beside": "LINED", "portal behind him": "LINED", pot: "LINED", goblin: "LINED" });
+      for (const name in paths) {
+        const { most, turns, least } = paths[name];
+        assert(least < 0.3 && turns === 2, `${name}: it has to become glass once and solid again, but changes ${turns} times, down to ${least}`);
+        assert(most < 0.15, `${name}: from one picture to the next it changes by ${most.toFixed(2)}`);
+      }
+      for (const q of QUALITIES) {
+        assert(jumps[q] < 0.0005, `${q}: ${(jumps[q] * 100).toFixed(2)}% of the picture jump while a tree becomes glass`); // thin outlines get wider pixel by pixel
+        assert(calls[q][1] - calls[q][0] <= 7, `${q}: glass takes ${calls[q][1] - calls[q][0]} draw calls more`);
+      }
+      return `${QUALITIES.map((q) => calls[q].join(" to ")).join(", ")} calls`;
     },
   },
   {

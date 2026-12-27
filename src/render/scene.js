@@ -40,7 +40,7 @@ function placeCamera() {
     view.atX = 0; view.atY = 3; view.atZ = -10;
     return;
   }
-  const p = G.player;
+  const p = G.player; // the line to him comes before the shaking, or what is like glass would flicker with it
   const sx = shakeAmt > 0 ? (fxRandom() - 0.5) * shakeAmt : 0;
   const sy = shakeAmt > 0 ? (fxRandom() - 0.5) * shakeAmt : 0;
   view.atX = p.x; view.atY = p.y + 1.9; view.atZ = p.z;
@@ -49,6 +49,7 @@ function placeCamera() {
   view.x = p.x + Math.sin(camYaw) * horiz + sx;
   view.z = p.z + Math.cos(camYaw) * horiz;
   view.y = Math.max(drawnHeight(view.x, view.z) + 2.4, view.atY + Math.sin(camPitch) * effDist) + sy;
+  aimSight(view.x - sx, view.y - sy, view.z, p);
 }
 
 /* ---------- What things look like ----------
@@ -84,6 +85,7 @@ const COLORS = {
 
 function drawScene() {
   const s = G, isMenu = appMode === "start";
+  sight.on = false; sight.front = -Infinity; // unless the camera follows the hero
   placeCamera();
   const fighting = s.mainBossSummoned && !s.mainBossDefeated;
   lighting.update(isMenu ? "day" : fighting ? "boss" : s.finalSwarm ? "swarm" : "day");
@@ -158,21 +160,21 @@ function putPlaces(s) {
     if (hidden(pr)) continue;
     const kinds = PROP_MODELS[pr.kind];
     place(pr.x, pr.y, pr.z, 0, pr.ry, 0, pr.sc);
-    drawModel(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, AS_IT_IS, 0, DARK, 0, stateOfThing());
+    drawThing(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, stateOfThing());
   }
   for (let i = 0; i < s.pots.length; i++) {
     const pot = s.pots[i];
     if (!pot.alive || hidden(pot)) continue;
     const near = Math.max(0, 1 - Math.hypot(pot.x - s.player.x, pot.z - s.player.z) / 3.5); // it shakes when the hero comes
     place(pot.x, pot.y, pot.z, 0, i * 0.7, near && Math.sin(fxTime * 26) * 0.14 * near, 1.1);
-    drawModel(models.clayPot, lines);
+    drawThing(models.clayPot, lines, null);
   }
   for (let i = 0; i < s.shrines.length; i++) {
     const sh = s.shrines[i];
     if (hidden(sh)) continue;
     place(sh.x, sh.y, sh.z, 0, i, 0, 1);
-    if (sh.used) drawModel(models.shrine, lines, USED, 0, DARK, 0, stateOfThing(0, true));
-    else drawModel(models.shrine, lines, AS_IT_IS, 0, C.zone, 0, stateOfThing());
+    if (sh.used) drawThing(models.shrine, lines, stateOfThing(0, true), DARK, 0, USED);
+    else drawThing(models.shrine, lines, stateOfThing(), C.zone);
   }
   for (let i = 0; i < s.chests.length; i++) {
     const c = s.chests[i];
@@ -180,19 +182,20 @@ function putPlaces(s) {
     if (open === 1 || hidden(c)) continue;
     const hop = c.free && !open ? Math.abs(Math.sin(c.bob)) : 0;
     place(c.x, c.y + hop * 0.35, c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
-    if (c.free) drawModel(models.goldenChest, lines, AS_IT_IS, 0, GOLDEN.glow, GOLDEN.line, stateOfThing(open)); else drawModel(models.chest, lines, AS_IT_IS, 0, DARK, 0, stateOfThing(open));
+    if (c.free) drawThing(models.goldenChest, lines, stateOfThing(open), GOLDEN.glow, GOLDEN.line); else drawThing(models.chest, lines, stateOfThing(open));
   }
   for (let i = 0; i < s.altars.length; i++) {
     const a = s.altars[i];
     place(a.x, a.y, a.z, 0, i, 0, 1);
-    if (a.done) drawModel(models.altar, lines, USED, 0, DARK, 0, stateOfThing(0, true)); else drawModel(models.altar, lines, AS_IT_IS, 0, C.altar, 0.3, stateOfThing());
+    if (a.done) drawThing(models.altar, lines, stateOfThing(0, true), DARK, 0, USED); else drawThing(models.altar, lines, stateOfThing(), C.altar, 0.3);
   }
   const portalY = terrainHeight(PORTAL_X, PORTAL_Z);
   place(PORTAL_X, portalY, PORTAL_Z, 0, PORTAL_YAW, 0, 1);
   // In the final swarm it is the way out, so its red outline shows from everywhere
-  drawModel(models.bossPortal, s.finalSwarm ? Infinity : lines, AS_IT_IS, 0, C.portal, s.finalSwarm ? 0.6 : 0);
-  putPortalSwirl(s, PORTAL_X, portalY, PORTAL_Z);
+  drawThing(models.bossPortal, s.finalSwarm ? Infinity : lines, null, C.portal, s.finalSwarm ? 0.6 : 0);
+  putPortalSwirl(s, PORTAL_X, portalY, PORTAL_Z, solidity(models.bossPortal));
 }
+const drawThing = (rig, lines, state, glow = DARK, lineGlow = 0, tint = AS_IT_IS) => drawModel(rig, lines, tint, 0, glow, lineGlow, state, SCENERY);
 
 /* Chests open, foes grow when they come, and jump up and vanish when they die. Only the picture knows: for the rules all of that
    happens at once. While the clock stands still, as in many tests, there is nothing of it. */
@@ -245,7 +248,7 @@ function putLeaving(lines) {
     const size = e.scale * keyed(k, [0, 1], [0.35, 1.05], [1, 0.05]), tall = 1 + 0.25 * (1 - k), wide = size / Math.sqrt(tall);
     place(e.x, e.y + 0.9 * k * (2 - k), e.z, 0, e.yaw + 2.5 * k, 0, wide, size * tall, wide);
     const { hit } = STATES, lit = k < 0.4; // for 0.1 s the last blow shows like any other
-    drawModel(models[e.mesh], lines, AS_IT_IS, hit.flash * (1 - k), lit ? hit.glow : DARK, lit ? hit.line : 0, stateOfThing(0, false, 1), true);
+    drawModel(models[e.mesh], lines, AS_IT_IS, hit.flash * (1 - k), lit ? hit.glow : DARK, lit ? hit.line : 0, stateOfThing(0, false, 1), FOE);
   }
 }
 
@@ -267,10 +270,10 @@ function putFoes(s) {
     // Every hit shows at the outline, only a foe that is about to charge keeps its own. Elites and the king show it not at full strength: many elites
     // near the camera would flash four times in a second
     const { hit } = STATES, light = hitLight(e), lit = light > 0.4 && e.state !== "windup";
-    drawModel(rig, lines, look.tint, hit.flash * bodyLight(e, light), lit ? hit.glow : look.glow, lit ? Math.max(hit.line, look.line * 0.65) : look.line, stateOfFoe(e, rig), true);
+    drawModel(rig, lines, look.tint, hit.flash * bodyLight(e, light), lit ? hit.glow : look.glow, lit ? Math.max(hit.line, look.line * 0.65) : look.line, stateOfFoe(e, rig), FOE);
     if (!e.elite) continue;
     place(e.x, e.y + e.hTop + CROWN_AT + Math.sin(e.bob) * 0.06, e.z, 0, fxTime * 2, 0, 1);
-    drawModel(models.crown, lines, AS_IT_IS, 0, COLORS.goldGlow, 0, null, true);
+    drawModel(models.crown, lines, AS_IT_IS, 0, COLORS.goldGlow, 0, null, FOE);
   }
   [lastFoes, foesNow] = [foesNow, lastFoes];
 }

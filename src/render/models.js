@@ -48,12 +48,13 @@ function fitToModels(M) {
      pose, poses     the function of the model, and what it gets: name of a part -> its Pose, and `whole`
      tris, min, max  triangles, and extent of the parts as they are attached
      top             its height when it stands there in its pose
+     high            [x, z, half its width, half its depth] of what is higher than a step: the gate without its base
      middle, reach } for the ball around it that decides whether it is in sight */
 function buildModel(name, model, baked, def = null) {
   const simple = typeof model === "function";
   const rig = {
     name, def, parts: [], pose: simple ? waddle : model.pose || null, poses: { whole: new Pose() },
-    tris: 0, min: null, max: null, top: 0, middle: 0, reach: 0,
+    tris: 0, min: null, max: null, top: 0, high: null, middle: 0, reach: 0,
   };
   const meshOf = {};
   for (const [id, part] of Object.entries(simple ? { body: { build: model } } : model.parts)) {
@@ -81,7 +82,7 @@ function buildModel(name, model, baked, def = null) {
   if (rig.pose) try { rig.pose(rig.poses, { ...STANDING, memory: {} }); standing = measure(rig, baked); } catch (err) { /* it will be reported in the game */ }
   if (!Number.isFinite(standing.max[1])) standing = attached;
   runPose(rig, null);
-  Object.assign(rig, { min: attached.min, max: attached.max, top: standing.max[1], middle: (attached.min[1] + attached.max[1]) / 2 });
+  Object.assign(rig, { min: attached.min, max: attached.max, top: standing.max[1], high: extentAbove(Math.min(STEP, attached.max[1] * 0.4), attached), middle: (attached.min[1] + attached.max[1]) / 2 });
   const reaches = ({ corners }) => { for (const p of corners) rig.reach = Math.max(rig.reach, Math.hypot(p[0], p[1] - rig.middle, p[2])); };
   reaches(attached); reaches(standing);
   // The poses that reach far. What needs a real foe for them is as large as when it stands
@@ -93,6 +94,12 @@ function buildModel(name, model, baked, def = null) {
   runPose(rig, null);
   rig.reach = rig.reach * 1.15 + 0.15; // other poses, and the outline
   return rig;
+}
+const STEP = 1; // metres
+function extentAbove(height, { corners }) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, y, z] of corners) if (y >= height) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2];
 }
 // Its corners and extent as its parts are now
 function measure(rig, baked) {
@@ -387,20 +394,27 @@ function checkPose(name, p) {
 const AS_IT_IS = [1, 1, 1], DARK = [0, 0, 0];
 /* rig: entry of `models`. lines: up to this distance it gets an outline.
    tint: 0 to 2 per colour, 1 = as it is. flash: how white it is. glow: light of its own, lineGlow: how much the outline takes of
-   it. state: from stateOfFoe() or stateOfHero(), without it the model stands still. glass: near the camera one sees through it.
-   It is drawn that way a little before it is no longer solid anywhere, so nothing jumps. */
-function drawModel(rig, lines, tint = AS_IT_IS, flash = 0, glow = DARK, lineGlow = 0, state = null, glass = false) {
+   it. state: from stateOfFoe() or stateOfHero(), without it the model stands still. glass: SCENERY is like glass where it hides
+   the hero, see sight.js, a FOE also near the camera. It is drawn that way a little before it is no longer solid anywhere, so
+   nothing jumps. */
+const SCENERY = 1, FOE = 2;
+function drawModel(rig, lines, tint = AS_IT_IS, flash = 0, glow = DARK, lineGlow = 0, state = null, glass = 0) {
   if (!modelInSight(rig)) return;
-  const { x, sx, sy, sz, z } = target, y = target.y + rig.middle * sy;
-  const pass = glass && engine.isNear(x, y, z, rig.reach * Math.max(sx, sy, sz)) ? GLASSY : engine.distanceTo(x, y, z) < lines ? LINED : PLAIN;
-  putParts(rig, pass, tint, flash, glow, lineGlow, state);
+  const { x, sx, sy, sz, z } = target, y = target.y + rig.middle * sy, solid = glass ? solidity(rig, glass === FOE) : 1;
+  const like = solid < 1 || (glass === FOE && engine.isNear(x, y, z, rig.reach * Math.max(sx, sy, sz)));
+  const lined = engine.distanceTo(x, y, z) < lines, pass = like ? (glass === FOE ? GLASSY : HIDING) : lined ? LINED : PLAIN;
+  if (pass === HIDING) {
+    noteHiding(x, z);
+    if (!lined) lineGlow = 0; // else an outline that nobody has seen before would be there at once, see the shader
+  }
+  putParts(rig, pass, tint, flash, glow, lineGlow, state, solid);
 }
 // The same for what can hit the hero: an outline at any distance, and no effect covers it
-function drawWarning(rig, tint, glow, lineGlow) { if (modelInSight(rig)) putParts(rig, WARNING, tint, 0, glow, lineGlow, null); }
-function putParts(rig, pass, tint, flash, glow, lineGlow, state) {
+function drawWarning(rig, tint, glow, lineGlow) { if (modelInSight(rig)) putParts(rig, WARNING, tint, 0, glow, lineGlow, null, 1); }
+function putParts(rig, pass, tint, flash, glow, lineGlow, state, solid) {
   const { parts } = rig;
   const color = packBytes(tint[0] / 2, tint[1] / 2, tint[2] / 2, flash), shine = packBytes(glow[0], glow[1], glow[2], lineGlow);
   runPose(rig, state);
   arrange(rig);
-  for (let i = 0; i < parts.length; i++) if (!parts[i].hidden) engine.put(parts[i].mesh, pass, parts[i].drawn, color, shine);
+  for (let i = 0; i < parts.length; i++) if (!parts[i].hidden) engine.put(parts[i].mesh, pass, parts[i].drawn, color, shine, solid);
 }

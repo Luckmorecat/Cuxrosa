@@ -7,7 +7,7 @@
      slash    a crescent around the hero
      dome     a shield
      sprite   a disc that faces the camera: flames, smoke, sparks, rings, enemy shots
-     portal   the swirl in the gate of the boss. The only one that is solid
+     portal   the swirl in the gate of the boss. The only one that is solid, unless it hides the hero
 
    The style is that of a cartoon: flat colours with hard edges, a dark rim where something has to stand out against sand and
    sky. No soft smoke. Colours come out multiplied with their opacity. `light` (iGlow.a) says how much of it only adds light,
@@ -260,19 +260,21 @@ void main() {
 PROGRAMS.portal = {
   attributes: AIR_ATTRIBUTES,
   vertex: AIR_VERTEX + `
+attribute float iSolid;
 varying vec2 vC;
-varying vec2 vS; // how far it has opened, how clear the air is
+varying vec3 vS; // how far it has opened, how clear the air is, how solid
 void main() {
   vec3 w = iM0.xyz + vec3(cos(iM1.y) * aSpot.x * iM0.w, aSpot.y * iM1.x, -sin(iM1.y) * aSpot.x * iM0.w);
   gl_Position = uVP * vec4(w, 1.0);
   vC = aSpot.xy;
-  vS = vec2(iM1.z, clearAir(length(uEye - w)));
+  vS = vec3(iM1.z, clearAir(length(uEye - w)), iSolid);
   vA = vec4(iTint.rgb * 2.0, 1.0);
   vB = iGlow;
 }`,
   fragment: AIR_FRAGMENT + GLSL.grade + `
-uniform vec3 uSky;
-varying vec2 vC, vS;
+uniform vec3 uSky, uGlass;
+varying vec2 vC;
+varying vec3 vS;
 void main() {
   float r = length(vC), g = atan(vC.y, vC.x + 0.0001) * 0.15915;
   float n = texture2D(uNoise, vec2(g * 2.0 + r * 0.9 - uTime * 0.10, r * 0.55 - uTime * 0.28)).g;
@@ -280,6 +282,7 @@ void main() {
   vec3 c = mix(vec3(0.13, 0.02, 0.09), vA.rgb * 0.60, smoothstep(0.42, 0.45, f));
   c = mix(c, vA.rgb, smoothstep(0.60, 0.63, f));
   c = mix(c, vB.rgb, smoothstep(0.86, 0.89, f));
-  gl_FragColor = vec4(grade(mix(uSky, c, vS.y)), 1.0);
+  float solid = vS.z * (1.0 - (1.0 - vS.z) / (1.0 - uGlass.z) * clamp(1.4 - 0.4 / gl_FragCoord.w, 0.0, 1.0)); // as in the shader of models
+  gl_FragColor = vec4(grade(mix(uSky, c, vS.y)) * solid, solid);
 }`,
 };

@@ -13,13 +13,15 @@ const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres,
 const LINES_FADE = [LINES_END - 14, LINES_END - 2];   // in between they fade. Done a little early, because large models reach nearer than their middle
 /* Foes near the camera are like glass, so that they do not hide the hero and what threatens him. Shares of the way from the camera
    to what it looks at: solid from `solid` on, as thin as they get up to `thin`. least: how solid they are there */
-const GLASS = { solid: 0.63, thin: 0.5, least: 0.28 };
+const GLASS = { solid: 0.63, thin: 0.5, least: 0.28 }; // what hides the hero is not solid either, wherever it is: see sight.js
 const FIELD_OF_VIEW = 58 * Math.PI / 180, NEAREST = 0.5, FURTHEST = 220;
 
 /* How an instance is drawn: without its outline, with it, like glass with it, or with it and after all effects, so that none of them
-   hides it. In this order: what is next to each other can share a call, see drawMeshes() */
-const PLAIN = 0, LINED = 1, GLASSY = 2, WARNING = 3, PASSES = 4;
-const MOST_INSTANCES = 2048, INSTANCE_WORDS = 14, INSTANCE_BYTES = INSTANCE_WORDS * 4;
+   hides it. In this order: what is next to each other can share a call, see drawMeshes(). HIDING: scenery that is like glass, because
+   the hero is behind it. It comes after everybody whom one should see through it, see drawGlass() */
+const PLAIN = 0, LINED = 1, GLASSY = 2, WARNING = 3, HIDING = 4, PASSES = 5;
+const IN_FRONT = LINED; // effects have no outline: with them it means that they are in front of such scenery
+const MOST_INSTANCES = 2048, INSTANCE_WORDS = 15, INSTANCE_BYTES = INSTANCE_WORDS * 4;
 const KEPT_FREE = 128;    // of them, for what hurts the hero: it is put last, see putDanger()
 const ARCS = 96, ARC = 2 * Math.PI / ARCS;
 const PORTION = 64;       // instances are sent in multiples of that
@@ -73,7 +75,7 @@ const UNIFORMS = {
   uRock: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3fv(at, g.rock) },
   uHeight: { when: "once", set: (gl, at) => gl.uniform1i(at, 0) }, // number of the texture unit
   uNoise: { when: "once", set: (gl, at) => gl.uniform1i(at, 1) },
-  uSeeThrough: { when: "once", set: (gl, at) => gl.uniform1f(at, 0) },
+  uSeeThrough: { when: "once", set: (gl, at) => gl.uniform2f(at, 0, 0) },
 };
 // The colours of the theme: uSky, uLight...
 for (const key of THEME_COLORS.filter((k) => k !== "sun")) {
@@ -433,9 +435,10 @@ class Engine {
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
-  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: LINED, PLAIN, WARNING or GLASSY. color and shine: iTint and iGlow of
-     the shaders, from packBytes(). What the numbers mean is up to the shader, see drawModel(), putMark() and fx.js. */
-  put(mesh, pass, rows, color, shine) {
+  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: PLAIN, LINED, GLASSY, WARNING or HIDING. color and shine: iTint and
+     iGlow of the shaders, from packBytes(). solid: below 1 only for what is like glass. What the numbers mean is up to the shader, see
+     drawModel(), putMark() and fx.js. */
+  put(mesh, pass, rows, color, shine, solid = 1) {
     const i = this.instances;
     if (i >= this.room) {
       if (!this.warned) console.warn(`More than ${this.room} things in one picture, the last ones are left out`);
@@ -444,10 +447,10 @@ class Engine {
     }
     this.instances = i + 1;
     this.batchOf[i] = mesh.id * PASSES + pass;
-    if (pass === GLASSY) { this.glassy.push(i); this.depths[i] = this.depthOf(rows[3], rows[7], rows[11]); }
+    if (pass === GLASSY || pass === HIDING) { this.glassy.push(i); this.depths[i] = this.depthOf(rows[3], rows[7], rows[11]); }
     const f = i * INSTANCE_WORDS, floats = this.comingFloats;
     for (let k = 0; k < 12; k++) floats[f + k] = rows[k];
-    this.comingWords[f + 12] = color; this.comingWords[f + 13] = shine;
+    this.comingWords[f + 12] = color; this.comingWords[f + 13] = shine; floats[f + 14] = solid;
   }
 
   // What is put from now on can hurt the hero. There is always room for it, and foes like glass do not hide it, see drawGlass()
@@ -462,10 +465,10 @@ class Engine {
     for (let i = 0; i < instances; i++) batchSize[batchOf[i]]++;
     for (let i = this.dangerFrom; i < instances; i++) dangerSize[batchOf[i]]++;
     for (let b = 0, at = 0; b < batchSize.length; b++) { batchFrom[b] = batchNext[b] = at; at += batchSize[b]; }
-    for (let i = 0; i < instances; i++) if (batchOf[i] % PASSES !== GLASSY) this.sortIn(i);
+    for (let i = 0; i < instances; i++) { const pass = batchOf[i] % PASSES; if (pass !== GLASSY && pass !== HIDING) this.sortIn(i); }
     if (glassy.length > 1) glassy.sort((a, b) => depths[b] - depths[a]);
-    for (let i = 0; i < glassy.length; i++) this.sortIn(glassy[i]);
-    this.hasGlass = glassy.length > 0;
+    this.hasGlass = this.isHiding = false;
+    for (let i = 0; i < glassy.length; i++) { this.sortIn(glassy[i]); if (batchOf[glassy[i]] % PASSES === GLASSY) this.hasGlass = true; else this.isHiding = true; }
     glassy.length = 0;
     if (!this.instanced || !instances) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.stream[this.frame % STREAM_BUFFERS]);
@@ -502,6 +505,7 @@ class Engine {
     gl.vertexAttribPointer(6, 4, gl.FLOAT, false, INSTANCE_BYTES, at + 32);
     gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, INSTANCE_BYTES, at + 48);
     gl.vertexAttribPointer(8, 4, gl.UNSIGNED_BYTE, true, INSTANCE_BYTES, at + 52);
+    gl.vertexAttribPointer(9, 1, gl.FLOAT, false, INSTANCE_BYTES, at + 56);
   }
   drawInstances(mesh, from, count, indices = mesh.count) {
     const { gl } = this;
@@ -516,6 +520,7 @@ class Engine {
       const w = i * INSTANCE_WORDS, c = w * 4 + 48;
       for (let k = 0; k < 3; k++) gl.vertexAttrib4f(4 + k, f[w + k * 4], f[w + k * 4 + 1], f[w + k * 4 + 2], f[w + k * 4 + 3]);
       for (let k = 0; k < 2; k++) gl.vertexAttrib4f(7 + k, b[c + k * 4] / 255, b[c + k * 4 + 1] / 255, b[c + k * 4 + 2] / 255, b[c + k * 4 + 3] / 255);
+      gl.vertexAttrib1f(9, f[w + 14]);
       gl.drawElements(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, mesh.first * 2);
       this.drawCalls++;
     }
@@ -541,12 +546,12 @@ class Engine {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  // Everything of these shapes that is in the picture, one after the other. danger: only what can hurt the hero
-  drawShapes(order, danger = false) {
+  // Those of these shapes that are in the picture, one after the other. danger: only what can hurt the hero
+  drawShapes(order, pass = PLAIN, danger = false) {
     const { batchSize, batchFrom, dangerSize } = this;
     let started = false;
     for (let i = 0; i < order.length; i++) {
-      const { program, mesh } = order[i], batch = mesh.id * PASSES + PLAIN, count = (danger ? dangerSize : batchSize)[batch], from = batchFrom[batch] + batchSize[batch] - count;
+      const { program, mesh } = order[i], batch = mesh.id * PASSES + pass, count = (danger ? dangerSize : batchSize)[batch], from = batchFrom[batch] + batchSize[batch] - count;
       if (!count) continue;
       if (!started) { this.useMarkLayout(); this.useStream(); started = true; }
       this.useProgram(program);
@@ -561,15 +566,26 @@ class Engine {
      common with one like glass, of their own kind or of another. Some of their parts may be missing behind it: calls of their own
      would be up to 50 more in a crowd.
      What can hurt the hero comes before it, so that no shot flies unseen behind it, and once more in its usual place. The other
-     effects only come later: before it, those in front of the solid foes in these calls would be covered. */
+     effects only come later: before it, those in front of the solid foes in these calls would be covered.
+     Scenery that hides the hero comes last, in calls of its own: whoever is behind it, foes and effects, is there already. The effects
+     in front of it come in their usual place. */
   drawGlass() {
-    const { gl } = this;
-    if (!this.hasGlass) return;
-    this.drawWarnings();
-    this.drawEffects(true);
-    gl.enable(gl.BLEND);
-    this.drawMeshes(PLAIN, GLASSY, true);
-    gl.disable(gl.BLEND);
+    const { gl, hasGlass, isHiding } = this;
+    if (hasGlass || isHiding) this.drawWarnings();
+    if (hasGlass) {
+      this.drawEffects(PLAIN, true);
+      if (isHiding) this.drawEffects(IN_FRONT, true);
+      gl.enable(gl.BLEND);
+      this.drawMeshes(PLAIN, GLASSY, true);
+      gl.disable(gl.BLEND);
+    }
+    if (isHiding) {
+      this.drawEffects(PLAIN);
+      gl.enable(gl.BLEND);
+      this.drawPortal(HIDING);
+      this.drawMeshes(HIDING, HIDING);
+      gl.disable(gl.BLEND);
+    }
   }
   /* What can hit the hero comes last. It lies as deep in the picture as before, so foes and hills still hide it, but no flame
      and no flash of the hero does. LEQUAL: also where drawGlass() has drawn it already */
@@ -590,7 +606,8 @@ class Engine {
       if (!started) {
         started = true;
         const { places } = this.useProgram("model");
-        gl.uniform1f(places.uSeeThrough, !glass ? 0 : this.look.lines.character ? 1 : 2);
+        const { character, thing } = this.look.lines, hiding = first === HIDING;
+        gl.uniform2f(places.uSeeThrough, !glass && !hiding ? 0 : (hiding ? thing : character) ? 1 : 2, hiding ? 0 : 1);
         this.useModelLayout(this.modelBuffers);
         this.useStream();
       }
@@ -613,23 +630,23 @@ class Engine {
     this.drawCalls++;
   }
 
-  // The swirl in the gate is solid and seen from both sides
-  drawPortal() {
+  // The swirl in the gate is seen from both sides, and solid like the gate, or like glass with it
+  drawPortal(pass = PLAIN) {
     const { gl } = this;
     gl.disable(gl.CULL_FACE);
-    this.drawShapes(this.portalOrder);
+    this.drawShapes(this.portalOrder, pass);
     gl.enable(gl.CULL_FACE);
   }
 
   /* Effects in the air, over everything solid. A dome only shows its near half, everything else can be seen from both sides: the
-     shapes face the camera, or are flat. danger: only those that can hurt the hero */
-  drawEffects(danger = false) {
+     shapes face the camera, or are flat. pass: PLAIN, or IN_FRONT if the others are drawn already. danger: only those that can hurt the hero */
+  drawEffects(pass = this.isHiding ? IN_FRONT : PLAIN, danger = false) {
     const { gl } = this;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
-    this.drawShapes(this.domeOrder, danger);
+    this.drawShapes(this.domeOrder, pass, danger);
     gl.disable(gl.CULL_FACE);
-    this.drawShapes(this.effectOrder, danger);
+    this.drawShapes(this.effectOrder, pass, danger);
     gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
