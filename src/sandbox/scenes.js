@@ -319,7 +319,7 @@ function makeScenes(begin) {
       title: "Tour of the map", group: "World", noPicture: true,
       stage() { begin(7); G.spawnTimer = 1e6; this.live(0); camera(20, 0.4, camYaw); },
       live(t) {
-        const a = t * 0.3, r = ARENA_RADIUS * 0.5;
+        const r = ARENA_RADIUS * 0.5, a = t * 11 / r; // 11 m/s on every map
         put(P(), Math.sin(a) * r, Math.cos(a) * r);
         P().yaw = a + Math.PI / 2;
         P().walkPhase = t * 13;
@@ -331,10 +331,11 @@ function makeScenes(begin) {
       title: "Steep slope", group: "World", freeze: true,
       stage() {
         empty();
+        const most = ARENA_RADIUS - 12; // not up the ridge
         let best = [0, 0, 0];
-        for (let x = -60; x <= 60; x += 2) for (let z = -60; z <= 60; z += 2) {
+        for (let x = -most; x <= most; x += 2) for (let z = -most; z <= most; z += 2) {
           const n = terrainNormal(x, z), s = Math.hypot(n[0], n[2]);
-          if (Math.hypot(x, z) < 62 && s > best[2]) best = [x, z, s];
+          if (Math.hypot(x, z) <= most && s > best[2]) best = [x, z, s];
         }
         const [x, z] = best;
         put(P(), x, z); P().yaw = 0.6;
@@ -342,7 +343,7 @@ function makeScenes(begin) {
         Object.keys(FOE_DEFS).forEach((id, i) => foe(id, x - 5 + i * 5, z - 5));
         G.shrines.push({ x: x + 9, y: ground(x + 9, z), z, progress: 0, used: false, r: 4.5 });
         G.hazards.push({ kind: "meteor", x: x - 8, y: ground(x - 8, z + 1) + 0.12, z: z + 1, r: 4.2, life: 0.3, maxLife: 1.25, dmg: 0 });
-        camera(17, 0.35, 0.4);
+        camera(17, 0.35, Math.atan2(x - PORTAL_X, z - PORTAL_Z) - 0.6); // with the portal beyond, mostly it is on its hill
       },
     },
 
@@ -386,7 +387,7 @@ function makeScenes(begin) {
     "boss-swarm": { // the heaviest moment there can be
       title: "Boss fight with a swarm", group: "Fights", noPicture: true, options: ["foes", "mix"], hud: true, steps: 4,
       stage({ foes = 46, mix } = {}) {
-        const b = bossArena(8, 9, 18);
+        const b = bossArena(8, 0, 20); // around the king the ground is uneven: here as much of the lanes can be seen as on average
         for (const id of ["sword", "aura", "lightning", "firestaff"]) weapon(id, 3);
         tome("quantity");
         setPhase(b, b.def.phases.length + 1, true);

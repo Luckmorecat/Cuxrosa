@@ -80,7 +80,8 @@
       if (t % 100 === 0) T.jump();
       inputState.slideHeld = t % 400 > 370;
     };
-    T.part("bot", { seed: 202, secs: 345, every: 15, input: bot });
+    // With some seeds he gets nothing but a sword, and runs in circles ahead of 48 foes. With this one he beats both mini-bosses
+    T.part("bot", { seed: 205, secs: 345, every: 15, input: bot });
   };
 
   /* ---------- Main boss: walk in, three phases, altars, victory ---------- */
@@ -303,7 +304,7 @@
     // Foes left far behind reappear ahead of the player.
     T.part("recycled", {
       seed: 950, secs: 5, every: 1,
-      setup: () => { unarmed(); P().x = 62; P().z = 0; for (let k = 0; k < 5; k++) { spawnFoe("goblin", -40 + k * 9, k * 3); } },
+      setup: () => { unarmed(); P().x = ARENA_RADIUS - 12; P().z = 0; for (let k = 0; k < 5; k++) { spawnFoe("goblin", P().x - 102 + k * 9, k * 3); } },
       input: (t) => { keepAlive(); T.steer(1, 0.1); },
     });
   };

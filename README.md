@@ -9,7 +9,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 
 ## Features
 
-- **Single Level**: *Sunlit Pine Valley* — low-poly rolling-hills arena with pine trees, mossy boulders, breakable clay pots, 4 Charge Shrines, 6 escalating-cost Treasure Chests, and the north hilltop **Boss Skull Portal**.
+- **Single Level**: *Sunlit Pine Valley* — low-poly rolling-hills arena, 220 m across, with pine trees, mossy boulders, breakable clay pots, 4 Charge Shrines, 6 escalating-cost Treasure Chests, and the **Boss Skull Portal** on the hilltop in the far north.
 - **Single Playable Character**: *Sir Bonk* — starts with the **Bonk Sword**, double jump, and the **Reinforced Bonk** passive (+2% Armor and +2% Damage per level).
 - **3 Unique Foes** (plus crowned **Elite** variants):
   1. **Goblin Bonker** — fast melee pack chaser.

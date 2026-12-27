@@ -1,8 +1,10 @@
 "use strict";
 
 {
-  const RADIUS = 74;
-  const PORTAL = { x: 0, z: -52, arena: 38 }; // on the northern hill
+  const RADIUS = 110;
+  const PORTAL = { x: 0, z: -Math.round(RADIUS * 0.7), arena: 38 }; // on the northern hill
+  const share = (k) => Math.round(RADIUS * k); // of the way from the middle to the edge
+  const perArea = (n) => Math.round(n * Math.PI * RADIUS * RADIUS / 1000); // n on every 1000 square metres
 
   const GRASS = hexToRgb("#51a65c"), HILL_GRASS = hexToRgb("#8cc766"); // the higher, the more of the second
   const toPortal = (x, z) => Math.hypot(x - PORTAL.x, z - PORTAL.z);
@@ -36,7 +38,7 @@
     },
     // Trodden earth in the middle and around the portal
     path: { color: "#d8c594", edge: "#a88655", amount: (x, y, z) => Math.max(12.5 - Math.hypot(x, z), 14.5 - toPortal(x, z)) / 6 },
-    rock: { color: "#7f8cab", amount: (x, y, z, slope) => Math.max((Math.hypot(x, z) - 72) / 6, (0.7 - slope) * 14) },
+    rock: { color: "#7f8cab", amount: (x, y, z, slope) => Math.max((Math.hypot(x, z) - RADIUS + 2) / 6, (0.7 - slope) * 14) },
 
     themes: {
       day: { sky: "#a4d9f3", skyTop: "#3f9be8" },
@@ -54,13 +56,17 @@
     },
     fog: [42, 112],
 
-    shrines: { angles: [0.65, 2.45, 3.85, 5.55], jitter: 0.35, dist: [34, 48] }, // one per quadrant
+    shrines: { angles: [0.65, 2.45, 3.85, 5.55], jitter: 0.35, dist: [share(0.46), share(0.65)] }, // one per quadrant
     props: [
-      { prop: "tree", count: 44, dist: [14, 72], clear: 3.2, scale: [0.85, 1.3], tries: 600 },
-      { prop: "rock", count: 24, dist: [12, 68], clear: 2.8, scale: [0.85, 1.5] },
+      { prop: "tree", count: perArea(2.55), dist: [14, RADIUS - 2], clear: 3.2, scale: [0.85, 1.3], tries: 600 },
+      { prop: "rock", count: perArea(1.4), dist: [12, RADIUS - 6], clear: 2.8, scale: [0.85, 1.5] },
     ],
-    pots: { count: 24, dist: [10, 65], clear: 1.5, tries: 350 },
-    chests: { count: 6, dist: [16, 60], clear: 3.0, tries: 350, even: false },
+    /* Pots hold experience, gold and hearts. They are still as close together as trees and rocks, or most of the valley would have
+       nothing to find, and a hero only passes some of them: bots that lived until 5:00 broke about 20 of these 53, and 15 of 24
+       when the radius was 74. Either way that is 1 to 2% of their experience. Shrines and chests make him a lot stronger, so a
+       larger valley has no more of them. */
+    pots: { count: perArea(1.4), dist: [10, RADIUS - 9], clear: 1.5, tries: 350 },
+    chests: { count: 6, dist: [share(0.22), share(0.81)], clear: 3.0, tries: 350, even: false },
 
     waves: [
       { until: 35, foes: { goblin: 80, archer: 20 } },
