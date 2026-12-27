@@ -6,10 +6,10 @@
   "0.02 toast : 🎁 Relic - Effect"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:40","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
-  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"61 / 100","ui-gold":"🪙 9","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:30","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
-  {"t":20,"ui-lvl":"LV 1","ui-hp-text":"77 / 100","ui-gold":"🪙 9","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:20","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
-  {"t":30,"ui-lvl":"LV 1","ui-hp-text":"47 / 100","ui-gold":"🪙 9","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:10","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
-  {"t":40,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 9","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:00","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "}]},
+  {"t":10,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:30","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":20,"ui-lvl":"LV 1","ui-hp-text":"49 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:20","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":30,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:10","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":40,"ui-lvl":"LV 1","ui-hp-text":"84 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"01:00","wave-label":"WAVE 3","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "}]},
 {"name": "final-swarm-cap",
  "log": [
   "0.02 banner show danger: ⚔ SWARM INTENSIFIES!",
@@ -17,9 +17,9 @@
   "1.00 banner show danger: 🔥 FINAL SWARM! Reach the Skull Portal!"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"00:01","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"57 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:04","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
-  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:10","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"active: CHEST (25g)","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
-  {"t":18,"ui-lvl":"LV 1","ui-hp-text":"80 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:16","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
-  {"t":24,"ui-lvl":"LV 1","ui-hp-text":"47 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:22","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "}]}
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:04","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":12,"ui-lvl":"LV 1","ui-hp-text":"85 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:10","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":18,"ui-lvl":"LV 1","ui-hp-text":"62 / 100","ui-gold":"🪙 13","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:16","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "},
+  {"t":24,"ui-lvl":"LV 1","ui-hp-text":"47 / 100","ui-gold":"🪙 13","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"+00:22","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"0%","pips":"2/0","button":"","boss":"GROMMASH THE IRON BOAR | MINI-BOSS | 100% | "}]}
  ]
 }

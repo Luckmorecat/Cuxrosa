@@ -7,36 +7,35 @@
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
   {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💪 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💪 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/1","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💪 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/1","button":"","boss":""}]},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💪 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💪 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/1","button":"","boss":""}]},
 {"name": "haste",
  "log": [
   "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
   "0.02 toast : 🎁 Relic - Effect"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
-  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⏱️ 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⏱️ 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⏱️ 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 8","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⏱️ 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 8","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⏱️ 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/1","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 8","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1⏱️ 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/1","button":"","boss":""}]},
 {"name": "size",
  "log": [
   "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
   "0.02 toast : 🎁 Relic - Effect"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
-  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1📐 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1📐 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 0","ui-kills-num":"3","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1📐 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"28.5714%","pips":"2/1","button":"","boss":""}]},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1📐 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1📐 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1📐 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""}]},
 {"name": "quantity",
  "log": [
   "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
-  "0.02 toast : 🎁 Relic - Effect",
-  "5.28 LEVEL 2 UP! tome/haste/common/new \"Haste Tome: NEW! +14% Attack Speed. (1×)\" ; tome/might/common/new \"Might Tome: NEW! +18% Damage to all weapons. (1×)\" ; weapon/firestaff/common/new \"Firestaff: NEW! Launches explosive fireballs at the nearest foe.\" => 0"],
+  "0.02 toast : 🎁 Relic - Effect"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
-  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1➕ 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"active: CHEST (25g)","boss":""},
-  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1➕ 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/0","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 2","ui-hp-text":"24 / 100","ui-gold":"🪙 8","ui-kills-num":"2","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1➕ 6⏱️ 1","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"4.83871%","pips":"2/1","button":"","boss":""}]},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1➕ 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1➕ 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 0","ui-kills-num":"1","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1➕ 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""}]},
 {"name": "agility",
  "log": [
   "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
@@ -44,8 +43,8 @@
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
   {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💨 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💨 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💨 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"51.4286%","pips":"2/1","button":"","boss":""}]},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 13","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💨 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 13","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1💨 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
 {"name": "luck",
  "log": [
   "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
@@ -53,16 +52,16 @@
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
   {"t":2,"ui-lvl":"LV 1","ui-hp-text":"22 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🍀 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 10","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🍀 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"92 / 100","ui-gold":"🪙 14","ui-kills-num":"2","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🍀 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"57.1429%","pips":"2/1","button":"","boss":""}]},
+  {"t":4,"ui-lvl":"LV 1","ui-hp-text":"23 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🍀 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"24 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1🍀 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]},
 {"name": "vitality",
  "log": [
   "0.02 banner show: Survive 5:00 & enter the North Skull Portal!",
   "0.02 toast : 🎁 Relic - Effect"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"30 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
-  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"84 / 158","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1❤️ 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"active: CHEST (25g)","boss":""},
+  {"t":2,"ui-lvl":"LV 1","ui-hp-text":"84 / 158","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1❤️ 2","timer-box":"04:58","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
   {"t":4,"ui-lvl":"LV 1","ui-hp-text":"191 / 251","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1❤️ 4","timer-box":"04:56","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""},
-  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"295 / 341","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1❤️ 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]}
+  {"t":6,"ui-lvl":"LV 1","ui-hp-text":"304 / 341","ui-gold":"🪙 12","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1❤️ 6","timer-box":"04:54","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/1","button":"","boss":""}]}
  ]
 }
