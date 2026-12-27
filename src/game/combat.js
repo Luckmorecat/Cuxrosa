@@ -101,7 +101,7 @@ function hurtPlayer(rawDmg) {
   }
   if (dmg > 0) {
     p.hp -= dmg;
-    addFloat(p.x, p.y + 2.6, p.z, "-" + dmg, "#f87171", true);
+    addFloat(p.x, p.y + 2.6, p.z, "-" + Math.ceil(dmg), "#f87171", true);
     sfx.hurt();
     shakeAmt = Math.max(shakeAmt, 0.45);
     if (dmg >= G.stats.maxHp * 0.2) hitPause(SHORT_STOP);

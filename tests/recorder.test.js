@@ -180,12 +180,16 @@ module.exports = [
         engine.lost = true; during(10); engine.lost = false; // the graphics come back empty
         out.lost = during(10);
         out.blurAgain = !document.body.classList.contains("checking-display");
+        setModeUI("play"); during(10); finishRun(false);
+        out.fall = during(100); // the hero falls before the summary comes, and only then the check begins
+        during(20);
+        out.summary = during(100);
         recorder.stop();
         setModeUI("play"); setModeUI("pause");
         out.off = during(10);
         return out;
       }, HZ);
-      assert.deepEqual(r, { check: 0, rest: 20, settings: 10, turned: 10, option: 10, lost: 10, blurAgain: true, off: 10 });
+      assert.deepEqual(r, { check: 0, rest: 20, settings: 10, turned: 10, option: 10, lost: 10, blurAgain: true, fall: 100, summary: 0, off: 10 });
     },
   },
   {

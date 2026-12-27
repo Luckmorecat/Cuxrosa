@@ -123,6 +123,7 @@
     Sandbox.clock = 1000;
     for (const k in keys) keys[k] = false;
     shakeAmt = 0; hudTick = 0; menuTime = 0; fxTime = 0; fxSeed = 1; camDist = 17.5; camManualCooldown = 0;
+    lastPicture = Infinity; // whoever is in the first picture is simply there, whatever was shown before
     SETTINGS.autoCam.use(o.play && defaultAutoCam);
     const wanted = o.scene === "model" ? choice : { ...choice, ...(o.hero && { hero: o.hero }), ...(o.map && { map: o.map }) };
     startRun(wanted);

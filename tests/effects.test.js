@@ -528,6 +528,9 @@ module.exports = [
         fxTime = 100;
         for (let i = 0; i < 120; i++) { fxTime = 100 + i / 60; e.flash = 0.1; const now = hitLight(e); if (now > before) hits++; before = now; }
         e.flash = 0;
+        // And so does the dome of a boss
+        raiseShield(); let waves = 0;
+        for (let i = 0; i < 180; i++) { const { hit } = shield; hitShield({ x: 0, z: 0 }, 1, 1); if (shield.hit > hit) waves++; passEffects(1 / 60); }
         // Twenty foes that are hit in turns: the outline of each shows it, but their bodies get lighter in few moments
         clearFlashes();
         const foes = Array.from({ length: 20 }, () => ({ flash: 0 })), moments = new Set(); let lines = 0;
@@ -538,14 +541,26 @@ module.exports = [
         }
         // What is large and bright takes part
         const without = Object.values(EFFECTS).filter((f) => !f.lasts && !f.flash && f.rows.some((r) => ["blast", "flame", "rays"].includes(r.kind))).map((f) => f.id);
-        return { lines, moments: [...moments], without, often: play("often", 3, 6, 2), rare: play("rare", 3, 6, 2), together, later, again, hits, none: hitLight(e) };
+        return { waves, lines, moments: [...moments], without, often: play("often", 3, 6, 2), rare: play("rare", 3, 6, 2), together, later, again, hits, none: hitLight(e) };
       });
-      assert.deepEqual([out.often, out.rare, out.hits, out.none], [4, 2, 4, 0]);
+      assert.deepEqual([out.often, out.rare, out.hits, out.none, out.waves], [4, 2, 4, 0, 5]);
       let began = -99;
       const shared = out.moments.every((at) => { if (at - began >= 24) began = at; return at - began <= 3; }); // steps
       assert(out.lines === 20 && out.moments.length >= 2 && shared, `${out.lines} of 20 hits show, bodies get lighter at the steps ${out.moments}`);
       assert.deepEqual(out.without, [], "these effects flash, but do not take part in the brake");
       assert.deepEqual([out.together, out.later, out.again], [[true, true, true, false, false], [false, true, true], [true, true, true]]); // what starts together with a rare one may be bright, too
+    },
+  },
+  {
+    name: "effects:pickups-shine-where-they-lie", // dozens of small ones that fly to the hero together would flicker
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        bare(0.5, 14); setLevel(2); renderScene();
+        const look = putLook, lit = (kind, magneted) => { let n = 0; putLook = () => { n++; }; try { putPickupLights([{ kind, magneted, x: 0, y: 1, z: 0 }]); } finally { putLook = look; } return n; };
+        return ["xp", "gold", "heart", "pow_magnet"].map((kind) => [kind, lit(kind, false), lit(kind, true)]);
+      });
+      assert.deepEqual(out, [["xp", 1, 0], ["gold", 1, 0], ["heart", 1, 1], ["pow_magnet", 1, 1]]);
     },
   },
   {

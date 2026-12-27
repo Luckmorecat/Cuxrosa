@@ -79,15 +79,38 @@ without leaving out what is not in sight, before and after the graphics were los
 `render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
 `render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground, in every light and setting;
 `SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.
-
+`render:foes-at-the-camera` puts a golem on a danger lane right in front of the camera and measures how much of the lane, and of
+arrows and embers behind him, one sees through him, and that his outline still says what he is about to do.
+`render:glass-changes-nothing-elsewhere` looks at effects and shots in front of solid foes meanwhile.
+`render:foes-become-glass-softly` lets every foe and boss become like glass step by step: no pixel may jump, and it must not take
+more draw calls. `render:looks-change-no-rules` plays the same run with and without pictures, up to the end of the hero.
 `render:zones-are-where-they-work` walks to the edge of each ring and looks whether the rules draw the line there, too.
 `render:wind-up-for-every-eye` looks at foes that are about to charge as somebody would who cannot tell red from green, and
-makes sure that nothing flashes more than three times per second. `render:states-can-be-seen` has a line for everything that
+makes sure that no wind-up changes back to light more than twice per second. `render:states-can-be-seen` has a line for everything that
 tells the player something: add yours when you add a new state.
 
 - `env.open({ smooth: true })` switches smooth edges on. All other tests run without, because the simulated graphics card
   takes four times as long with them.
 - The browser may throw a drawn picture away as soon as a script ends. Read pixels in the same task as `renderScene()`.
+
+## Models (`models:*`)
+
+Most of these measure every hero, foe and boss that is defined, so they need no new line for a new one. Not these: the poses before
+an attack that is no charge are listed in `models:wind-ups`, `models:bosses-announce` only knows what the wave of the king and the
+boar looks like, and `models:smooth-hero` and `models:hero-falls` play the first hero.
+
+`models:limits` counts triangles and parts. `models:closed` draws each model from all sides in several poses and looks for the
+back of a triangle, which would be a hole. `models:silhouettes` compares the black shapes at a height of 48 pixels.
+`models:stand-out-from-the-ground` measures how much characters, pickups and shots differ from grass and stone in the light of
+day, final swarm and boss fight, as people see colours (CIE L\*a\*b\*, 1976): 25 is easy to see, the old goblin had 11 to 22.
+`models:wind-ups` compares the shape before an attack with that of a walk. `models:bars-and-crowns` measures the real height,
+`models:smooth-hero` how far each part of the hero moves between two pictures while he does everything that he can.
+`models:come-and-go`, `models:bosses-rise` and `models:hero-falls` check that growing foes, opening chests, bosses out of the
+ground and the fall at the end exist only in the picture. `models:poses-are-soft` compares the way from pose to pose with 20, 60
+and 140 pictures per second, `models:in-sight` whether the ball that decides who is left out has room for every pose.
+`models:bosses-announce` lets each boss touch the hero for 45 seconds: no blow may hide that an attack is coming, and what looks
+like the start of a wave has to be one. `render:feet-on-the-ground` looks for parts that sink into it. `SHOW=1` prints the
+numbers.
 
 ## Effects (`effects:*`)
 
@@ -172,8 +195,9 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads, for each of
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `effects.test.js`, `graphics.test.js`,
-`sandbox.test.js`, `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `models.test.js`, `effects.test.js`,
+`graphics.test.js`, `sandbox.test.js`, `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`,
+`shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`), `lib/flashes.js` (counts flashes). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
 game that a test may break), `lib/results.js` (the maths of the benchmark).

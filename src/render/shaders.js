@@ -84,22 +84,24 @@ float groundY(vec2 xz) {
 
 const PROGRAMS = {
   /* ---------- Models ----------
-     Drawn twice: the body, then with uHull = 1 its outline: the same mesh, blown up a little, of which only the far side
-     shows. aHull is the way along which a corner moves, made by MeshBuilder.bake(). */
+     The body, and right after it in the same call its outline: the same mesh, blown up a little and inside out, so that only
+     its far side shows, see outlineOf(). aHull is the way along which a corner of it moves, made by MeshBuilder.bake(). */
   model: {
     attributes: ["aPos", "aNorm", "aHull", "aCol", ...INSTANCE],
     vertex: `
 attribute vec3 aPos;
-attribute vec4 aNorm, aHull, aCol; // w: gloss, width of the line, glow of its own
+attribute vec4 aNorm, aHull, aCol; // w: gloss (-1: this is the outline), width of the line, glow of its own
 attribute vec4 iM0, iM1, iM2, iTint, iGlow;
 uniform mat4 uVP;
 uniform vec3 uEye;
 uniform vec4 uLine; // width in the world, least and most width in pixels, world units per pixel at distance 1
 uniform vec2 uFog;  // where it starts, 1 / length
+uniform vec3 uGlass; // foes near the camera: metres from which on they are solid, how fast that ends, how solid they are at least
 uniform vec2 uInk;  // the same for dark outlines: they get thinner and lighter before they end, else they would pop up
-uniform mediump float uHull;
-varying vec3 vN, vV, vCol, vGlow;
-varying vec4 vMat; // gloss, glow of its own, fog, flash
+uniform float uSeeThrough; // 0: solid, 1: like glass near the camera, 2: and the outline is only as wide as the body is like glass
+varying vec3 vN, vV, vGlow;
+varying vec4 vCol; // a: how solid
+varying vec4 vMat; // gloss (-1: outline), glow of its own, fog, flash
 void main() {
   vec4 p = vec4(aPos, 1.0);
   vec3 w = vec3(dot(iM0, p), dot(iM1, p), dot(iM2, p));
@@ -110,28 +112,30 @@ void main() {
   vN = vec3(dot(iM0.xyz, aNorm.xyz), dot(iM1.xyz, aNorm.xyz), dot(iM2.xyz, aNorm.xyz));
   vMat = vec4(aNorm.w, aCol.a, clamp((dist - uFog.x) * uFog.y, 0.0, 1.0), iTint.a);
   vGlow = iGlow.rgb;
-  vCol = base;
-  if (uHull > 0.5) {
+  float solid = clamp(1.0 - (uGlass.x - clip.w) * uGlass.y, uGlass.z, 1.0);
+  vCol = vec4(base, uSeeThrough > 0.5 ? solid : 1.0);
+  if (aNorm.w < -0.5) {
     vec3 m = vec3(dot(iM0.xyz, aHull.xyz), dot(iM1.xyz, aHull.xyz), dot(iM2.xyz, aHull.xyz));
     float s = length(vec3(iM0.y, iM1.y, iM2.y)); // the size of the instance must not change the width
     float px = uLine.w * clip.w, far = clamp((dist - uInk.x) * uInk.y, 0.0, 1.0);
     float a = clamp(uLine.x, uLine.y * px, uLine.z * px) * aHull.w * (1.0 + 0.7 * iGlow.a) * (1.0 - far * (1.0 - iGlow.a));
+    float says = step(0.01, iGlow.a); // such an outline must stay as it is
+    if (uSeeThrough > 1.5) a *= max(1.0 - solid, says);
     clip += uVP * vec4(m * (2.0 * a / s), 0.0);
     vec3 ink = mix(base * 0.16 + vec3(0.02, 0.02, 0.05), base * 0.6, far);
-    vCol = mix(ink, iGlow.rgb, iGlow.a);
+    vCol = vec4(mix(ink, iGlow.rgb, iGlow.a), max(says, mix(0.45, 1.0, vCol.a))); // dark ones fade a little, too, or a crowd at the camera is a tangle of lines
   }
   gl_Position = clip;
 }`,
     fragment: GLSL.head + GLSL.light + GLSL.grade + `
-uniform mediump float uHull;
 uniform vec3 uRim;
-varying vec3 vN, vV, vCol, vGlow;
-varying vec4 vMat;
+varying vec3 vN, vV, vGlow;
+varying vec4 vCol, vMat;
 void main() {
-  vec3 c = vCol;
-  if (uHull < 0.5) {
+  vec3 c = vCol.rgb;
+  if (vMat.x > -0.5) {
     vec3 n = normalize(vN);
-    c = toon(vCol, n, 0.02);
+    c = toon(vCol.rgb, n, 0.02);
 #ifdef FANCY
     vec3 v = normalize(vV);
     float up = n.y * 0.5 + 0.5, f = 1.0 - max(dot(n, v), 0.0);
@@ -139,12 +143,12 @@ void main() {
     c += vGlow * smoothstep(0.55, 0.85, f) * 0.45;
     c += uLight * vMat.x * smoothstep(0.955, 0.970, dot(n, normalize(v + uSun)));
 #endif
-    c = mix(c, vCol * 1.15, vMat.y);
+    c = mix(c, vCol.rgb * 1.15, vMat.y);
     c += vGlow * (0.08 + 0.5 * vMat.y);
     c = mix(c, vec3(1.0), vMat.w); // a hit makes the body white, the dark line stays
   }
   c = mix(c, uSky, vMat.z);
-  gl_FragColor = vec4(grade(c), 1.0);
+  gl_FragColor = vec4(grade(c) * vCol.a, vCol.a);
 }`,
   },
 

@@ -21,7 +21,9 @@ const SHOTS = {};
 const HAZARDS = {};
 
 /* ---------- Models ----------
-   A model stands on y = 0 and faces +Z. Its left hand is at +X. There are two ways to write one.
+   A model stands on y = 0 and faces +Z. Its left hand is at +X. A foe may have 700 triangles, and everybody 10 parts of 8
+   different shapes: there can be a hundred foes at once. The test models:limits has all limits and checks them. There are two
+   ways to write a model.
 
    1. A function that adds shapes to a MeshBuilder, see render/mesh-builder.js. That is all it takes: the outline, the soft
       shading and a swaying walk come by themselves.
@@ -38,15 +40,31 @@ const HAZARDS = {};
           parts: {
             body: { build(mb) { ... } },
             head: { on: "body", at: [0, 1.2, 0], build(mb) { ... } }, // shapes around the neck at 0, 0, 0
+            hair: { on: "head", at: [0, 0.6, 0], loose: 0.5, build(mb) { ... } }, // comes after every movement of the head
             legL: { at: [0.2, 0.5, 0], build(mb) { ... } },           // shapes below the hip
             legR: { at: [-0.2, 0.5, 0], same: "legL" },
+            armR: { on: "body", at: [-0.4, 0.9, 0], build(mb) { ... } }, // the right hand is at -X
+            club: { on: "armR", at: [0, -0.4, 0], free: true, build(mb) { ... } }, // points up, however the arm is turned
           },
           pose(p, s) {
             const swing = Math.sin(s.phase) * s.speed;
             p.legL.rx = swing * 0.8; p.legR.rx = -swing * 0.8;
-            p.head.rx = -0.2 * s.windup;
+            p.whole.y = 0.1 * Math.abs(swing);                        // a hop with every step
+            p.body.sy = 1 + 0.02 * Math.sin(s.time * 2);              // it breathes
+            if (s.windup > 0) { p.armR.rx = -2.6 * s.windup; p.whole.squash(1.1); } // rx below 0 raises an arm in front
+            if (s.attack > 0) {                                       // over the head, down to the ground, and back
+              const k = 1 - s.attack;
+              p.armR.rx = keyed(k, [0, -2], [0.3, -2.8], [0.5, -0.8], [1, 0]);
+              p.club.rx = keyed(k, [0, -0.5], [0.3, -1], [0.5, 1.6], [1, 0]);
+            }
+            p.head.rx = -0.4 * s.hurt;
           },
         }
+
+      A pose may change at once, from walking to a wind-up for example: everybody gets from one to the next softly, within about
+      a tenth of a second. keyed(k, [0, a], [0.5, b], [1, c]) goes softly from value to value while k goes from 0 to 1. For
+      foes that come in crowds keyframes() saves time, see golem.js.
+      What reads from far away: the whole body leans, both arms do the same, and the hands leave the outline of the body.
 
       Every picture starts from the parts as they are attached. pose() says how each is moved from there:
         p.head.x y z        metres
@@ -61,14 +79,32 @@ const HAZARDS = {};
       What s tells (0 to 1 unless it says otherwise):
         time                seconds, for things that never stop
         phase, speed        of walking: phase grows on and on, speed is 0 when it stands, 1 at its usual speed (at most 1.5)
+        hurt                1 when it is hit, then down to 0
+        attack              1 when an attack begins, then down to 0 within 0.4 seconds. Of foes and bosses: whenever update()
+                            sets e.atkCd to a higher number, and again and again while they can reach the hero. He is hurt at
+                            about 0.6, so that is where the blow should land. Of heroes: a blow with the sword, which hits at 1
+       only of foes and bosses:
+        soon                goes up to 1 in the last half second before e.atkCd is at 0: draw the bow, raise the hammer
+        touch               true while `attack` is only a blow at a hero within reach, and update() has not attacked. Show
+                            something else then if the real attack is one to jump over. Bosses do not strike like that in the
+                            last second before an attack, so that `soon` can be seen
         windup              how far it has got with the wind-up of a charge, 0 if there is none
         charging stunned shielded slowed      true or false
-        attack              1 at the moment of an attack, then down to 0. Of foes and bosses: whenever update() sets e.atkCd,
-                            and when they touch the hero and hurt him
-        hurt                1 when it is hit, then down to 0
-        airborne rising sliding               true or false, only of heroes
-        memory              an empty object at first, of this one foe only, for what a pose wants to remember
-        e                   the foe or hero itself, to be read only
+        distance            metres to the hero
+       only of heroes:
+        turn                how fast he turns, from -1 (to his right) to 1 (to his left): to lean into it
+        aim                 where the blow of `attack` goes, in radians from where he looks, above 0 is to his left
+        airborne rising sliding               true or false
+        flip                after a jump in the air, 1 down to 0
+        landed              after a jump, 1 down to 0
+        fallen              goes up to 1 when he has lost: he falls, and lies there
+       only of chests, shrines and altars:
+        open                how far a chest is open
+        used                true when its blessing is gone
+      and always:
+        memory              an empty object at first, of this one hero, foe or boss only, for what a pose wants to remember.
+                            Chests, shrines, altars and foes that vanish share one, so it is of no use to them
+        e                   the foe or hero itself, to be read only. null when the game measures how high the model is
       A mistake in pose() is shown on screen, and the model stands still. */
 const PART_FORMAT = {
   build: [FUNCTION],         // build(mb) adds the shapes. (0, 0, 0) is the point around which the part turns
@@ -78,6 +114,7 @@ const PART_FORMAT = {
   on: [TEXT],                // hangs on that part above and moves with it. Without it: on the model itself
   at: [PLACE, [0, 0, 0]],    // where, seen from the part that it hangs on
   free: [FLAG, false],       // it moves with that part, but does not turn with it: a club that stays upright in the hand
+  loose: [SHARE, 0],         // hangs loosely and comes after the rest: 0.4 for ears, 0.6 for a cape
 };
 const MODEL_FORMAT = { parts: tableOf(group(PART_FORMAT)), pose: [FUNCTION] };
 const MODEL = {
@@ -176,7 +213,7 @@ const FIGHTER_FORMAT = {
   hp: POSITIVE, dmg: NUMBER, speed: NUMBER,
   radius: POSITIVE,          // body size for hits and contact damage
   scale: [POSITIVE, 1],      // of the model
-  height: POSITIVE,          // of the model before scaling; the HP bar, crown and damage numbers sit on top
+  height: [POSITIVE],        // where HP bar, crown and damage numbers sit, before scaling. Without it: on top of the model
   xp: NUMBER, gold: NUMBER,
   color: COLOR,              // of the burst when it dies
   contactHeight: [POSITIVE, 2.1], // a player this far above or below is not touched
@@ -206,13 +243,12 @@ const BOSS_FORMAT = {
   // Phase 1, 2, ... each end at `below` (share of hp): the shield goes up until that many altars are captured.
   // mark: where the HP bar shows it, if not exactly there.
   phases: [listOf(group({ below: NUMBER, altars: POSITIVE, mark: [NUMBER] })), []],
-  shield: [group({ y: NUMBER, r: POSITIVE, h: POSITIVE })], // dome around it; by default it fits radius and height
+  shield: [group({ y: NUMBER, r: POSITIVE, h: POSITIVE })], // dome around it; by default it fits the model
   escort: [group({ foe: TEXT, max: POSITIVE, every: POSITIVE })], // foes that keep coming during the fight
 };
 function defineBoss(def) {
   registerWithModel("boss", BOSS_DEFS, BOSS_FORMAT, def);
   if (!def.shortName) def.shortName = def.name;
-  if (!def.shield) def.shield = { y: def.height * def.scale * 0.43, r: def.height * def.scale * 0.65, h: def.height * def.scale * 0.7 };
   if (def.role === "mini") MINIBOSS_DEFS[Object.keys(MINIBOSS_DEFS).length + 1] = def;
   return def;
 }
@@ -276,9 +312,25 @@ const MAP_FORMAT = {
 };
 const defineMap = (def) => register("map", MAPS, MAP_FORMAT, def);
 
-// Trees, rocks and other solid things that a map scatters. radius(scale) is the circle that blocks the player.
-const PROP_FORMAT = { id: TEXT, ...BODY, radius: FUNCTION };
-const defineProp = (def) => registerWithModel("prop", PROPS, PROP_FORMAT, def);
+/* Trees, rocks and other solid things that a map scatters. radius(scale) is the circle that blocks the player.
+
+     defineProp({
+       id: "bush", radius: (scale) => 0.9 * scale,
+       model(mb) { mb.addStone(0, 0.6, 0, 1, 0.8, 0.9, "#2c7f62", 1); },
+       others: [(mb) => mb.addStone(0, 0.8, 0, 0.7, 1, 0.7, "#2c7f62", 2)], // a tall one. It is called "bush-2"
+     }); */
+const PROP_FORMAT = {
+  id: TEXT, ...BODY,
+  others: [listOf(MODEL), []], // more models of it, so that a forest is not made of copies. Its place decides how one looks
+  radius: FUNCTION,
+};
+const PROP_MODELS = {}; // id -> names of all its models
+function defineProp(def) {
+  registerWithModel("prop", PROPS, PROP_FORMAT, def);
+  PROP_MODELS[def.id] = [def.mesh];
+  if (Array.isArray(def.others)) def.others.forEach((model, i) => { const name = `${def.id}-${i + 2}`; addModel(name, model, def); PROP_MODELS[def.id].push(name); });
+  return def;
+}
 
 /* ---------- Weapons ----------
    fire(w, shot) runs when the cooldown is over: w is the player's own copy (w.lvl ...), shot = { p, count, dmg,

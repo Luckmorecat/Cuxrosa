@@ -214,4 +214,18 @@ module.exports = [
       assert(!on, "preserveDrawingBuffer is on: that costs phones a copy of the whole picture per frame");
     },
   },
+  {
+    name: "bug:long-number-over-the-hero", // a shield that is filling up again takes 12.6 of a blow: "-7.4" and worse was to be read
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        __T.begin(1);
+        const p = G.player, { hp } = p;
+        Object.assign(p, { shield: 12.6, invuln: 0 });
+        hurtPlayer(20);
+        return [G.floats[G.floats.length - 1].text, +(hp - p.hp).toFixed(6)]; // the rule stays as it is
+      });
+      assert.deepEqual(out, ["-8", 7.4]);
+    },
+  },
 ];

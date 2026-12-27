@@ -79,10 +79,10 @@ module.exports = [
         ["forgotten in the manifest", replace("src/manifest.js", '  "src/content/foes/golem.js",\n', ""), /unknown foe "golem".*listed in src\/manifest\.js/s],
         ["syntax error", replace("src/content/foes/goblin.js", "defineFoe({", "defineFoe({{"), /src\/content\/foes\/goblin\.js has an error/],
         ["misspelled field", replace("src/content/foes/goblin.js", "speed: 8.4", "sped: 8.4"), /src\/content\/foes\/goblin\.js: foe "goblin": unknown field "sped", did you mean "speed"/],
-        ["broken model", replace("src/content/foes/archer.js", "model(mb) {", 'model(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error: undefined is not a colour/],
+        ["broken model", replace("src/content/foes/archer.js", "build(mb) {", 'build(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error in its part "body": undefined is not a colour/],
         ["mistake in an effect", replace("src/content/effects.js", 'kind: "star", count: 3, size: [0.4', 'kind: "stra", count: 3, size: [0.4'), /src\/content\/effects\.js: effect "hit": "rows\[0\]\.kind" must be .* but it is "stra"/],
         ["mistake in a shot", replace("src/content/shots.js", 'hurts: "hero", model: "arrow"', 'hurst: "hero", model: "arrow"'), /src\/content\/shots\.js: shot "arrow": unknown field "hurst", did you mean "hurts"/],
-        ["function that hides one of the game", replace("src/content/foes/goblin.js", "defineFoe({", "function killEnemy() {}\ndefineFoe({"), /goblin\.js replaces the function killEnemy\(\) of src\/game\/combat\.js/],
+        ["function that hides one of the game", replace("src/content/foes/goblin.js", '"use strict";', '"use strict";\nfunction killEnemy() {}'), /goblin\.js replaces the function killEnemy\(\) of src\/game\/combat\.js/],
         ["the same helper in two files", (copy) => { for (const f of ["goblin", "archer"]) copy.edit(`src/content/foes/${f}.js`, '"use strict";', '"use strict";\nfunction eye(mb) {}'); }, /archer\.js replaces the function eye\(\) of src\/content\/foes\/goblin\.js/],
       ];
       await withCopy(env.game, async (copy) => {
@@ -195,10 +195,13 @@ module.exports = [
         [`{ parts: { head: { on: "body", ${box} }, body: { ${box} } } }`]: /"model\.parts\.head\.on" names "body", which has to come before it/,
         [`{ parts: { legL: { ${box} }, legR: { same: "leg" } } }`]: /"model\.parts\.legR\.same" names an unknown part "leg", did you mean "legL"/,
         [`{ parts: { whole: { ${box} } } }`]: /"whole" stands for the whole model/,
+        [`{ parts: { body: { ${box}, loose: 2 } } }`]: /"model\.parts\.body\.loose" must be a number from 0 to 1, but it is 2/,
         [`{ parts: { body: { ${box} } }, pose: "walk" }`]: /"model\.pose" must be a function, but it is "walk"/,
         "(mb) => {}": /^it has no shapes$/,
         "(mb) => mb.addBox(0, 1, 0, 1, 1, 1, 'red')": /"red" is not a colour/,
         "(mb) => mb.addBall(0, 1, 0, 1, 1, '1 m', '#ffffff')": /a corner is at \(.*NaN.*\), but it needs three numbers/,
+        "(mb) => mb.addTube([[0, 0, 0], [0, 1, 0]], [1], 6, '#ffffff')": /addTube\(\) needs one radius for each point, but there are 2 points and 1 radii/,
+        "(mb) => mb.addTube([[0, 0, 0]], [1], 6, '#ffffff')": /addTube\(\) needs at least two points, but there is one/,
         "(mb) => mb.style({ glos: 1 })": /style\(\): unknown field "glos", did you mean "gloss"/,
         "(mb) => mb.style({ gloss: 3 })": /style\(\): "gloss" must be a number from 0 to 1, but it is 3/,
         "(mb) => mb.style(1)": /style\(\) needs an object/,
@@ -206,7 +209,21 @@ module.exports = [
       };
       for (const [model, want] of Object.entries(cases)) assert.match(await said(model), want, model);
       for (const model of ["{ same: 'archer' }", "null"]) assert.notEqual(await said(model), "", model);
-      assert.equal(await said(`{ parts: { body: { ${box} }, head: { on: "body", at: [0, 1, 0], ${box} }, legL: { ${box} }, legR: { same: "legL", turned: true } }, pose(p, s) { p.legL.rx = 1; } }`), "");
+      assert.equal(await said(`{
+        parts: { body: { ${box} }, head: { on: "body", at: [0, 1, 0], loose: 0.4, ${box} }, legL: { ${box} }, legR: { same: "legL", turned: true }, club: { on: "body", free: true, ${box} } },
+        pose(p, s) { p.legL.rx = 1; p.club.rx = keyed(1 - s.attack, [0, 0], [0.5, 1.5], [1, 0]); p.whole.squash(1 + 0.1 * s.soon); },
+      }`), "");
+      // A prop with several shapes
+      const props = await page.evaluate(() => {
+        const box = (mb) => mb.addBox(0, 1, 0, 1, 1, 1, "#ffffff"), more = { radius: () => 1, model: box };
+        defineProp({ ...more, id: "bush", others: [box, (mb) => mb.addOcta(0, 1, 0, 1, 1, 1, "#ffffff")] });
+        const good = [...contentProblems.splice(0), ...PROP_MODELS.bush, ...["bush", "bush-2", "bush-3"].filter((name) => !MODEL_BUILDERS[name])];
+        defineProp({ ...more, id: "stump", others: ["bush"] });
+        defineProp({ ...more, id: "stick", others: box });
+        return { good, bad: contentProblems.splice(0) };
+      });
+      assert.deepEqual(props.good, ["bush", "bush-2", "bush-3"]);
+      assert.match(props.bad.join("\n"), /prop "stump": "others\[?\.?0\]?" must be a function[^]*prop "stick": "others" must be a list/);
       errors.length = 0;
     },
   },
@@ -221,6 +238,8 @@ module.exports = [
         "'use strict'; p.head.rotZ = 1;": /pose\(\) has an error: Cannot add property rotZ, object is not extensible/,
         "p.head.sx = -1;": /pose\(\) has an error: head\.sx is -1, but a size must be above 0/,
         "p.whole.sy = 0;": /pose\(\) has an error: whole\.sy is 0, but a size must be above 0/,
+        "p.head.rx = keyed(0.5, [0, 1]);": /pose\(\) has an error: keyed\(\) and keyframes\(\) need at least two keys/,
+        "p.head.rx = keyed(0.5, 0, 1);": /pose\(\) has an error: keyed\(\) and keyframes\(\) need at least two keys/,
       };
       for (const [code, want] of Object.entries(NEEDS)) {
         const out = await page.evaluate((code) => {

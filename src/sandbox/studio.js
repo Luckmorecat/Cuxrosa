@@ -80,7 +80,18 @@
         p.grounded = false; p.squashY = lerp(1.24, 1, Math.min(1, k * 3));
       },
     },
+    somersault: {
+      title: "Second jump", kinds: ["hero"], rise: 3.5,
+      set(p, t) {
+        const k = loop(t, 0.9), high = (at) => at * (1 - at) * 4;
+        p.y = 1.2 + high(k) * 2.3; p.vy = 15 * (1 - 2 * k); p.grounded = false;
+        p.jumpsLeft = k < 0.08 ? 2 : 1; // the first one is over
+      },
+    },
     slide: { title: "Slide", kinds: ["hero"], set(p) { walk(p, G.stats.moveSpeed * 1.4); p.sliding = true; p.squashY = 0.64; } },
+    fall: { title: "Has lost", kinds: ["hero"], set(p, t) { p.hp = loop(t, 1.8) < 0.15 ? 1 : 0; } },
+    hurt: { title: "Hurt", kinds: ["hero", "foe", "boss"], set(o, t) { o.flash = Math.max(0, 0.17 - loop(t, 0.8)); } },
+    soon: { title: "Attack is near", kinds: ["foe", "boss"], set(e, t) { e.atkCd = 0.55 * (1 - Math.min(1, loop(t, 1) * 1.4)) + 0.001; } },
     windup: {
       title: "Wind-up", kinds: ["foe", "boss"],
       set(e, t) { e.state = "windup"; e.windupTime = 0.8; e.stateTimer = 0.8 * (1 - loop(t, 0.8)); },
@@ -105,7 +116,7 @@
   const fits = (pose, m) => pose.kinds.includes(m.kind) || (m.kind === "boss" && m.def.role === "main" && pose.kinds.includes("main"));
 
   const FAR = 140; // hidden in the fog
-  let shown = null, body = null, time = 0, yaw = 0;
+  let shown = null, body = null, time = 0, yaw = 0, lastPose = null;
 
   Sandbox.viewer = {
     MODELS, POSES, GROUNDS: Object.keys(GROUNDS), SKIES: Object.keys(SKIES), dress,
@@ -150,7 +161,9 @@
       if (body.def) {
         Object.assign(body, { state: "chase", stateTimer: 0, shielded: false, phase: 1, slowTimer: o.slowed ? 1 : 0 });
         if (body.def.hover) body.y = body.def.hover.height;
-      }
+      } else body.hp = 1;
+      if (o.pose !== lastPose) forgetPoses(); // so that a new one shows at once, in a pause, too
+      lastPose = o.pose;
       const pose = POSES[o.pose];
       if (pose && fits(pose, shown)) pose.set(body, time, dt);
       if (o.flash) body.flash = 0.12 * (1 - loop(time, 0.5)); // hit twice a second

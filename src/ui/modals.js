@@ -46,7 +46,7 @@ function setModeUI(mode) {
   $("screen-start").classList.toggle("active", mode === "start");
   $("screen-upgrade").classList.toggle("active", mode === "upgrade");
   $("screen-pause").classList.toggle("active", mode === "pause");
-  $("screen-end").classList.toggle("active", mode === "end");
+  $("screen-end").classList.toggle("active", mode === "end" && summaryIn <= 0);
   const playing = mode === "play" || mode === "upgrade" || mode === "pause";
   $("hud").classList.toggle("active", playing);
   $("touch-controls").classList.toggle("active", mode === "play");
@@ -95,7 +95,17 @@ function showRunTexts() {
   $("end-boss-name").textContent = boss.shortName;
 }
 
+/* The run is over at once, but one sees the hero fall before the summary covers him. The rules stand still meanwhile. */
+const FALL_SHOWN = 0.9; // seconds
+let summaryIn = 0;      // so many seconds until the summary comes
+function passEnd(dt) {
+  if (summaryIn <= 0) return;
+  summaryIn -= dt;
+  if (summaryIn <= 0) $("screen-end").classList.add("active");
+}
+
 function finishRun(won) {
+  summaryIn = won ? 0 : FALL_SHOWN;
   $("end-title").textContent = won ? "👑 VICTORY!" : "💀 BONKED!";
   $("end-sub").textContent = won ? `You vanquished ${BOSS_DEFS[MAP.mainBoss].name} and saved ${MAP.name}!` : `${G.hero.name} fell in battle — try another build!`;
   $("end-time").textContent = formatTime(G.elapsed);

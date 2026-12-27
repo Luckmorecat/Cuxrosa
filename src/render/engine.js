@@ -4,19 +4,23 @@
 
    Every mesh of every model lies in one block of memory on the graphics card. During a picture, put() collects instances:
    "this mesh, here, with this colour". send() sorts them by mesh and hands them over in one go; then every mesh is drawn once,
-   with all its instances. So a crowd of 100 foes takes as many calls as a crowd of 5.
+   with all its instances and its outline. So a crowd of 100 foes takes as many calls as a crowd of 5.
 
-   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawPortal()  drawSky()  drawEffects()
-   drawWarnings() */
+   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawPortal()  drawSky()  drawGlass()
+   drawEffects()  drawWarnings() */
 
 const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres, and pixels of the page
 const LINES_FADE = [LINES_END - 14, LINES_END - 2];   // in between they fade. Done a little early, because large models reach nearer than their middle
+/* Foes near the camera are like glass, so that they do not hide the hero and what threatens him. Shares of the way from the camera
+   to what it looks at: solid from `solid` on, as thin as they get up to `thin`. least: how solid they are there */
+const GLASS = { solid: 0.63, thin: 0.5, least: 0.28 };
 const FIELD_OF_VIEW = 58 * Math.PI / 180, NEAREST = 0.5, FURTHEST = 220;
 
-// How an instance is drawn: with or without its outline, or with it and after all effects, so that none of them hides it
-const LINED = 0, PLAIN = 1, WARNING = 2, PASSES = 3;
+/* How an instance is drawn: without its outline, with it, like glass with it, or with it and after all effects, so that none of them
+   hides it. In this order: what is next to each other can share a call, see drawMeshes() */
+const PLAIN = 0, LINED = 1, GLASSY = 2, WARNING = 3, PASSES = 4;
 const MOST_INSTANCES = 2048, INSTANCE_WORDS = 14, INSTANCE_BYTES = INSTANCE_WORDS * 4;
-const KEPT_FREE = 128;    // of them, for what hurts the hero: it is put last, see putEffects()
+const KEPT_FREE = 128;    // of them, for what hurts the hero: it is put last, see putDanger()
 const ARCS = 96, ARC = 2 * Math.PI / ARCS;
 const PORTION = 64;       // instances are sent in multiples of that
 const STREAM_BUFFERS = 3; // in turns: writing to one that a picture still needs would make the browser wait
@@ -28,6 +32,7 @@ const UNIFORMS = {
   uEye: { when: "frame", set: (gl, at, e) => gl.uniform3f(at, e.eyeX, e.eyeY, e.eyeZ) },
   uTime: { when: "frame", set: (gl, at) => gl.uniform1f(at, fxTime) },
   uLine: { when: "frame", set: (gl, at, e) => gl.uniform4f(at, LINE.width, LINE.least * e.pixelRatio, LINE.most * e.pixelRatio, e.pixel) },
+  uGlass: { when: "frame", set: (gl, at, e) => gl.uniform3f(at, e.glassEnd, (1 - GLASS.least) / (e.glassEnd * (1 - GLASS.thin / GLASS.solid)), GLASS.least) },
   uInk: { when: "once", set: (gl, at) => gl.uniform2f(at, LINES_FADE[0], 1 / (LINES_FADE[1] - LINES_FADE[0])) },
   uPixel: { when: "frame", set: (gl, at, e) => gl.uniform1f(at, e.pixel) },
   uPagePixel: { when: "frame", set: (gl, at, e) => gl.uniform1f(at, e.pixel * e.pixelRatio) },
@@ -68,7 +73,7 @@ const UNIFORMS = {
   uRock: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3fv(at, g.rock) },
   uHeight: { when: "once", set: (gl, at) => gl.uniform1i(at, 0) }, // number of the texture unit
   uNoise: { when: "once", set: (gl, at) => gl.uniform1i(at, 1) },
-  uHull: { when: "once", set: (gl, at) => gl.uniform1f(at, 0) },
+  uSeeThrough: { when: "once", set: (gl, at) => gl.uniform1f(at, 0) },
 };
 // The colours of the theme: uSky, uLight...
 for (const key of THEME_COLORS.filter((k) => k !== "sun")) {
@@ -131,6 +136,7 @@ class Engine {
     this.comingFloats = new Float32Array(coming); this.comingWords = new Int32Array(coming);
     this.sortedFloats = new Float32Array(sorted); this.sortedBytes = new Uint8Array(sorted); this.sortedWords = new Int32Array(sorted);
     this.batchOf = new Uint16Array(MOST_INSTANCES); // mesh * PASSES + pass
+    this.glassy = []; this.depths = new Float32Array(MOST_INSTANCES); // those like glass, and how far away they are
     this.portions = Array.from({ length: MOST_INSTANCES / PORTION }, (_, i) => new Uint8Array(sorted, 0, (i + 1) * PORTION * INSTANCE_BYTES));
     this.drawCalls = 0;
     this.stats = { instances: 0, outOfSight: 0 };
@@ -297,26 +303,27 @@ class Engine {
   /* Takes the meshes of all models, as MeshBuilder.bake() returns them, and gives each its place. Replaces the ones before.
      Returns the meshes for put(). */
   loadModels(list) {
+    const pieces = list.flatMap((baked) => [baked, outlineOf(baked)]); // each outline right after its body: one call draws both
     let corners = 0, count = 0;
-    for (const baked of list) { corners += baked.count; count += baked.indices.length; }
+    for (const piece of pieces) { corners += piece.count; count += piece.indices.length; }
     if (corners > 65536) throw new Error(`All models together have ${corners} corners, but there is only room for 65536. Which are the largest? The model viewer of the sandbox shows their triangles`);
     const vertices = new Uint8Array(corners * VERTEX_BYTES), indices = new Uint16Array(count);
     this.meshes.length = this.modelsFrom;
     let corner = 0, first = 0;
-    const meshes = list.map((baked) => {
-      vertices.set(new Uint8Array(baked.vertices), corner * VERTEX_BYTES);
-      for (let i = 0; i < baked.indices.length; i++) indices[first + i] = baked.indices[i] + corner;
-      const mesh = this.addMesh(first, baked.indices.length);
-      corner += baked.count; first += baked.indices.length;
-      return mesh;
-    });
+    for (const piece of pieces) {
+      vertices.set(new Uint8Array(piece.vertices), corner * VERTEX_BYTES);
+      piece.first = first;
+      for (const i of piece.indices) indices[first++] = i + corner;
+      corner += piece.count;
+    }
+    const meshes = list.map((baked, i) => this.addMesh(pieces[i * 2].first, baked.indices.length, baked.lined));
     this.packed = { vertices, indices };
     this.sendModels();
     this.makeRoom();
     return meshes;
   }
-  addMesh(first, count) {
-    const mesh = { id: this.meshes.length, first, count }; // first and count of its indices
+  addMesh(first, count, lined = 0) {
+    const mesh = { id: this.meshes.length, first, count, lined }; // first and count of its indices, and how many more after them are its outline
     this.meshes.push(mesh);
     return mesh;
   }
@@ -325,6 +332,7 @@ class Engine {
     this.batchSize = new Uint16Array(batches);
     this.batchFrom = new Uint16Array(batches);
     this.batchNext = new Uint16Array(batches);
+    this.dangerSize = new Uint16Array(batches); // how many of them, the last ones, were put after putDanger()
   }
   replaceBuffers(old, { vertices, indices }) {
     const { gl } = this;
@@ -389,11 +397,13 @@ class Engine {
     this.frame++;
     this.updatePrograms();
     this.drawCalls = this.instances = this.stats.outOfSight = 0;
+    this.dangerFrom = Infinity;
     this.room = MOST_INSTANCES - KEPT_FREE;
     mat4Perspective(proj, FIELD_OF_VIEW, this.viewW / Math.max(1, this.viewH), NEAREST, FURTHEST);
     mat4LookAt(this.view, x, y, z, atX, atY, atZ);
     mat4Mul(vp, proj, this.view);
     this.eyeX = x; this.eyeY = y; this.eyeZ = z;
+    this.glassEnd = GLASS.solid * Math.hypot(atX - x, atY - y, atZ - z); // metres into the picture
     this.pixel = 2 / (this.canvas.height * proj[5]);
     for (let i = 0; i < 5; i++) {
       const axis = i >> 1, sign = i & 1 ? -1 : 1;
@@ -414,12 +424,16 @@ class Engine {
     }
     return true;
   }
+  // How far into the picture, straight ahead
+  depthOf(x, y, z) { const { vp } = this; return vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; }
+  // Does a ball at this place reach so near that a foe is no longer solid there?
+  isNear(x, y, z, radius) { return this.depthOf(x, y, z) - radius < this.glassEnd; }
   distanceTo(x, y, z) {
     const dx = x - this.eyeX, dy = y - this.eyeY, dz = z - this.eyeZ;
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
-  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: LINED, PLAIN or WARNING. color and shine: iTint and iGlow of
+  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: LINED, PLAIN, WARNING or GLASSY. color and shine: iTint and iGlow of
      the shaders, from packBytes(). What the numbers mean is up to the shader, see drawModel(), putMark() and fx.js. */
   put(mesh, pass, rows, color, shine) {
     const i = this.instances;
@@ -430,25 +444,37 @@ class Engine {
     }
     this.instances = i + 1;
     this.batchOf[i] = mesh.id * PASSES + pass;
+    if (pass === GLASSY) { this.glassy.push(i); this.depths[i] = this.depthOf(rows[3], rows[7], rows[11]); }
     const f = i * INSTANCE_WORDS, floats = this.comingFloats;
     for (let k = 0; k < 12; k++) floats[f + k] = rows[k];
     this.comingWords[f + 12] = color; this.comingWords[f + 13] = shine;
   }
 
-  // Sorts the instances by mesh and hands them to the graphics card.
+  // What is put from now on can hurt the hero. There is always room for it, and foes like glass do not hide it, see drawGlass()
+  putDanger() { this.dangerFrom = this.instances; this.room = MOST_INSTANCES; }
+
+  /* Sorts the instances by mesh and hands them to the graphics card. Of those like glass the furthest comes first, so that one
+     sees it through the others. */
   send() {
-    const { batchSize, batchFrom, batchNext, batchOf, comingWords, sortedWords, instances, gl } = this;
+    const { batchSize, batchFrom, batchNext, batchOf, dangerSize, glassy, depths, instances, gl } = this;
     this.stats.instances = instances;
-    batchSize.fill(0);
+    batchSize.fill(0); dangerSize.fill(0);
     for (let i = 0; i < instances; i++) batchSize[batchOf[i]]++;
+    for (let i = this.dangerFrom; i < instances; i++) dangerSize[batchOf[i]]++;
     for (let b = 0, at = 0; b < batchSize.length; b++) { batchFrom[b] = batchNext[b] = at; at += batchSize[b]; }
-    for (let i = 0; i < instances; i++) {
-      const from = i * INSTANCE_WORDS, to = batchNext[batchOf[i]]++ * INSTANCE_WORDS;
-      for (let k = 0; k < INSTANCE_WORDS; k++) sortedWords[to + k] = comingWords[from + k]; // whole numbers: colours read as floats could change
-    }
+    for (let i = 0; i < instances; i++) if (batchOf[i] % PASSES !== GLASSY) this.sortIn(i);
+    if (glassy.length > 1) glassy.sort((a, b) => depths[b] - depths[a]);
+    for (let i = 0; i < glassy.length; i++) this.sortIn(glassy[i]);
+    this.hasGlass = glassy.length > 0;
+    glassy.length = 0;
     if (!this.instanced || !instances) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.stream[this.frame % STREAM_BUFFERS]);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.portions[Math.ceil(instances / PORTION) - 1]);
+  }
+
+  sortIn(i) {
+    const { comingWords, sortedWords } = this, from = i * INSTANCE_WORDS, to = this.batchNext[this.batchOf[i]]++ * INSTANCE_WORDS;
+    for (let k = 0; k < INSTANCE_WORDS; k++) sortedWords[to + k] = comingWords[from + k]; // whole numbers: colours read as floats could change
   }
 
   useModelLayout(buffers) {
@@ -477,10 +503,10 @@ class Engine {
     gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, INSTANCE_BYTES, at + 48);
     gl.vertexAttribPointer(8, 4, gl.UNSIGNED_BYTE, true, INSTANCE_BYTES, at + 52);
   }
-  drawInstances(mesh, from, count) {
+  drawInstances(mesh, from, count, indices = mesh.count) {
     const { gl } = this;
     if (this.instanced) {
-      this.instanced.drawElementsInstancedANGLE(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, mesh.first * 2, count);
+      this.instanced.drawElementsInstancedANGLE(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, mesh.first * 2, count);
       this.drawCalls++;
       return;
     }
@@ -490,7 +516,7 @@ class Engine {
       const w = i * INSTANCE_WORDS, c = w * 4 + 48;
       for (let k = 0; k < 3; k++) gl.vertexAttrib4f(4 + k, f[w + k * 4], f[w + k * 4 + 1], f[w + k * 4 + 2], f[w + k * 4 + 3]);
       for (let k = 0; k < 2; k++) gl.vertexAttrib4f(7 + k, b[c + k * 4] / 255, b[c + k * 4 + 1] / 255, b[c + k * 4 + 2] / 255, b[c + k * 4 + 3] / 255);
-      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, mesh.first * 2);
+      gl.drawElements(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, mesh.first * 2);
       this.drawCalls++;
     }
   }
@@ -515,45 +541,62 @@ class Engine {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  // Everything of these shapes that is in the picture, one after the other
-  drawShapes(order) {
-    const { batchSize, batchFrom } = this;
+  // Everything of these shapes that is in the picture, one after the other. danger: only what can hurt the hero
+  drawShapes(order, danger = false) {
+    const { batchSize, batchFrom, dangerSize } = this;
     let started = false;
     for (let i = 0; i < order.length; i++) {
-      const { program, mesh } = order[i], batch = mesh.id * PASSES + PLAIN, count = batchSize[batch];
+      const { program, mesh } = order[i], batch = mesh.id * PASSES + PLAIN, count = (danger ? dangerSize : batchSize)[batch], from = batchFrom[batch] + batchSize[batch] - count;
       if (!count) continue;
       if (!started) { this.useMarkLayout(); this.useStream(); started = true; }
       this.useProgram(program);
-      this.useBatch(batchFrom[batch]);
-      this.drawInstances(mesh, batchFrom[batch], count);
+      this.useBatch(from);
+      this.drawInstances(mesh, from, count);
     }
   }
 
-  drawModels() { this.drawMeshes(LINED, PLAIN); }
+  // Without the meshes that a foe like glass has, in this picture. They come after everything else that is solid
+  drawModels() { this.drawMeshes(PLAIN, GLASSY, false); }
+  /* So one sees the ground, the hero and others through such a foe. Solid foes share the calls of the meshes that they have in
+     common with one like glass, of their own kind or of another. Some of their parts may be missing behind it: calls of their own
+     would be up to 50 more in a crowd.
+     What can hurt the hero comes before it, so that no shot flies unseen behind it, and once more in its usual place. The other
+     effects only come later: before it, those in front of the solid foes in these calls would be covered. */
+  drawGlass() {
+    const { gl } = this;
+    if (!this.hasGlass) return;
+    this.drawWarnings();
+    this.drawEffects(true);
+    gl.enable(gl.BLEND);
+    this.drawMeshes(PLAIN, GLASSY, true);
+    gl.disable(gl.BLEND);
+  }
   /* What can hit the hero comes last. It lies as deep in the picture as before, so foes and hills still hide it, but no flame
-     and no flash of the hero does. */
-  drawWarnings() { this.drawMeshes(WARNING, WARNING); }
-  // The meshes of models from two passes that follow each other, the first with outlines
-  drawMeshes(linedPass, lastPass) {
+     and no flash of the hero does. LEQUAL: also where drawGlass() has drawn it already */
+  drawWarnings() {
+    const { gl } = this;
+    gl.depthFunc(gl.LEQUAL);
+    this.drawMeshes(WARNING, WARNING);
+    gl.depthFunc(gl.LESS);
+  }
+  /* The meshes of models from some passes that follow each other. Bodies that have an outline are drawn together with it.
+     glass: only the meshes with (true) or without (false) a foe like glass */
+  drawMeshes(first, last, glass) {
     const { gl, batchSize, batchFrom, meshes } = this;
-    let hull = null;
+    let started = false;
     for (let id = this.modelsFrom; id < meshes.length; id++) {
-      const batch = id * PASSES + linedPass, lined = batchSize[batch], all = linedPass === lastPass ? lined : lined + batchSize[id * PASSES + lastPass];
-      if (!all) continue;
-      if (!hull) {
-        hull = this.useProgram("model").places.uHull;
+      const mesh = meshes[id], batch = id * PASSES, from = batchFrom[batch + first], end = batchFrom[batch + last] + batchSize[batch + last];
+      if (from === end || (glass !== undefined && glass !== batchSize[batch + GLASSY] > 0)) continue;
+      if (!started) {
+        started = true;
+        const { places } = this.useProgram("model");
+        gl.uniform1f(places.uSeeThrough, !glass ? 0 : this.look.lines.character ? 1 : 2);
         this.useModelLayout(this.modelBuffers);
         this.useStream();
       }
-      const mesh = meshes[id], from = batchFrom[batch];
-      this.useBatch(from);
-      this.drawInstances(mesh, from, all);
-      if (!lined) continue;
-      gl.uniform1f(hull, 1);
-      gl.cullFace(gl.FRONT);
-      this.drawInstances(mesh, from, lined);
-      gl.cullFace(gl.BACK);
-      gl.uniform1f(hull, 0);
+      const lined = mesh.lined ? batchFrom[batch + Math.max(first, LINED)] : end;
+      if (lined > from) { this.useBatch(from); this.drawInstances(mesh, from, lined - from); }
+      if (end > lined) { this.useBatch(lined); this.drawInstances(mesh, lined, end - lined, mesh.count + mesh.lined); }
     }
   }
 
@@ -579,14 +622,14 @@ class Engine {
   }
 
   /* Effects in the air, over everything solid. A dome only shows its near half, everything else can be seen from both sides: the
-     shapes face the camera, or are flat. */
-  drawEffects() {
+     shapes face the camera, or are flat. danger: only those that can hurt the hero */
+  drawEffects(danger = false) {
     const { gl } = this;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
-    this.drawShapes(this.domeOrder);
+    this.drawShapes(this.domeOrder, danger);
     gl.disable(gl.CULL_FACE);
-    this.drawShapes(this.effectOrder);
+    this.drawShapes(this.effectOrder, danger);
     gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);

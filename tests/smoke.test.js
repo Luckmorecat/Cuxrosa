@@ -126,6 +126,7 @@ module.exports = [
       const { page } = await env.open();
       await page.evaluate(() => { startRun(); G.player.hp = 1; hurtPlayer(50); });
       assert.equal(await mode(page), "end");
+      await page.waitForFunction(() => document.getElementById("screen-end").classList.contains("active")); // one sees him fall first
       assert.equal(await activeScreens(page), "screen-end");
       assert.match(await text(page, "end-title"), /BONKED/);
       await page.click("#btn-play-again");
@@ -133,6 +134,7 @@ module.exports = [
       assert.equal(await page.evaluate(() => G.player.hp), 100);
       await page.evaluate(() => { __GAME__.summonMainBoss(); __GAME__.killBoss(); });
       assert.equal(await mode(page), "end");
+      assert.equal(await activeScreens(page), "screen-end");
       assert.match(await text(page, "end-title"), /VICTORY/);
       assert.equal(await text(page, "end-boss"), "Slain!");
       await page.waitForTimeout(150); // keep drawing behind the summary

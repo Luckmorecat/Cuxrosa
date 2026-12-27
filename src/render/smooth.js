@@ -13,7 +13,7 @@
 // What moves: the lists of G, with the numbers that change in every step besides x, y and z. A new kind needs one line; the
 // test time:everything-drawn-is-smooth notices when it is missing.
 const SMOOTH = Object.entries({
-  enemies: ["yaw", "bob", "stateTimer"],
+  enemies: ["yaw", "bob", "stateTimer", "atkCd"],
   projectiles: ["spin", "age"],
   gems: ["bob"],
   chests: ["bob"],
@@ -25,7 +25,7 @@ const SMOOTH = Object.entries({
 const SMOOTH_PLAYER = ["yaw", "walkPhase", "squashY"];
 // More than this in one step is no motion: a recycled foe, the pull into the boss arena, an angle that starts over
 const JUMP = 2;
-const JUMP_OF = { stateTimer: 0.1 }; // a timer that starts again is not on its way
+const JUMP_OF = { stateTimer: 0.1, atkCd: 0.1 }; // a timer that starts again is not on its way
 
 let camTurned = 0; // by the last step
 

@@ -17,7 +17,7 @@
   // Hops, and splits in two when it dies
   defineFoe({
     id: "test-slime", name: "Test Slime",
-    hp: 30, dmg: 8, speed: 9, radius: 0.8, xp: 10, gold: 4, height: 1.5, color: "#8cd932", waddle: 0,
+    hp: 30, dmg: 8, speed: 9, radius: 0.8, xp: 10, gold: 4, color: "#8cd932", waddle: 0,
     update: hop,
     onDeath(e) { summonFoes(e, "test-slimelet", 2, 3); },
     model(mb) { mb.addPyramid(0, 0.7, 0, 0.9, 1.4, 8, "#84cc16"); },
@@ -33,7 +33,8 @@
     chase(e, dt, aim, 12, e.lift > 0.5 ? 1.5 : 0);
   }
 
-  defineProp({ id: "test-cactus", radius: (scale) => 0.6 * scale, model(mb) { mb.addPrism(0, 1.2, 0, 0.5, 0.4, 2.4, 6, "#65a30d"); } });
+  defineProp({ id: "test-cactus", radius: (scale) => 0.6 * scale, model(mb) { mb.addPrism(0, 1.2, 0, 0.5, 0.4, 2.4, 6, "#65a30d"); },
+    others: [(mb) => mb.addBall(0, 0.6, 0, 0.6, 0.7, 0.6, "#65a30d")] });
 
   // Small, with the portal in the east
   const PORTAL = { x: 24, z: 4, arena: 22 };

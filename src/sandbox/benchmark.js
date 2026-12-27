@@ -200,19 +200,20 @@
   }
 
   /* ---------- Budgets ----------
-     Most per frame, for the redesigned renderer (1280 x 720). `node tests/bench.js --budget` checks them. */
+     Most per frame, for the redesigned renderer (1280 x 720). `node tests/bench.js --budget` checks them. Draws: about a quarter
+     more than were in use when this was written, so that one notices when they become more. */
   const BUDGETS = {
     low: {
-      swarm: { draws: 80, calls: 750, tris: 100000, uploadBytes: 48 * 1024 },
-      king: { draws: 95, calls: 900, tris: 105000, uploadBytes: 48 * 1024 },
+      swarm: { draws: 62, calls: 750, tris: 100000, uploadBytes: 48 * 1024 },
+      king: { draws: 74, calls: 900, tris: 105000, uploadBytes: 48 * 1024 },
     },
     medium: {
-      swarm: { draws: 90, calls: 850, tris: 110000, uploadBytes: 56 * 1024 },
-      king: { draws: 105, calls: 1000, tris: 115000, uploadBytes: 56 * 1024 },
+      swarm: { draws: 62, calls: 850, tris: 110000, uploadBytes: 56 * 1024 },
+      king: { draws: 74, calls: 1000, tris: 115000, uploadBytes: 56 * 1024 },
     },
     high: {
-      swarm: { draws: 100, calls: 900, tris: 120000, uploadBytes: 64 * 1024 },
-      king: { draws: 120, calls: 1050, tris: 130000, uploadBytes: 64 * 1024 },
+      swarm: { draws: 70, calls: 900, tris: 120000, uploadBytes: 64 * 1024 },
+      king: { draws: 84, calls: 1050, tris: 130000, uploadBytes: 64 * 1024 },
     },
   };
   // Everything that is over its budget, as text

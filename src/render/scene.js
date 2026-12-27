@@ -55,21 +55,28 @@ function placeCamera() {
    tint: a factor for the colours. glow: light of its own, mostly along the edge. line: how much the outline takes of the glow */
 const STATES = {
   elite: { tint: [1.08, 0.98, 0.82], glow: [1, 0.78, 0.1], line: 1 },
-  // It is about to charge: its outline is light and red in turns, because for some players red is as dark as any other. Its body
-  // hardly changes, or five golems would be a flash
+  // It is about to charge: its outline is light, then red, because for some players red is as dark as any other. Its body hardly
+  // changes, or five golems would be a flash
   windupLight: { tint: [1.28, 0.86, 0.8], glow: [1, 0.72, 0.6], line: 1 },
   windup: { tint: [1.25, 0.82, 0.78], glow: [1, 0.16, 0.08], line: 0.8 },
-  hit: { glow: [0.75, 1, 1], line: 0.5, flash: 0.2 }, // no more: a hundred foes that turn white together would harm players with epilepsy
+  // No more than that: a hundred foes that turn white together, or their outlines, would harm players with epilepsy
+  hit: { glow: [0.75, 1, 1], line: 0.5, flash: 0.2 },
   slowed: { tint: [0.75, 0.95, 1.25], glow: [0.2, 0.7, 1], line: 0.4 },
   lastPhase: { tint: [1, 1, 1], glow: [1, 0.3, 0.05], line: 0.7 },
   usual: { tint: [1, 1, 1], glow: [0, 0, 0], line: 0 },
 };
 const CROWN_AT = 0.2, ABOVE_CROWN = 1.15, ABOVE_HEAD = 0.45; // metres above the head: the crown of an elite, health bars with and without it
 const USED = [0.55, 0.55, 0.6];
-const GOLDEN = { tint: [1.2, 1.1, 0.72], glow: [1, 0.75, 0.15], line: 0.5 };
+const GOLDEN = { glow: [1, 0.75, 0.15], line: 0.5 };
+/* What lies on the ground. size: of its model. flat: it swings to and fro in front of the camera, because one could not see it
+   from the side; the others turn. */
+const PICKUPS = {
+  xp: { mesh: "gem", size: 0.95 }, gold: { mesh: "coin", size: 0.95, flat: true }, heart: { mesh: "heart", size: 1.3, flat: true },
+  pow_meat: { mesh: "meat", size: 1.25, flat: true }, pow_magnet: { mesh: "magnet", size: 1.35, flat: true },
+  pow_overcharge: { mesh: "bolt", size: 1.35, flat: true }, pow_nuke: { mesh: "bomb", size: 1.25 },
+};
 const COLORS = {
-  gem: [0.22, 0.95, 0.5], gemGlow: [0.05, 0.5, 0.2], gold: [1, 0.84, 0.18], goldGlow: [0.6, 0.4, 0],
-  heartGlow: [0.6, 0.05, 0.1], powerGlow: [0.1, 0.45, 0.7], dangerGlow: [1, 0.16, 0.08],
+  gold: [1, 0.84, 0.18], goldGlow: [0.6, 0.4, 0], dangerGlow: [1, 0.16, 0.08],
   zone: [0.12, 0.75, 0.45], zoneBright: [0.7, 1, 0.85], altar: [0.1, 0.55, 0.9], altarBright: [0.75, 0.96, 1],
   portal: [0.85, 0.12, 0.14], portalBright: [1, 0.72, 0.6], aura: [0.3, 0.62, 1], auraBright: [0.93, 0.98, 1],
   border: [1, 0.36, 0.06], borderBright: [1, 0.85, 0.4], nothing: [0, 0, 0],
@@ -81,6 +88,8 @@ function drawScene() {
   const fighting = s.mainBossSummoned && !s.mainBossDefeated;
   lighting.update(isMenu ? "day" : fighting ? "boss" : s.finalSwarm ? "swarm" : "day");
   engine.beginFrame(view);
+  isLive = fxTime > lastPicture && fxTime - lastPicture < 0.5;
+  lastPicture = fxTime;
 
   putGroundMarks(s, isMenu);
   putPlaces(s);
@@ -89,7 +98,7 @@ function drawScene() {
   putPickups(s.gems);
   putProjectiles(s, "foes");
   putEffects(s);
-  putProjectiles(s, "hero"); // last: for what hurts him there is always room, see putEffects()
+  putProjectiles(s, "hero"); // last: for what hurts him there is always room, see putDanger()
   engine.send();
 
   engine.drawTerrain();
@@ -97,6 +106,7 @@ function drawScene() {
   engine.drawModels();
   engine.drawPortal();
   engine.drawSky();
+  engine.drawGlass();
   engine.drawEffects();
   engine.drawWarnings();
   recorder.part("scene");
@@ -146,31 +156,36 @@ function putPlaces(s) {
   for (let i = 0; i < s.props.length; i++) {
     const pr = s.props[i];
     if (hidden(pr)) continue;
+    const kinds = PROP_MODELS[pr.kind];
     place(pr.x, pr.y, pr.z, 0, pr.ry, 0, pr.sc);
-    drawModel(models[PROPS[pr.kind].mesh], lines);
+    drawModel(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, AS_IT_IS, 0, DARK, 0, stateOfThing());
   }
   for (let i = 0; i < s.pots.length; i++) {
     const pot = s.pots[i];
     if (!pot.alive || hidden(pot)) continue;
-    place(pot.x, pot.y, pot.z, 0, i * 0.7, 0, 1);
+    const near = Math.max(0, 1 - Math.hypot(pot.x - s.player.x, pot.z - s.player.z) / 3.5); // it shakes when the hero comes
+    place(pot.x, pot.y, pot.z, 0, i * 0.7, near && Math.sin(fxTime * 26) * 0.14 * near, 1.1);
     drawModel(models.clayPot, lines);
   }
   for (let i = 0; i < s.shrines.length; i++) {
     const sh = s.shrines[i];
     if (hidden(sh)) continue;
-    place(sh.x, sh.y, sh.z, 0, sh.used ? 0 : fxTime * 0.25, 0, 1);
-    if (sh.used) drawModel(models.shrine, lines, USED); else drawModel(models.shrine, lines, AS_IT_IS, 0, C.zone, 0);
+    place(sh.x, sh.y, sh.z, 0, i, 0, 1);
+    if (sh.used) drawModel(models.shrine, lines, USED, 0, DARK, 0, stateOfThing(0, true));
+    else drawModel(models.shrine, lines, AS_IT_IS, 0, C.zone, 0, stateOfThing());
   }
   for (let i = 0; i < s.chests.length; i++) {
     const c = s.chests[i];
-    if (c.opened || hidden(c)) continue;
-    place(c.x, c.y + (c.free ? Math.abs(Math.sin(c.bob)) * 0.35 : 0), c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
-    if (c.free) drawModel(models.chest, lines, GOLDEN.tint, 0, GOLDEN.glow, GOLDEN.line); else drawModel(models.chest, lines);
+    const open = opening(c);
+    if (open === 1 || hidden(c)) continue;
+    const hop = c.free && !open ? Math.abs(Math.sin(c.bob)) : 0;
+    place(c.x, c.y + hop * 0.35, c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
+    if (c.free) drawModel(models.goldenChest, lines, AS_IT_IS, 0, GOLDEN.glow, GOLDEN.line, stateOfThing(open)); else drawModel(models.chest, lines, AS_IT_IS, 0, DARK, 0, stateOfThing(open));
   }
   for (let i = 0; i < s.altars.length; i++) {
     const a = s.altars[i];
-    place(a.x, a.y, a.z, 0, a.done ? 0 : fxTime * 0.6, 0, 1);
-    if (a.done) drawModel(models.altar, lines, USED); else drawModel(models.altar, lines, AS_IT_IS, 0, C.altar, 0.3);
+    place(a.x, a.y, a.z, 0, i, 0, 1);
+    if (a.done) drawModel(models.altar, lines, USED, 0, DARK, 0, stateOfThing(0, true)); else drawModel(models.altar, lines, AS_IT_IS, 0, C.altar, 0.3, stateOfThing());
   }
   const portalY = terrainHeight(PORTAL_X, PORTAL_Z);
   place(PORTAL_X, portalY, PORTAL_Z, 0, PORTAL_YAW, 0, 1);
@@ -179,22 +194,65 @@ function putPlaces(s) {
   putPortalSwirl(s, PORTAL_X, portalY, PORTAL_Z);
 }
 
-function putHero(s) {
-  const p = s.player, wide = 1 / Math.sqrt(Math.max(0.5, p.squashY));
-  const hop = !looksAirborne(p) && !p.sliding ? Math.abs(Math.sin(p.walkPhase)) * 0.16 : 0;
-  const blink = p.invuln > 0 && (Math.floor(p.invuln * 18) & 1) ? 0.45 : 0;
-  place(p.x, p.y + hop, p.z, p.sliding ? -0.35 : 0, p.yaw, 0, wide, p.squashY, wide);
-  const lines = engine.look.lines.character ? Infinity : 0;
-  drawModel(models[s.hero.mesh], lines, AS_IT_IS, Math.min(0.85, Math.max(p.flash * 5, blink)), DARK, 0, stateOfHero(p));
+/* Chests open, foes grow when they come, and jump up and vanish when they die. Only the picture knows: for the rules all of that
+   happens at once. While the clock stands still, as in many tests, there is nothing of it. */
+let lastPicture = 0, isLive = false; // the time of the picture before, and is the clock running?
+const since = (at, seconds) => at < 0 || fxTime < at ? 1 : Math.min(1, (fxTime - at) / seconds); // 0 to 1
+
+const OPENING_TIME = 0.75, opened = new WeakMap(); // chest -> since when it is open, -1: too long
+function opening(c) {
+  if (!c.opened) return 0;
+  if (!opened.has(c)) opened.set(c, isLive ? fxTime : -1);
+  return Math.max(0.01, since(opened.get(c), OPENING_TIME));
 }
 
-// Starts light, so that it can be seen at once, and changes there and back at most 3 times per second: more could be harmful
+function putHero(s) {
+  const p = s.player, tall = 1 + (p.squashY - 1) * 0.4, wide = 1 / Math.sqrt(tall); // his pose does the rest
+  const state = stateOfHero(p), { fallen } = state;
+  // When he has lost, the rules stand still. So he comes down to the ground here, and stops being white
+  const y = fallen ? lerp(p.y, terrainHeight(p.x, p.z), Math.min(1, fallen * 2) ** 2) : p.y;
+  const blink = p.invuln > 0 ? 0.35 * Math.abs(Math.sin(p.invuln * 14)) : 0, white = Math.max(p.flash * 5, blink) * Math.max(0, 1 - fallen * 4);
+  place(p.x, y, p.z, 0, p.yaw, 0, wide, tall, wide);
+  const lines = engine.look.lines.character ? Infinity : 0;
+  drawModel(models[s.hero.mesh], lines, AS_IT_IS, Math.min(0.85, white), DARK, 0, state);
+}
+
+// Starts light, so that it can be seen at once, and ends red. A long one goes there and back, but at most twice per second: half
+// a dozen golems do that side by side, and not at the same time. More than 3 flashes in a second could be harmful
 function windupLook(e) {
-  const share = clamp(1 - e.stateTimer / e.windupTime, 0, 0.999), times = Math.max(1, Math.floor(e.windupTime * 3));
+  const share = clamp(1 - e.stateTimer / e.windupTime, 0, 0.999), times = Math.max(1, Math.floor(e.windupTime * 2));
   return Math.floor(share * times * 2) % 2 ? STATES.windup : STATES.windupLight;
 }
+const GROWING_TIME = 0.35, RISING_TIME = 1.1, LEAVING_TIME = 0.26, MOST_LEAVING = 24;
+const came = new WeakMap(), leaving = []; // foe -> since when it is there, -1: long enough; [{ foe, at }]
+let lastFoes = [], foesNow = []; // of the picture before, and of this one
+const isBoss = (e) => e.isMiniBoss || e.isMainBoss;
+function growth(e) {
+  if (!came.has(e)) came.set(e, isLive ? fxTime : -1);
+  const k = isBoss(e) ? 1 : since(came.get(e), GROWING_TIME);
+  return k < 1 ? keyed(k, [0, 0.2], [0.7, 1.1], [1, 1]) : 1;
+}
+// Bosses rise out of the ground in full size: how far above it their feet are, in metres
+function rising(e) {
+  const k = isBoss(e) ? since(came.get(e), RISING_TIME) : 1;
+  return k < 1 ? (e.hTop + 0.4) * keyed(k, [0, -1], [0.25, -0.7], [0.8, 0.03], [1, 0]) : 0;
+}
+function putLeaving(lines) {
+  for (const e of lastFoes) if (e.dead && isLive && leaving.length < MOST_LEAVING) leaving.push({ foe: e, at: fxTime });
+  for (let i = leaving.length - 1; i >= 0; i--) {
+    const { foe: e, at } = leaving[i], k = since(at, LEAVING_TIME);
+    if (k === 1) { leaving.splice(i, 1); continue; }
+    const size = e.scale * keyed(k, [0, 1], [0.35, 1.05], [1, 0.05]), tall = 1 + 0.25 * (1 - k), wide = size / Math.sqrt(tall);
+    place(e.x, e.y + 0.9 * k * (2 - k), e.z, 0, e.yaw + 2.5 * k, 0, wide, size * tall, wide);
+    const { hit } = STATES, lit = k < 0.4; // for 0.1 s the last blow shows like any other
+    drawModel(models[e.mesh], lines, AS_IT_IS, hit.flash * (1 - k), lit ? hit.glow : DARK, lit ? hit.line : 0, stateOfThing(0, false, 1), true);
+  }
+}
+
 function putFoes(s) {
   const { character } = engine.look.lines;
+  putLeaving(character);
+  foesNow.length = 0;
   for (let i = 0; i < s.enemies.length; i++) {
     const e = s.enemies[i];
     if (e.dead) continue;
@@ -203,34 +261,27 @@ function putFoes(s) {
     const look = e.state === "windup" ? windupLook(e) : e.elite ? STATES.elite : lastPhase ? STATES.lastPhase : e.slowTimer > 0 ? STATES.slowed : STATES.usual;
     const lines = look.line ? Infinity : character; // an outline that says something is there at any distance
     const rig = models[e.mesh], hop = Math.abs(Math.sin(e.bob)) * e.def.waddle;
-    place(e.x, e.y + hop, e.z, 0, e.yaw, 0, e.scale);
+    foesNow.push(e);
+    const size = e.scale * growth(e); // before rising(), it notes when the foe came
+    place(e.x, e.y + hop + rising(e), e.z, 0, e.yaw, 0, size);
     // Every hit shows at the outline, only a foe that is about to charge keeps its own. Elites and the king show it not at full strength: many elites
     // near the camera would flash four times in a second
     const { hit } = STATES, light = hitLight(e), lit = light > 0.4 && e.state !== "windup";
-    drawModel(rig, lines, look.tint, hit.flash * bodyLight(e, light), lit ? hit.glow : look.glow, lit ? Math.max(hit.line, look.line * 0.65) : look.line, stateOfFoe(e, rig));
+    drawModel(rig, lines, look.tint, hit.flash * bodyLight(e, light), lit ? hit.glow : look.glow, lit ? Math.max(hit.line, look.line * 0.65) : look.line, stateOfFoe(e, rig), true);
     if (!e.elite) continue;
     place(e.x, e.y + e.hTop + CROWN_AT + Math.sin(e.bob) * 0.06, e.z, 0, fxTime * 2, 0, 1);
-    drawModel(models.crown, lines, AS_IT_IS, 0, COLORS.goldGlow, 0);
+    drawModel(models.crown, lines, AS_IT_IS, 0, COLORS.goldGlow, 0, null, true);
   }
+  [lastFoes, foesNow] = [foesNow, lastFoes];
 }
 
 function putPickups(gems) {
-  const lines = engine.look.lines.character, C = COLORS;
+  const lines = engine.look.lines.character;
   for (let i = 0; i < gems.length; i++) {
-    const g = gems[i];
-    if (g.kind === "xp") {
-      place(g.x, g.y, g.z, 0, g.bob, 0, 0.9);
-      drawModel(models.gem, lines, C.gem, 0, C.gemGlow, 0);
-    } else if (g.kind === "gold") {
-      place(g.x, g.y, g.z, 0, g.bob * 1.4, 0.4, 0.95, 0.65, 0.95);
-      drawModel(models.gem, lines, C.gold, 0, C.goldGlow, 0);
-    } else if (g.kind === "heart" || g.kind === "pow_meat") {
-      place(g.x, g.y + 0.2, g.z, 0, g.bob, 0, 1.35);
-      drawModel(models.heart, lines, AS_IT_IS, 0, C.heartGlow, 0);
-    } else {
-      place(g.x, g.y + 0.25, g.z, 0, g.bob * 1.2, 0.2, 1.15);
-      drawModel(models.powerup, lines, AS_IT_IS, 0, C.powerGlow, 0);
-    }
+    const g = gems[i], { mesh, size, flat } = PICKUPS[g.kind];
+    if (flat) place(g.x, g.y + (size - 0.9) * 0.6, g.z, -0.25, camYaw + 0.8 * Math.sin(g.bob * 0.6), 0, size);
+    else place(g.x, g.y + (size - 0.9) * 0.6, g.z, 0, g.bob * 0.6, 0, size);
+    drawModel(models[mesh], lines);
   }
 }
 
@@ -241,7 +292,9 @@ function putProjectiles(s, hurts) {
     const pr = s.projectiles[i], shot = SHOTS[pr.kind];
     if (!shot.model || shot.hurts !== hurts) continue;
     const size = modelSize(pr, shot);
-    place(pr.x, pr.y, pr.z, 0, shot.spin ? shot.spin(pr) : Math.atan2(pr.vx, pr.vz), 0, size);
+    // What spins leans towards the camera, so that its shape shows
+    if (shot.spin) place(pr.x, pr.y, pr.z, 0.55, camYaw, 0, size, size, size, shot.spin(pr));
+    else place(pr.x, pr.y, pr.z, 0, Math.atan2(pr.vx, pr.vz), 0, size);
     if (hurts === "hero") drawWarning(models[shot.model], AS_IT_IS, COLORS.dangerGlow, 0.8); else drawModel(models[shot.model], lines);
   }
 }

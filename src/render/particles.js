@@ -24,7 +24,7 @@ const particles = {
   started: new Map(),  // effect -> how often in this step
 };
 // The shield of the main boss: seconds since it went up, light of the last hit from 1 to 0, and the way to its place
-const shield = { age: 9, hit: 0, toX: 0, toZ: 1 };
+const shield = { age: 9, hit: 0, rest: 0, toX: 0, toZ: 1 }; // rest: seconds until the next hit may light it up
 
 /* Options, all of them can be left out:
      size            everything about it is so many times larger, places and speeds as well. The rows of most effects are written
@@ -75,11 +75,11 @@ function spawnParticles(x, y, z, color, count, speed = 8, life = 0.45, scale = 0
   playEffect("burst", x, y, z, { color: toRgb(color), count, speed: speed / 8, life: life / 0.45, size: scale / 0.25 });
 }
 
-function raiseShield() { shield.age = 0; shield.hit = 0; }
-// Something bounced off, coming from (x, z). One wave at a time, or it would flicker
+function raiseShield() { shield.age = shield.hit = shield.rest = 0; }
+// Something bounced off, coming from (x, z). The dome is so large that each wave is a flash, see mayFlash() in fx.js
 function hitShield(e, x, z) {
-  if (shield.hit > 0.1) return;
-  shield.hit = 1; shield.toX = x - e.x; shield.toZ = z - e.z;
+  if (shield.rest > 0) return;
+  shield.hit = 1; shield.rest = FLASH_GAP; shield.toX = x - e.x; shield.toZ = z - e.z;
 }
 
 // Time goes on for all of them, by one step
@@ -89,13 +89,14 @@ function passEffects(dt) {
   started.clear();
   shield.age = Math.min(9, shield.age + dt);
   shield.hit = Math.max(0, shield.hit - dt / 0.4);
+  shield.rest = Math.max(0, shield.rest - dt);
 }
 // For a new run
 function clearEffects() {
   particles.row.fill(null);
   particles.next = 0;
   particles.started.clear();
-  shield.age = 9; shield.hit = 0;
+  shield.age = 9; shield.hit = shield.rest = 0;
   clearFlashes();
 }
 const countParticles = () => particles.row.reduce((n, row) => n + (row ? 1 : 0), 0);

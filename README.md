@@ -27,8 +27,8 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **8 Stackable Chest Relics**: Springy Boots, Magnet Ring, Spiky Pauldrons, Turbo Greaves, Vampiric Fang, Bonk Charm, Lucky Clover, Aegis Bubble.
   - **Slope Sliding & Multi-Jump**: Downhill acceleration, bunny-hop momentum preservation, and airborne damage bonuses.
   - **Power-Ups & Final Swarm**: Magnet, Overcharge (2× attack speed), Mega Nuke, Roast Meat, and the endless Final Swarm when the 5:00 timer hits `0:00`.
-  - **Cartoon Look**: Bands of light, dark outlines, soft shadows, stylised ground and clouds in pure WebGL. Light and colours change with the final swarm and the boss fight.
-  - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 50 draw calls. Procedural Web Audio SFX and a camera-aligned circular minimap.
+  - **Cartoon Look**: Bands of light, dark outlines, soft shadows, stylised ground and clouds in pure WebGL. Light and colours change with the final swarm and the boss fight. Foes right in front of the camera become like glass, so they hide neither the hero nor a danger zone.
+  - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 60 draw calls, no more than one of 20. Procedural Web Audio SFX and a camera-aligned circular minimap.
   - **Graphics Settings**: Low, Medium and High, or your own mix of resolution, smooth edges, shading, outlines, shadows and effects, with the running game next to the menu. The first choice fits the device, and the resolution drops by itself while the game stutters. How far you see, foes and everything that warns of danger are the same in every setting.
   - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
   - **Considerate**: Remembers graphics, sound and camera mode in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
@@ -114,9 +114,11 @@ To add a hero, foe, boss, map or prop, create one file below `src/content` with 
 behaviour are in `src/game/behaviors.js`, shapes for models in `src/render/mesh-builder.js`. Mistakes are reported on the
 screen and in the console with file, id and field.
 
-A model is a function that adds a few boxes and balls; outline, shading and a swaying walk come by themselves. For legs that
-walk and arms that swing it can have parts and a function that moves them, see "Models" in `src/game/definitions.js` and
-`src/content/foes/goblin.js`. A map brings its own ground, light, sky and fog.
+A model is a function that adds a few boxes and balls; outline, shading, a swaying walk and the place of its health bar come by
+themselves. For legs that walk and arms that swing it can have parts and a function that moves them, see "Models" in
+`src/game/definitions.js` and `src/content/foes/goblin.js`. A regular foe has at most 700 triangles and 10 parts, because there can
+be a hundred of them; the model viewer of the sandbox shows both. `node tests/run.js models:` measures every new character:
+whether it is closed, can be told from the others and from the ground, and shows its attacks. A map brings its own ground, light, sky and fog.
 
 An effect is a list of rows, one for each flame, ring or handful of sparks, with a level from which it is there: 0 always, 1 Rich,
 2 Max. Large and bright ones say `flash`: more than three flashes in a second can harm people, so they share a brake. Shots and hazards are one definition each, with their rule and their look. A foe can shoot in a colour of its own,

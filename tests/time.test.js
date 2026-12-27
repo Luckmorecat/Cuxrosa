@@ -16,10 +16,11 @@ const IN_STEPS = {
   "auraPulse": "a glow that fades within 0.4 s",
   "enemies.vx": "how far the legs swing, from the speed: at most 0.6 degrees per step", "enemies.vz": "the same",
   "player.vx": "the same", "player.vz": "the same", "player.vy": "up or down: another pose of the hero",
+  "player.hp": "he falls once it is 0", "player.jumpsLeft": "he turns over when he jumps in the air",
   "enemies.windupTime": "how long a wind-up lasts, set when it begins",
 };
 // Drawn smoothly, but now and then they start again from the beginning
-const STARTS_AGAIN = { "enemies.stateTimer": "with every wind-up and charge" };
+const STARTS_AGAIN = { "enemies.stateTimer": "with every wind-up and charge", "enemies.atkCd": "with every attack" };
 // Lists of G that are never drawn, with the reason
 const NOT_DRAWN = {};
 

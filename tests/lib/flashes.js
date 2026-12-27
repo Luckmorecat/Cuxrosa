@@ -37,7 +37,7 @@
     const before = fxSeed, seen = cells(), after = fxSeed, keep = { putEffects, putHazards, putParticles, putProjectiles, windupLook };
     const flash = G.enemies.map((e) => e.flash), { invuln, flash: hurt } = G.player, { auraPulse } = G, { hit } = STATES;
     putEffects = putHazards = putParticles = () => {}; windupLook = () => STATES.usual; G.auraPulse = 0;
-    STATES.hit = { ...hit, flash: 0 }; // foes that have just died are lighter, too
+    STATES.hit = { ...hit, glow: STATES.usual.glow, line: 0, flash: 0 }; // foes that have just died are lit, too
     putProjectiles = (s, hurts) => { if (hurts === "hero") keep.putProjectiles(s, hurts); };
     for (const e of G.enemies) e.flash = 0;
     G.player.invuln = G.player.flash = 0;
@@ -149,6 +149,7 @@
       stage() {
         __T.begin(seed);
         fxTime = 0; fxSeed = seed; // the same pictures each time
+        lastPicture = Infinity; // also in a page that has shown nothing yet: else all foes would come out of the ground at once there
         Object.assign(G, place === "day" ? { elapsed: 250, timeLeft: 50 } : { elapsed: 330, timeLeft: -30, finalSwarm: true });
         Object.assign(G, { mini1Spawned: true, mini2Spawned: true, swarmWave: 2, level: 16, xpNext: 1e9 });
         Object.assign(G.player, { x: 0, z: 14, y: terrainHeight(0, 14) });

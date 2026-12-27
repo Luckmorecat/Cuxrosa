@@ -106,6 +106,7 @@ async function runAll(tests, { jobs, game }, done) {
     ...require("./smoke.test.js"),
     ...require("./content.test.js"),
     ...require("./render.test.js"),
+    ...require("./models.test.js"),
     ...require("./graphics.test.js"),
     ...require("./effects.test.js"),
     ...require("./compare.test.js"),

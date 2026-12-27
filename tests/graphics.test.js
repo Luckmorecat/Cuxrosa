@@ -66,6 +66,10 @@ module.exports = [
           figures: () => { only("enemies"); G.enemies.length = 12; putHero = hero; },
           effects: () => { only(); putHero = () => {}; playEffect("explosion", G.player.x, G.player.y + 1, G.player.z, { size: 3 }); passEffects(0.1); },
         };
+        let triangles = 0; // of models, in one picture
+        const { drawInstances } = engine, draw = renderScene;
+        engine.drawInstances = function (mesh, from, count, indices = mesh.count) { triangles += indices / 3 * count; drawInstances.apply(this, arguments); };
+        renderScene = () => { triangles = 0; draw(); };
         const where = PORTAL_X, state = () => JSON.stringify([G.player, G.enemies, G.props], (k, v) => k === "def" ? undefined : v);
         PORTAL_X = 5000;
         for (const [scene, prepare] of Object.entries(SCENES)) {
@@ -73,13 +77,13 @@ module.exports = [
           prepare();
           camPitch = 0.6; camYaw = 0; camDist = 17.5;
           const usual = shot(), overlay = fxCanvas.toDataURL(), rules = state(), look = engine.look;
-          const work = () => [engine.drawCalls, engine.stats.instances], before = work();
+          const work = () => [engine.drawCalls, engine.stats.instances, triangles], before = work();
           for (const [id, { values }] of Object.entries(GRAPHICS)) for (const [v] of values) {
             if (v === high.values[id]) continue;
             useGraphics({ ...high.values, [id]: v });
             const px = shot(), now = work();
             list.push({
-              scene, option: `${id} ${v}`, share: differ(usual, px, 3), draws: now[0] - before[0], instances: now[1] - before[1],
+              scene, option: `${id} ${v}`, share: differ(usual, px, 3), draws: now[0] - before[0], instances: now[1] - before[1], triangles: now[2] - before[2],
               look: Object.keys(look).filter((k) => JSON.stringify(look[k]) !== JSON.stringify(engine.look[k])),
               same: overlay === fxCanvas.toDataURL() && rules === state(), quality: engine.quality,
             });
@@ -88,7 +92,7 @@ module.exports = [
         PORTAL_X = where; putHero = hero;
         return list;
       });
-      if (process.env.SHOW) console.log(out.map((x) => `${x.scene.padEnd(8)} ${x.option.padEnd(20)} ${(x.share * 100).toFixed(2)}% draws ${x.draws} instances ${x.instances} ${x.look}`).join("\n"));
+      if (process.env.SHOW) console.log(out.map((x) => `${x.scene.padEnd(8)} ${x.option.padEnd(20)} ${(x.share * 100).toFixed(2)}% draws ${x.draws} instances ${x.instances} triangles ${x.triangles} ${x.look}`).join("\n"));
       // In which scenes the picture changes (g ground, t things, f figures, e effects), and what the renderer is told
       const WANT = {
         "res 1": ["", ["pixelRatio", "mostPixels"]], "res 1.5": ["", ["pixelRatio", "mostPixels"]], // of a screen that has no more pixels
@@ -98,13 +102,13 @@ module.exports = [
         "fx basic": ["e", ["effects"]], "fx rich": ["e", ["effects"]], "auto false": ["", []],
       };
       assert.deepEqual([...new Set(out.map((x) => x.option))].sort(), Object.keys(WANT).sort(), "an option is not tested");
-      for (const { scene, option, share, look, same, quality, draws, instances } of out) {
+      for (const { scene, option, share, look, same, quality, draws, instances, triangles } of out) {
         const [scenes, told] = WANT[option], what = `${option}, ${scene}: ${(share * 100).toFixed(2)}% of the picture change`;
         assert.deepEqual(look, told, option);
         if (scenes.includes(scene[0])) assert(share > 0.0005, what); else assert.equal(share, 0, what);
         assert(same, `${option}: changes the texts over the picture, or the run`);
         assert.equal(quality, "custom");
-        if (/^outline/.test(option) && share) assert(draws < 0 && instances === 0, what);
+        if (/^outline/.test(option) && share) assert(triangles < 0 && draws <= 0 && instances === 0, what); // body and outline are one call
         if (/^shadow/.test(option) && share) assert(instances < 0, what);
         if (/^(aa|shade|res|auto)/.test(option)) assert.deepEqual([draws, instances], [0, 0], `${option}: draws something else`);
       }

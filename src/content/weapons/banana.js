@@ -26,7 +26,7 @@ defineWeapon({
   const OUT = 0.55; // seconds until it turns around
 
   defineShot({
-    id: "banana", hurts: "foes", model: "banana", spin: (pr) => pr.spin, size: (pr) => pr.size, upTo: 1.2, // the ring shows how far it hits
+    id: "banana", hurts: "foes", model: "banana", spin: (pr) => pr.spin, size: (pr) => pr.size, upTo: 1.1, // the ring shows how far it hits
     look: [
       { kind: "trail", size: [0.55, 0.1], long: 1.9, color: "#ffd21f", bright: "#fffbe0", opacity: 0.9 },
       { kind: "swirl", size: 1, color: "#fcd34d", bright: "#ffffff", spin: 15, opacity: 0.75, light: 0.2 },
@@ -62,7 +62,11 @@ defineWeapon({
   });
 }
 
-defineModel("banana", (mb) => {
-  mb.addBox(0, 0, -0.45, 0.25, 0.12, 0.9, "#facc15", 0, 0.4, 0);
-  mb.addBox(0.32, 0, 0.18, 0.25, 0.12, 0.9, "#fde047", 0, -0.5, 0);
+defineModel("banana", (mb) => { // a crescent that lies flat
+  const points = Array.from({ length: 6 }, (_, i) => { const a = -1.15 + i / 5 * 2.3; return [Math.cos(a) * 0.72 - 0.42, 0, Math.sin(a) * 0.72]; });
+  mb.style({ glow: 0.35, gloss: 0.5 });
+  mb.addTube(points, [0.05, 0.13, 0.18, 0.18, 0.13, 0.05], 5, "#ffd92e");
+  mb.style({ round: 0 });
+  mb.addBox(points[0][0], 0, points[0][2] - 0.06, 0.11, 0.11, 0.18, "#7a4a22");
+  mb.addBox(points[5][0], 0, points[5][2] + 0.04, 0.1, 0.1, 0.1, "#7a4a22");
 });

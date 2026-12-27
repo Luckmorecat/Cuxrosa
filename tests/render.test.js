@@ -11,6 +11,7 @@ async function open(env, options = frozen) {
   await game.page.evaluate(() => {
     document.getElementById("hud").style.display = "none";
     window.shot = () => {
+      forgetPoses(); // the clock stands still, so nobody could get from one pose to the next
       renderScene();
       const { gl } = engine, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -126,17 +127,22 @@ module.exports = [
         const list = [];
         for (const [name, { model }] of Object.entries(MODEL_BUILDERS)) {
           if (typeof model === "function" || !model.pose) continue;
-          const baked = [], rig = buildModel(name, model, baked);
-          for (const speed of [0, 0.5, 1]) {
-            for (let i = 0; i < 24; i++) {
-              runPose(rig, { time: i * 0.37, phase: i / 24 * 2 * Math.PI, speed, windup: 0, attack: speed === 0.5 ? i / 24 : 0, hurt: 0, memory: {} });
+          const baked = [], rig = buildModel(name, model, baked), hover = [...Object.values(FOE_DEFS), ...Object.values(BOSS_DEFS)].find((def) => def.mesh === name && def.hover);
+          if (hover) continue; // its rags hang down
+          const STATES = {
+            stands: () => ({}), runs: () => ({ speed: 1 }), "runs fast": () => ({ speed: 1.5 }), turns: (k) => ({ speed: 1, turn: Math.sin(k * 25) }), strikes: (k) => ({ speed: 0.5, attack: 1 - k, aim: 3 * Math.sin(k * 25) }),
+            "winds up": (k) => ({ windup: 0.02 + k * 0.98 }), charges: () => ({ speed: 1.5, charging: true }), "is about to attack": (k) => ({ soon: k }), "is hurt": (k) => ({ speed: 1, hurt: 1 - k }), slides: () => ({ speed: 1.4, sliding: true }), lands: (k) => ({ landed: 1 - k }),
+          };
+          for (const speed in STATES) {
+            for (let i = 0; i < 36; i++) {
+              runPose(rig, { ...STANDING, time: i * 0.37, phase: i / 36 * 8 * Math.PI, memory: {}, ...STATES[speed](i / 36) });
               place(0, 0, 0, 0, 0, 0, 1);
               arrange(rig);
               for (const { name: part, mesh, drawn: r } of rig.parts) {
                 const f = new Float32Array(baked[mesh].vertices);
                 let low = Infinity;
                 for (let k = 0; k < f.length; k += 6) low = Math.min(low, r[4] * f[k] + r[5] * f[k + 1] + r[6] * f[k + 2] + r[7]);
-                list.push([`${name}.${part} at speed ${speed}`, low]);
+                list.push([`${name}.${part} when it ${speed}`, low]);
               }
             }
           }
@@ -222,17 +228,27 @@ module.exports = [
             const e = G.enemies[0];
             const picture = (change) => { Object.assign(e, usual, change); return shot(); };
             const before = picture({}), at = [e.x, e.y + e.hTop * 0.5, e.z, 14];
-            for (const [name, change] of Object.entries({ "winding up, light": { state: "windup" }, "winding up, red": { state: "windup", stateTimer: 0.55 }, elite: { elite: true }, slowed: { slowTimer: 1 } })) list.push([`${q}: ${id}, ${name}`, around(before, picture(change), ...at)]);
+            for (const [name, change] of Object.entries({ "winding up, light": { state: "windup" }, "winding up, red": { state: "windup", stateTimer: 0.3 }, elite: { elite: true }, slowed: { slowTimer: 1 } })) list.push([`${q}: ${id}, ${name}`, around(before, picture(change), ...at)]);
             // The bar of an elite begins above its crown
             list.push([`${q}: ${id}, bar and crown`, ABOVE_CROWN > CROWN_AT + 0.06 + models.crown.max[1] ? 1 : 0]);
             // Lighter, but not white: a hundred foes that are hit together must not be a flash. Its outline shows the hit
-            const hit = picture({ flash: 0.12 }), c = projectToScreen(at[0], at[1], at[2], engine.vp, w, h), k = ((h - 1 - Math.round(c.y)) * w + Math.round(c.x)) * 4;
-            list.push([`${q}: ${id}, hit`, around(before, hit, ...at)], [`${q}: ${id}, lighter when hit`, light(hit, k) > light(before, k) + 20 && light(hit, k) < light(before, k) + 0.3 * 765 ? 1 : 0]);
+            const hit = picture({ flash: 0.12 }), c = projectToScreen(at[0], at[1], at[2], engine.vp, w, h);
+            // The middle of its body, without lines. Half of its pixels change more than `more`, so a part that moves does not matter
+            const width = { ...LINE }, middle = [];
+            Object.assign(LINE, { width: 0, least: 0, most: 0 });
+            const [bare, bareHit] = [picture({}), picture({ flash: 0.12 })];
+            Object.assign(LINE, width);
+            for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const k = ((h - 1 - Math.round(c.y) - j) * w + Math.round(c.x) + i) * 4; middle.push(light(bareHit, k) - light(bare, k)); }
+            const more = middle.sort((a, b) => a - b)[60];
+            list.push([`${q}: ${id}, hit`, around(before, hit, ...at)], [`${q}: ${id}, lighter when hit, by ${more.toFixed(0)} of 765`, more > 20 && more < 0.3 * 765 ? 1 : 0]);
             // Elites and slowed foes show a hit, too, though they have a line of their own
             for (const [name, look] of Object.entries({ elite: { elite: true }, "slowed foe": { slowTimer: 1 } })) {
+              const pose = stateOfFoe;
+              stateOfFoe = () => null; // the same pose in both, and
               const own = picture(look);
               hitsSeen.set(e, fxTime); bodiesAt = -9; // between the moments in which bodies get lighter: only its outline can show it
               list.push([`${q}: ${id}, ${name} is hit`, around(own, picture({ ...look, flash: 0.12 }), ...at)]);
+              stateOfFoe = pose;
             }
           }
           // Shots, high above their shadow
@@ -252,8 +268,7 @@ module.exports = [
         return list;
       }, QUALITIES);
       if (process.env.SHOW) console.log(out.join("\n"));
-      // A slowed foe is blue and gets a light blue outline: less to see than with all others, but without it there is nothing at all
-      for (const [what, share] of out) assert(share > (what.endsWith("slowed foe is hit") ? 0.08 : 0.12), `${what}: only ${(share * 100).toFixed(1)}% of the picture there show it`);
+      for (const [what, share] of out) assert(share > 0.12, `${what}: only ${(share * 100).toFixed(1)}% of the picture there show it`);
     },
   },
   {
@@ -274,7 +289,8 @@ module.exports = [
           const X = f((0.4124 * x + 0.3576 * y + 0.1805 * z) / 0.9505), Y = f(0.2126 * x + 0.7152 * y + 0.0722 * z), Z = f((0.0193 * x + 0.1192 * y + 0.9505 * z) / 1.089);
           return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
         };
-        const list = [], flashes = [];
+        const list = [], flashes = [], moving = stateOfFoe;
+        stateOfFoe = () => null;
         for (const light of ["day", "swarm"]) {
           for (const id of Object.keys(FOE_DEFS)) {
             __T.begin(4);
@@ -286,7 +302,7 @@ module.exports = [
             const picture = (name, change) => { Object.assign(e, { state: "chase", elite: false, flash: 0, windupTime: 0.7 }, change); pics[name] = shot(); };
             picture("calm", {});
             picture("light", { state: "windup", stateTimer: 0.7 });
-            picture("red", { state: "windup", stateTimer: 0.45 });
+            picture("red", { state: "windup", stateTimer: 0.25 });
             picture("elite", { elite: true });
             picture("hit", { flash: 0.12 });
             Object.assign(LINE, { width: 0, least: 0, most: 0 });
@@ -294,7 +310,8 @@ module.exports = [
             Object.assign(LINE, width);
             G.enemies = [];
             const none = shot();
-            // The outline of the foe: there it differs from the foe without one, and it is not that of the hero
+            // The outline of the foe: there it differs from the foe without one, and it is not that of the hero. Everybody stands
+            // still here, because colours at the same place are compared
             const far = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]), ring = [];
             const c = projectToScreen(e.x, e.y + e.hTop / 2, e.z, engine.vp, 640, 360);
             for (let i = 0; i < none.length; i += 4) if (Math.abs(i / 4 % 640 - c.x) < 50 && Math.abs(359 - (i / 2560 | 0) - c.y) < 50 && far(pics.calm, pics.bare, i) > 60 && far(pics.calm, none, i) > 60) ring.push(i);
@@ -304,6 +321,7 @@ module.exports = [
             }
           }
         }
+        stateOfFoe = moving;
         // From how it starts to how it ends, for every length
         for (const windupTime of [0.2, 0.34, 0.5, 0.72, 0.8, 1, 1.3, 2.5]) {
           const looks = [];
@@ -315,7 +333,7 @@ module.exports = [
       });
       if (process.env.SHOW) console.log(out.list.join("\n"));
       for (const [what, d, n] of out.list) assert(d > 25 && n > 60, `${what}: ${d.toFixed(0)} at ${n} pixels`);
-      for (const f of out.flashes) assert(f.first && f.both && f.least > 1 / 3 - 0.005, `a wind-up of ${f.windupTime} s: ${JSON.stringify(f)}`);
+      for (const f of out.flashes) assert(f.first && f.both && f.least > 1 / 2 - 0.005, `a wind-up of ${f.windupTime} s: ${JSON.stringify(f)}`);
     },
   },
   {
@@ -430,6 +448,190 @@ module.exports = [
     },
   },
   {
+    name: "render:foes-at-the-camera", // one sees through them what lies below, but their outline still says what they are about to do
+    async run(env) {
+      const said = [];
+      for (const [shape, width, height] of [["landscape", 844, 390], ["portrait", 390, 844]]) {
+        const { page } = await open(env, { frozen: true, context: { viewport: { width, height } } });
+        const out = await page.evaluate(() => {
+          const list = [], change = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+          let black; // the pixels of his outline at High
+          for (const [name, values] of [["high", QUALITIES.high.values], ["low", QUALITIES.low.values], ["high without outlines", { ...QUALITIES.high.values, outline: "off" }], ["low without outlines", { ...QUALITIES.low.values, outline: "off" }]]) {
+            useGraphics(values);
+            __T.begin(4);
+            Object.assign(G, { props: [], pots: [], chests: [], shrines: [], enemies: [], weapons: {}, spawnTimer: 1e6 });
+            const p = G.player, valley = MAPS["sunlit-valley"];
+            useMap({ ...valley, path: { ...valley.path, amount: () => 0 } }); // grass: the path is as light as one of the outlines
+            camYaw = 0; camPitch = 0.44; camDist = 17.5;
+            spawnFoe("golem", p.x + 1, p.z + 10);
+            const [golem] = G.enemies, foes = G.enemies, lane = { kind: "lane", x: golem.x, z: golem.z, y: golem.y, ang: Math.PI + 0.1, len: 14, width: 2.4, life: 0.5, maxLife: 0.72 };
+            Object.assign(golem, { yaw: Math.PI, windupTime: 0.72 });
+            const picture = (look, danger = true, solid = false) => {
+              G.enemies = look ? foes : []; G.hazards = danger ? [lane] : [];
+              if (look) Object.assign(golem, { elite: false, state: "chase", stateTimer: 0.72 }, look);
+              if (solid) engine.isNear = () => false;
+              try { return shot(); } finally { delete engine.isNear; }
+            };
+            const WINDUP = { state: "windup", stateTimer: 0.3 };
+            // What he covers of the lane, and where one can still tell that there is a lane
+            const empty = picture(null, false), marked = picture(null), hidden = picture(WINDUP, true, true), seen = picture(WINDUP), calm = picture(WINDUP, false);
+            let mark = 0, covered = 0, left = 0;
+            for (let i = 0; i < empty.length; i += 4) {
+              if (change(empty, marked, i) < 60) continue;
+              mark++;
+              if (change(marked, hidden, i) < 30) continue;
+              covered++;
+              if (change(calm, seen, i) > 45) left++;
+            }
+            // The pixels where his outline has the colour that says something: are they still there?
+            const lines = Object.entries({ red: [WINDUP, STATES.windup], light: [{ state: "windup", stateTimer: 0.5 }, STATES.windupLight], gold: [{ elite: true }, STATES.elite] }).map(([line, [look, state]]) => {
+              const { glow, line: share } = state, is = (px, i) => glow.every((v, k) => Math.abs(px[i + k] - v * 255) < 45), dark = (px, i) => px[i] + px[i + 1] + px[i + 2] < 150;
+              const before = picture(look, false, true), after = picture(look, false);
+              state.line = 0.001; // the same outline, but dark
+              const ink = picture(look, false, true);
+              state.line = share;
+              let n = 0, kept = 0;
+              for (let i = 0; i < before.length; i += 4) if (dark(ink, i) && is(before, i)) { n++; if (is(after, i)) kept++; }
+              return [line, n, kept / n];
+            });
+            // Without anything to say he has an outline all the same, or one would lose him. But a paler one: how dark is the place of his black one?
+            const plain = picture({}, false), sum = (px, i) => px[i] + px[i + 1] + px[i + 2];
+            if (!black) { black = []; const solid = picture({}, false, true); for (let i = 0; i < solid.length; i += 4) if (sum(solid, i) < 150) black.push([i, sum(empty, i) - sum(solid, i)]); }
+            const ink = black.reduce((all, [i]) => all + sum(empty, i) - sum(plain, i), 0) / black.reduce((all, [, dark]) => all + dark, 0);
+            // Shots that fly behind him: he stands nearer to the camera than they do
+            const shots = ["arrow", "ember"].map((kind) => {
+              const flying = [-1, 0, 1].map((x) => ({ kind, fromPlayer: false, x: golem.x + x, y: golem.y + 1.2, z: golem.z - 2, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 }));
+              const fly = (...with_) => { G.projectiles = flying; const px = picture(...with_); G.projectiles = []; return px; };
+              const alone = fly(null, false), behind = fly({}, false, true), through = fly({}, false);
+              let under = 0, tell = 0;
+              for (let i = 0; i < alone.length; i += 4) if (change(empty, alone, i) >= 60 && change(alone, behind, i) >= 30) { under++; if (change(plain, through, i) > 25) tell++; }
+              return [kind, under, tell / under];
+            });
+            // The crown of an elite goes with it
+            golem.elite = true; G.enemies = foes; renderScene();
+            const crown = engine.batchSize[models.crown.parts[0].mesh.id * PASSES + GLASSY];
+            golem.elite = false;
+            list.push({ name, covered: covered / mark, left: left / covered, lines, ink, shots, crown });
+          }
+          return list;
+        });
+        for (const { name, covered, left, lines, ink, shots, crown } of out) {
+          const where = `${shape}, ${name}`;
+          if (process.env.SHOW) console.log(where, `covered ${covered.toFixed(2)}, left ${left.toFixed(2)}, ink ${ink.toFixed(2)}`, lines.join(" "), shots.join(" "));
+          assert(covered > 0.25, `${where}: he has to stand on the lane, but covers only ${(covered * 100).toFixed(0)}% of it`);
+          assert(left > 0.5, `${where}: only ${(left * 100).toFixed(0)}% of the danger lane are left below a golem at the camera`);
+          for (const [line, n, kept] of lines) assert(n > 1000 && kept > 0.95, `${where}: ${(kept * 100).toFixed(0)}% of ${n} pixels of his ${line} outline are left`);
+          for (const [kind, n, tell] of shots) assert(n > 1000 && tell > 0.65, `${where}: ${(tell * 100).toFixed(0)}% of ${n} pixels tell of an ${kind} behind him`);
+          assert(crown === 1, `${where}: the crown of an elite at the camera is solid`);
+          assert(ink > 0.3 && ink < 0.8, `${where}: his outline is ${ink.toFixed(2)} times as dark as a solid one`);
+        }
+        said.push(`${shape}: ${out.map((o) => `${(o.left * 100).toFixed(0)}%`).join(" ")} of the lane are left below him`);
+      }
+      return said.join(", ");
+    },
+  },
+  {
+    name: "render:glass-changes-nothing-elsewhere", // effects and shots in front of solid foes stay, although a foe of their kind is like glass
+    async run(env) {
+      const { page } = await open(env, { frozen: true, context: { viewport: { width: 844, height: 390 } } });
+      const out = await page.evaluate((names) => names.map((q) => {
+        useGraphics(QUALITIES[q].values);
+        __T.begin(4);
+        Object.assign(G, { props: [], pots: [], chests: [], shrines: [], enemies: [], weapons: {}, spawnTimer: 1e6 });
+        const p = G.player;
+        camYaw = 0; camPitch = 0.44; camDist = 17.5;
+        for (const [x, z] of [[-3.5, 2.5], [2.2, 3.2], [0.2, 3.6], [4, 2], [-1.8, 3.4]]) spawnFoe("goblin", p.x + x, p.z + z);
+        const far = G.enemies;
+        G.enemies = []; spawnFoe("goblin", p.x + 5, p.z + 10);
+        const near = G.enemies, slashes = [{ x: p.x, y: p.y + 1.15, z: p.z, yaw: 0, range: 6.2, life: 0.12, maxLife: 0.2 }];
+        const shots = ["ember", "arrow"].map((kind, i) => ({ kind, fromPlayer: false, x: p.x + 1.4 - i * 2.4, y: p.y + 1, z: p.z + 5, vx: 0, vy: 0, vz: 10, r: 0.65, life: 1, dmg: 1 }));
+        const picture = (glass, busy) => {
+          G.enemies = glass ? [...far, ...near] : far;
+          G.slashes = busy ? slashes : []; G.projectiles = busy ? shots : [];
+          return shot();
+        };
+        const usual = picture(false, true), glass = picture(true, true), calm = picture(false, false), foe = picture(true, false), used = engine.hasGlass;
+        const change = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+        let seen = 0, other = 0;
+        for (let i = 0; i < usual.length; i += 4) if (change(usual, calm, i) > 40 && change(calm, foe, i) === 0) { seen++; if (change(usual, glass, i) > 40) other++; }
+        return { q, used, seen, other };
+      }), QUALITIES);
+      for (const { q, used, seen, other } of out) {
+        assert(used && seen > 4000, `${q}: there has to be something to see, ${used} ${seen}`);
+        assert(other < seen * 0.02, `${q}: ${other} of ${seen} pixels of the effects look different while a goblin is at the camera`);
+      }
+      return out.map(({ q, seen, other }) => `${q}: ${other} of ${seen} pixels differ`).join(", ");
+    },
+  },
+  {
+    name: "render:one-call-draws-body-and-line", // with an outline of its own for every mesh a crowd would take twice as many
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        __T.begin(4);
+        Object.assign(G, { props: [], pots: [], chests: [], shrines: [], enemies: [], weapons: {}, spawnTimer: 1e6 });
+        camYaw = 0; camPitch = 0.5; camDist = 14;
+        const calls = (outline, elite) => {
+          useGraphics({ ...QUALITIES.low.values, outline });
+          G.enemies = []; renderScene();
+          const none = engine.drawCalls;
+          for (const x of [-3, 0, 3]) spawnFoe("golem", G.player.x + x, G.player.z - 6, elite && x === 0);
+          for (const e of G.enemies) e.elite = elite && e.x === G.player.x;
+          renderScene();
+          return engine.drawCalls - none;
+        };
+        const meshes = new Set(models.golem.parts.map((p) => p.mesh));
+        return { meshes: meshes.size, lined: [...meshes].filter((mesh) => mesh.lined).length, on: calls("characters", false), off: calls("off", false), some: calls("off", true) };
+      });
+      // An elite has its line without outlines, too: then those with and those without one are two calls. And it wears a crown
+      assert(out.lined > 2 && out.on === out.meshes && out.off === out.meshes && out.some === out.meshes + out.lined + 1, JSON.stringify(out));
+    },
+  },
+  {
+    name: "render:foes-become-glass-softly", slow: true, // nothing jumps when one comes near, and it costs no calls
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        const list = [], { solid, thin } = GLASS, STEP = 0.004, START = 0.2; // where even the king is still solid
+        for (const outline of ["characters", "off"]) {
+          useGraphics({ ...QUALITIES.low.values, outline });
+          for (const def of [...Object.values(FOE_DEFS), ...Object.values(BOSS_DEFS)]) {
+            __T.begin(4);
+            Object.assign(G, { props: [], pots: [], chests: [], shrines: [], enemies: [], weapons: {}, spawnTimer: 1e6 });
+            const p = G.player;
+            camYaw = 0; camPitch = 0.44; camDist = 17.5;
+            for (const [x, z] of def.role ? [[3, 1], [4, -0.5]] : [[0, 6.6], [0.3, 6.6 - def.radius * 0.9]]) if (def.role) addBoss(def, p.x + x, p.z + z, { phase: 1, shielded: false, stunTimer: 0 }); else spawnFoe(def.id, p.x + x, p.z + z, x > 0);
+            // Two of them, one in front of the other. Nobody moves, but the place from which on they are glass comes over them
+            let last = null, most = 0, many = 0, share = 0, first = 0;
+            const calls = new Set();
+            for (let from = START; from < 0.95; from += STEP) {
+              GLASS.solid = from; GLASS.thin = from * thin / solid;
+              const px = shot(), glassy = engine.batchSize.filter((_, i) => i % PASSES === GLASSY).reduce((a, b) => a + b, 0);
+              calls.add(engine.drawCalls);
+              if (last) {
+                let n = 0;
+                for (let i = 0; i < px.length; i += 4) { const d = Math.max(Math.abs(px[i] - last[i]), Math.abs(px[i + 1] - last[i + 1]), Math.abs(px[i + 2] - last[i + 2])); if (d > most) most = d; if (d > 20) n++; }
+                share = Math.max(share, n / (px.length / 4));
+              }
+              if (glassy && !first) first = from;
+              many = Math.max(many, glassy); last = px;
+            }
+            Object.assign(GLASS, { solid, thin });
+            list.push({ name: `${def.id}, outlines: ${outline}`, outline, most, share, many, first, calls: calls.size });
+          }
+        }
+        return list;
+      });
+      if (process.env.SHOW) console.log(out);
+      for (const { name, outline, most, share, many, first, calls } of out) {
+        assert(many > 8 && first > 0.21, `${name}: ${many} of its parts became glass, the first at ${first}`);
+        // Thin outlines get wider pixel by pixel. Everything else changes little by little
+        if (outline === "off") assert(share < 0.004, `${name}: ${(share * 100).toFixed(2)}% of the picture jump`); else assert(most <= 10, `${name}: a pixel jumps by ${most} of 255`);
+        if (outline !== "off") assert.equal(calls, 1, `${name}: glass changes the number of draw calls`);
+      }
+    },
+  },
+  {
     name: "render:same-sight-in-every-setting", // how far one sees, and how far foes have an outline
     async run(env) {
       const { page } = await open(env);
@@ -467,7 +669,7 @@ module.exports = [
           }
           putHero = hero;
           // But one that says something is there at any distance
-          const says = { elite: { elite: true }, "wind-up": { state: "windup", windupTime: 0.7, stateTimer: 0.7 }, last: { state: "windup", windupTime: 0.7, stateTimer: 0.45 } }, far = {};
+          const says = { elite: { elite: true }, "wind-up": { state: "windup", windupTime: 0.7, stateTimer: 0.7 }, last: { state: "windup", windupTime: 0.7, stateTimer: 0.25 } }, far = {};
           for (const [name, change] of Object.entries(says)) {
             G.enemies = [];
             spawnFoe("golem", 0, -18); // 74 m from the camera
@@ -550,10 +752,10 @@ module.exports = [
         e.atkCd = 0; seen.push(attack());
         e.atkCd = 1; seen.push(attack()); // it has struck
         passFxTime(0.15); e.atkCd = 0.85; seen.push(+attack().toFixed(2));
-        passFxTime(0.2); e.atkCd = 0.65; seen.push(attack());
+        passFxTime(0.3); e.atkCd = 0.55; seen.push(attack());
         let most = 0;
         for (let i = 0; i < 700; i++) { passFxTime(1); most = Math.max(most, fxTime); }
-        // In a run: whoever touches the hero strikes in the moment that he is hurt, others do not
+        // In a run: whoever reaches the hero strikes at the time when he is hurt, others do not
         __T.begin(3);
         Object.assign(G, { props: [], pots: [], enemies: [], weapons: {}, spawnTimer: 1e6 });
         const p = G.player, blows = [];
@@ -567,15 +769,15 @@ module.exports = [
           if (p.hp < hp) blows.push(now);
         }
         // And it can be seen: the club goes from above the head to the front
-        const rig = models.goblin, club = rig.parts.find((part) => part.name === "club"), tip = (s) => { runPose(rig, s && { time: 0, phase: 0, speed: 0, windup: 0, hurt: 0, memory: {}, ...s }); place(0, 0, 0, 0, 0, 0, 1); arrange(rig); const r = club.drawn; return [r[4] * 0 + r[6] * 0.8 + r[7], r[10] * 0.8 + r[11]]; };
-        return { seen, most, now: fxTime, blows, club: [tip({ attack: 0 }), tip({ attack: 1 }), tip({ attack: 0.5 })] };
+        const rig = models.goblin, club = rig.parts.find((part) => part.name === "club"), tip = (s) => { runPose(rig, { ...STANDING, memory: {}, ...s }); place(0, 0, 0, 0, 0, 0, 1); arrange(rig); const r = club.drawn; return [r[5] * 0.9 + r[7], r[9] * 0.9 + r[11]]; }; // height, and how far in front
+        return { seen, most, now: fxTime, blows, club: [tip({ attack: 0 }), tip({ attack: 0.7 }), tip({ attack: 0.45 })] };
       });
       if (process.env.SHOW) console.log(JSON.stringify(out.blows), JSON.stringify(out.club));
       assert(out.blows.length >= 2);
-      for (const blow of out.blows) assert.deepEqual(blow, [1, 0]);
+      for (const [near, far] of out.blows) assert(near > 0.35 && near < 0.75 && far === 0, `at that time the blow is at ${near}, and that of a foe far away at ${far}`);
       const [ready, back, front] = out.club;
-      assert(back[1] < ready[1] - 0.2 && front[0] < back[0] - 0.4 && front[1] > back[1] + 0.4, `the club: ${JSON.stringify(out.club)}`);
-      assert.deepEqual(out.seen, [0, 0, 1, 0.5, 0]);
+      assert(back[1] < ready[1] - 0.2 && front[0] < back[0] - 0.8 && front[1] > back[1] + 0.8, `the club: ${JSON.stringify(out.club)}`);
+      assert.deepEqual(out.seen, [0, 0, 1, 0.63, 0]);
       assert(out.most < 600 && out.now >= 0, `graphics cards cannot count small steps of ${out.most} s`);
     },
   },
@@ -651,14 +853,46 @@ module.exports = [
     },
   },
   {
+    name: "render:looks-change-no-rules", // the same run with and without pictures: a boss who rises, foes like glass, and the end of the hero
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        const run = (pictures) => {
+          __T.begin(970);
+          G.weapons = {}; G.player.hp = 60;
+          spawnMiniBoss(1); summonMainBoss();
+          const log = [];
+          let step = 0, risen = 0, glassy = 0;
+          for (; step < 60 * 90 && appMode === "play"; step++) {
+            if (G.pendingLevelUps) G.pendingLevelUps = 0;
+            stepGameplay(1 / 60); passFxTime(1 / 60);
+            if (pictures && (step < 90 || step % 5 === 0)) { renderScene(); if (G.enemies.some((e) => rising(e) < 0)) risen++; if (engine.batchSize.some((n, i) => n && i % PASSES === GLASSY)) glassy++; }
+            if (step % 60 === 0) log.push(JSON.stringify([G, camYaw, __T.simDraws]));
+          }
+          const end = JSON.stringify(G);
+          for (let i = 0; i < 60; i++) { advance(1 / 60); if (pictures) renderScene(); }
+          return { step, mode: appMode, log, end, after: JSON.stringify(G) === end, risen, glassy };
+        };
+        const a = run(true), b = run(false);
+        return { steps: [a.step, b.step], modes: [a.mode, b.mode], differ: a.log.findIndex((t, i) => t !== b.log[i]), end: a.end === b.end, after: a.after && b.after, risen: a.risen, glassy: a.glassy };
+      });
+      const { steps, modes, differ: second, end, after, risen, glassy } = out;
+      assert(risen > 20 && glassy > 20 && steps[0] > 120, `there has to be something to see: ${JSON.stringify(out)}`);
+      assert.deepEqual(modes, ["end", "end"]);
+      assert(steps[0] === steps[1] && second === -1 && end && after, `pictures change the run: ${JSON.stringify(out)}`);
+      return `the hero falls after ${steps[0]} steps`;
+    },
+  },
+  {
     name: "render:without-instancing", // on about 1 device in 5000. The picture has to be the same
     async run(env) {
       const { page } = await open(env);
-      const out = await page.evaluate(([SCENES, QUALITIES]) => QUALITIES.flatMap((q) => SCENES.map((name) => {
-        __GAME__.setQuality(q);
+      const out = await page.evaluate(([SCENES, PRESETS]) => [...PRESETS, "no outlines"].flatMap((q) => SCENES.map((name) => {
+        useGraphics(QUALITIES[q]?.values || { ...QUALITIES.high.values, outline: "off" });
         setUse({ instancing: true });
         stage(name);
-        const usual = shot(), few = engine.drawCalls;
+        const usual = shot(), few = engine.drawCalls, glassy = engine.batchSize.some((n, i) => n && i % PASSES === GLASSY);
+        if (!glassy && name === "crowd") throw new Error("there has to be a foe like glass");
         setUse({ instancing: false });
         const single = shot(), many = engine.drawCalls;
         if (engine.instanced) throw new Error("it is still used");

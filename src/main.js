@@ -80,7 +80,11 @@ function advance(dt) {
       updateHUD(curFps);
       recorder.part("hud");
     }
-  } else if (appMode === "end") passEffects(dt); // the burst of the last boss goes on behind the summary
+  } else if (appMode === "end") { // the hero falls, and the burst of the last boss goes on behind the summary
+    passFxTime(dt);
+    passEffects(dt);
+    passEnd(dt);
+  }
   return steps;
 }
 

@@ -31,7 +31,7 @@ class Recorder {
     this.row = -1;       // the picture that is being recorded, -1: none
     this.mark = 0;       // when the last part ended
     this.before = 0;     // time of the picture before, 0 if that was not recorded
-    this.mode = "";      // appMode at the picture before
+    this.mode = "";      // appMode at the picture before, or "fall"
     this.checking = null;
     this.gl = null;      // the context that `timer` and `asked` belong to
     this.timer = null;   // extension that measures the graphics card
@@ -69,10 +69,11 @@ class Recorder {
   begin(ts) {
     if (!this.on) return false;
     if (!this.started) this.started = ts;
-    if (this.mode !== appMode) {
-      this.mode = appMode;
+    const mode = appMode === "end" && summaryIn > 0 ? "fall" : appMode; // one still sees the hero fall: the check waits for the summary
+    if (this.mode !== mode) {
+      this.mode = mode;
       this.endCheck();
-      if (appMode === "pause" || appMode === "end") this.startCheck(ts);
+      if (mode === "pause" || mode === "end") this.startCheck(ts);
       this.showButtons();
     }
     if (engine.lost) this.gl = null; // its queries are gone, too
