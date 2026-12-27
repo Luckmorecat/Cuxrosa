@@ -303,22 +303,23 @@ module.exports = [
       // Fast displays show pictures without a step. They work, although every step fails
       const { page, errors } = await env.open({ frozen: true });
       for (const hz of [60, 90, 144]) {
-        for (const what of ["a step", "the place of the hero", "drawing"]) {
+        for (const what of ["a step", "the place of the hero", "drawing", "the minimap"]) { // which is not drawn in every picture
           const out = await page.evaluate(([hz, what]) => {
             const message = () => document.getElementById("fatal-error")?.innerText || "";
             document.getElementById("fatal-error")?.remove(); // of the case before
             failures = 0; __T.raf.length = 0; requestAnimationFrame(frame);
             const draw = drawScene, gems = updateGems;
-            window.drawScene = () => {};
+            window.drawScene = () => { if (what === "the minimap") renderMinimap(); };
             __T.begin(1);
             for (let i = 0; i < hz; i++) __T.pump(1000 / hz);
             const early = message();
             const fail = () => { throw new Error("test"); };
             if (what === "a step") window.updateGems = fail;
             else if (what === "drawing") window.drawScene = fail;
+            else if (what === "the minimap") miniCtx.fillRect = fail;
             else G.player.vx = NaN;
             for (let i = 0; i < hz; i++) __T.pump(1000 / hz);
-            window.updateGems = gems; window.drawScene = draw;
+            window.updateGems = gems; window.drawScene = draw; delete miniCtx.fillRect;
             return { early, late: message() };
           }, [hz, what]);
           assert.equal(out.early, "", `${what} at ${hz} Hz`);

@@ -17,6 +17,7 @@
     const { gl, canvas, look } = engine, { innerWidth: w, innerHeight: h } = window, cover = Sandbox.panel.cover();
     const right = w - cover.right, bottom = h - cover.bottom, across = right > bottom, scale = canvas.width / w;
     fxCtx.clearRect(0, 0, w, h);
+    fxUsed = true; // for the next picture that is not drawn by this function
     gl.enable(gl.SCISSOR_TEST);
     try {
       LEVELS.forEach((name, i) => {

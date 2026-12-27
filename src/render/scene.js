@@ -8,6 +8,9 @@ function renderScene() { if (!engine.lost) withSmoothState(drawScene); }
 
 const fxCanvas = document.getElementById("fx-canvas");
 const fxCtx = fxCanvas.getContext("2d");
+/* Is anything on the 2D layer? Whoever draws on it sets this, else it stays there for good. While the layer is empty nobody
+   touches it: a canvas that has changed is work for the browser, even if it was only cleared. */
+let fxUsed = false;
 
 function resizeFx() {
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // in every graphics setting, so that text stays sharp

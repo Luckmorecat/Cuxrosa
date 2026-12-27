@@ -54,66 +54,68 @@ function formatTime(sec) {
   return (sec < 0 ? "+" : "") + String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
 }
 
+/* Writes only what has changed since the last time: the browser would lay out and paint for the rest, too.
+   what: "textContent", "innerHTML", "className", or "width" for a bar. Nobody else may write these, it would go unnoticed. */
+const hudShown = {}; // "id what" -> value
+function setHud(id, what, value) {
+  const key = `${id} ${what}`;
+  if (hudShown[key] === value) return;
+  hudShown[key] = value;
+  if (what === "width") $(id).style.width = value; else $(id)[what] = value;
+}
+
 function updateHUD(fps) {
   if (!G) return;
   const p = G.player;
-  $("xp-fill").style.width = `${clamp((G.xp / G.xpNext) * 100, 0, 100)}%`;
-  $("ui-lvl").textContent = `LV ${G.level}`;
-  $("ui-hp-fill").style.width = `${clamp((p.hp / G.stats.maxHp) * 100, 0, 100)}%`;
-  $("ui-shield-fill").style.width = G.stats.maxShield > 0 ? `${clamp((p.shield / G.stats.maxShield) * 100, 0, 100)}%` : "0%";
-  $("ui-hp-text").textContent = `${Math.ceil(p.hp)} / ${G.stats.maxHp}` + (p.shield > 0.5 ? ` (+${Math.ceil(p.shield)})` : "");
-  $("ui-gold").textContent = `🪙 ${G.gold}`;
-  $("ui-kills-num").textContent = String(G.kills);
-  $("ui-chest-cost").textContent = `📦 ${chestCost(G)}g`;
+  setHud("xp-fill", "width", `${clamp((G.xp / G.xpNext) * 100, 0, 100)}%`);
+  setHud("ui-lvl", "textContent", `LV ${G.level}`);
+  setHud("ui-hp-fill", "width", `${clamp((p.hp / G.stats.maxHp) * 100, 0, 100)}%`);
+  setHud("ui-shield-fill", "width", G.stats.maxShield > 0 ? `${clamp((p.shield / G.stats.maxShield) * 100, 0, 100)}%` : "0%");
+  setHud("ui-hp-text", "textContent", `${Math.ceil(p.hp)} / ${G.stats.maxHp}` + (p.shield > 0.5 ? ` (+${Math.ceil(p.shield)})` : ""));
+  setHud("ui-gold", "textContent", `🪙 ${G.gold}`);
+  setHud("ui-kills-num", "textContent", String(G.kills));
+  setHud("ui-chest-cost", "textContent", `📦 ${chestCost(G)}g`);
   if (buffSeconds().join(" ") !== buffsShown) updateSlotsUI(); // picked up, one second less, or over
 
-  const tBox = $("timer-box");
-  tBox.textContent = formatTime(G.timeLeft);
-  tBox.className = G.finalSwarm ? "swarm" : "";
-  $("wave-label").textContent = G.mainBossSummoned && !G.mainBossDefeated ? "BOSS ARENA" :
-    G.finalSwarm ? "FINAL SWARM" : G.swarmWave > 0 ? `WAVE ${G.swarmWave + 1}` : MAP.label;
+  setHud("timer-box", "textContent", formatTime(G.timeLeft));
+  setHud("timer-box", "className", G.finalSwarm ? "swarm" : "");
+  setHud("wave-label", "textContent", G.mainBossSummoned && !G.mainBossDefeated ? "BOSS ARENA" :
+    G.finalSwarm ? "FINAL SWARM" : G.swarmWave > 0 ? `WAVE ${G.swarmWave + 1}` : MAP.label);
 
   // Jump pips & slide cooldown
-  const pips = $("jump-pips");
   let pHtml = "";
   const shown = Math.min(6, G.stats.maxJumps);
   for (let i = 0; i < shown; i++) pHtml += `<span class="jpip ${i < p.jumpsLeft ? "" : "empty"}"></span>`;
-  pips.innerHTML = pHtml;
+  setHud("jump-pips", "innerHTML", pHtml);
   $("btn-slide").classList.toggle("cooling", p.slideCd > 0);
 
   // Contextual Interact Button
-  const bi = $("btn-interact");
   if (G.interactTarget) {
-    bi.textContent = G.interactTarget.label;
-    bi.className = "active" + (G.interactTarget.kind === "portal" ? " portal" : "");
+    setHud("btn-interact", "textContent", G.interactTarget.label);
+    setHud("btn-interact", "className", "active" + (G.interactTarget.kind === "portal" ? " portal" : ""));
   } else {
-    bi.className = "";
+    setHud("btn-interact", "className", "");
   }
 
   // Boss Bar (Main Boss takes priority over Mini-Boss)
   const boss = G.enemies.find(e => e.isMainBoss && !e.dead) || G.enemies.find(e => e.isMiniBoss && !e.dead);
   const bw = $("boss-bar-wrap");
+  bw.classList.toggle("active", !!boss);
   if (boss) {
-    bw.classList.add("active");
     if (bw.dataset.boss !== boss.type) { // another boss than last time: marks where its phases end
       bw.dataset.boss = boss.type;
       $("boss-ticks").innerHTML = boss.def.phases.map((end) => `<div class="phase-tick" style="left:${(end.mark || end.below) * 100}%"></div>`).join("");
     }
-    $("boss-name").textContent = boss.name.toUpperCase();
-    $("boss-fill").style.width = `${clamp((boss.hp / boss.maxHp) * 100, 0, 100)}%`;
+    setHud("boss-name", "textContent", boss.name.toUpperCase());
+    setHud("boss-fill", "width", `${clamp((boss.hp / boss.maxHp) * 100, 0, 100)}%`);
     $("boss-fill").classList.toggle("shielded", !!boss.shielded);
-    const tag = $("boss-status-tag");
-    if (boss.isMainBoss) {
-      const left = G.altars.filter((a) => !a.done).length;
-      if (boss.shielded) { tag.textContent = `SHIELD • ${left} ${left === 1 ? "ALTAR" : "ALTARS"}`; tag.className = "shield"; }
-      else if (boss.state === "stunned") { tag.textContent = "STUNNED!"; tag.className = "stun"; }
-      else { tag.textContent = `PHASE ${boss.phase}`; tag.className = ""; }
-    } else {
-      tag.textContent = "MINI-BOSS"; tag.className = "";
-    }
-  } else {
-    bw.classList.remove("active");
+    const left = G.altars.filter((a) => !a.done).length;
+    const [tag, kind] = !boss.isMainBoss ? ["MINI-BOSS", ""]
+      : boss.shielded ? [`SHIELD • ${left} ${left === 1 ? "ALTAR" : "ALTARS"}`, "shield"]
+      : boss.state === "stunned" ? ["STUNNED!", "stun"] : [`PHASE ${boss.phase}`, ""];
+    setHud("boss-status-tag", "textContent", tag);
+    setHud("boss-status-tag", "className", kind);
   }
 
-  if (fps !== undefined) $("fps-tag").textContent = `${fps} FPS`;
+  if (fps !== undefined) setHud("fps-tag", "textContent", `${fps} FPS`);
 }

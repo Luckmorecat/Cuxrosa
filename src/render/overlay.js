@@ -6,7 +6,7 @@ const PORTAL_NEAR = 25; // metres
 
 function renderOverlay(isMenu) {
   const w = window.innerWidth, h = window.innerHeight;
-  fxCtx.clearRect(0, 0, w, h);
+  if (fxUsed) { fxCtx.clearRect(0, 0, w, h); fxUsed = false; }
   if (isMenu || !G) return;
   const vp = engine.vp;
 
@@ -19,6 +19,7 @@ function renderOverlay(isMenu) {
       if (a.done) continue;
       const ap = projectToScreen(a.x, a.y + 3.8, a.z, vp, w, h);
       if (bp.inFront && ap.inFront) {
+        fxUsed = true;
         fxCtx.lineWidth = 3;
         fxCtx.strokeStyle = "rgba(56, 189, 248, 0.78)"; // for every line, the ring below draws in colours of its own
         fxCtx.beginPath(); fxCtx.moveTo(ap.x, ap.y); fxCtx.lineTo(bp.x, bp.y); fxCtx.stroke();
@@ -57,6 +58,7 @@ function renderOverlay(isMenu) {
       const ep = projectToScreen(e.x, e.y + e.hTop + (e.elite ? ABOVE_CROWN : ABOVE_HEAD), e.z, vp, w, h);
       if (ep.inFront && ep.visible) {
         const bw = e.elite ? 42 : 30;
+        fxUsed = true;
         fxCtx.fillStyle = "rgba(15,23,32,0.8)";
         fxCtx.fillRect(ep.x - bw * 0.5, ep.y - 3, bw, 5);
         fxCtx.fillStyle = e.elite ? "#facc15" : "#ef4444";
@@ -73,6 +75,7 @@ function renderOverlay(isMenu) {
     const sp = projectToScreen(f.x, f.y, f.z, vp, w, h);
     if (!sp.inFront || !sp.visible) continue;
     const a = clamp(f.life / f.maxLife, 0, 1);
+    fxUsed = true;
     fxCtx.globalAlpha = a;
     fxCtx.font = f.big ? "900 18px system-ui,sans-serif" : "800 13px system-ui,sans-serif";
     fxCtx.strokeStyle = "rgba(0,0,0,0.85)";
@@ -86,6 +89,7 @@ function renderOverlay(isMenu) {
 
 function drawProgressRing(sp, prog, col, label) {
   if (!sp.inFront || !sp.visible) return;
+  fxUsed = true;
   fxCtx.beginPath();
   fxCtx.arc(sp.x, sp.y, 20, 0, Math.PI * 2);
   fxCtx.fillStyle = "rgba(12,18,26,0.72)";
@@ -110,6 +114,7 @@ function drawProgressRing(sp, prog, col, label) {
 
 function drawOffscreenPin(sp, col, label, w, h) {
   if (sp.inFront && sp.visible) return;
+  fxUsed = true;
   const cx = w * 0.5, cy = h * 0.5;
   let dx = sp.x - cx, dy = sp.y - cy;
   const len = Math.hypot(dx, dy) || 1;

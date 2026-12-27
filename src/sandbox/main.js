@@ -245,6 +245,7 @@
     if (single) tick(TICK);
     else if (!o.pause) moved = tick(time * o.speed);
     single = false;
+    if (o.speed < 1) minimapAsked = fxTime; // slow motion: the map turns with the camera at once, as if the time stood still
     const b = realNow();
     // WebGL calls are counted on every 20th frame, whose times are left out. Not without the panel, see benchmark.js
     const counts = o.ui && ++frames % 20 === 0 ? probe.count(renderScene) : (renderScene(), null);
@@ -258,9 +259,10 @@
   // Names of the effects in the gallery, and the scale beside a model
   function drawLabels() {
     const project = (x, y, z) => projectToScreen(x, y, z, engine.vp, window.innerWidth, window.innerHeight);
-    if (o.scene === "model") { if (o.ruler) viewer.drawRuler(fxCtx, project); return; }
     const { spots } = SCENES[o.scene];
-    if (!spots) return;
+    if (o.scene === "model" ? !o.ruler : !spots) return;
+    fxUsed = true;
+    if (o.scene === "model") { viewer.drawRuler(fxCtx, project); return; }
     const narrow = window.innerWidth < window.innerHeight; // the names stand close together there, one word in a line
     fxCtx.font = `800 ${narrow ? 11 : 12}px system-ui,sans-serif`; fxCtx.textAlign = "center"; fxCtx.textBaseline = "middle";
     for (const s of Object.values(spots)) {

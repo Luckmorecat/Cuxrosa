@@ -5,7 +5,27 @@
 const miniCanvas = document.getElementById("minimap");
 const miniCtx = miniCanvas.getContext("2d");
 
+/* On a fast display it is not drawn again in every picture: nobody sees that on so small a map, and a canvas that has changed is
+   work for the browser. It is drawn in every n-th picture, with the n that comes closest to MINIMAP_TIME; on a display or device
+   with less than 46 pictures per second that is every one. The same while the time stands still, so that the map is up to
+   date whatever was changed, and in the first picture of a run. */
+const MINIMAP_TIME = 1 / 31; // seconds. With 1/30, two and three pictures of a 75 Hz display would be equally close, and it would waver
+let minimapStep = TICK;     // seconds from picture to picture, an average: on slow devices they come unevenly
+let minimapAsked = 0;       // fxTime of the last picture
+let minimapAge = Infinity;  // pictures since it was drawn. Infinity: that has not worked yet
+let minimapRun = null;      // the G that it shows
+function minimapIsDue() {
+  const step = fxTime - minimapAsked; // 0: the time stands still. Less: fxTime has started over
+  minimapAsked = fxTime;
+  if (step > 0) minimapStep += (Math.min(step, MOST_TIME) - minimapStep) * 0.1;
+  if (step !== 0 && G === minimapRun && ++minimapAge < Math.round(MINIMAP_TIME / minimapStep)) return false;
+  minimapRun = G;
+  minimapAge = Infinity; // if drawing fails now, the next picture tries again, else guarded() in main.js would see successes in between
+  return true;
+}
+
 function renderMinimap() {
+  if (!minimapIsDue()) return;
   const ctx = miniCtx;
   const S = miniCanvas.width;
   const R = S * 0.5;
@@ -94,4 +114,5 @@ function renderMinimap() {
   ctx.fillStyle = "#ffffff";
   ctx.beginPath(); ctx.moveTo(R, R - 5); ctx.lineTo(R + 4, R + 4); ctx.lineTo(R - 4, R + 4); ctx.closePath(); ctx.fill();
   ctx.restore();
+  minimapAge = 0;
 }
