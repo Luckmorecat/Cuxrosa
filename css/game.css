@@ -361,7 +361,7 @@ canvas#gl-canvas, canvas#fx-canvas {
   align-items: center;
   gap: 10px;
   width: max-content;
-  max-width: 88%;
+  max-width: calc(100% - 344px - 2 * max(var(--safe-l), var(--safe-r))); /* between stick and JUMP */
   transition: opacity 0.2s, transform 0.2s;
 }
 #relic-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -873,7 +873,7 @@ button:focus-visible, .gfx-picks input:focus-visible + span { outline: 3px solid
   #timer-box { font-size: 15px; padding: 2px 10px; }
   #boss-bar-wrap { top: calc(148px + var(--safe-t)); width: min(350px, 92%); }
   #announce-banner { top: max(31%, calc(211px + var(--safe-t))); font-size: 14px; padding: 7px 14px; }
-  #relic-toast { bottom: calc(clamp(164px, 100% - 404px, 202px) + var(--safe-b)); } /* above the button for chests. On the shortest phones over it, else the hero would be hidden */
+  #relic-toast { bottom: calc(clamp(164px, 100% - 404px, 202px) + var(--safe-b)); max-width: 88%; } /* above the button for chests. On the shortest phones over it, else the hero would be hidden */
   #upgrade-grid { grid-template-columns: 1fr; gap: 8px; }
   .upg-card { padding: 10px 12px; }
   #joy-base { width: 134px; height: 134px; left: calc(22px + var(--safe-l)); bottom: calc(24px + var(--safe-b)); }
@@ -911,7 +911,7 @@ button:focus-visible, .gfx-picks input:focus-visible + span { outline: 3px solid
   #boss-name-row { margin-bottom: 1px; }
   #boss-track { height: 10px; }
   #announce-banner { top: calc(142px + var(--safe-t)); font-size: 14px; padding: 4px 14px; } /* between the buttons and the stick */
-  #relic-toast { bottom: calc(80px + var(--safe-b)); max-width: calc(100% - 344px - 2 * max(var(--safe-l), var(--safe-r))); } /* above the button for chests, between stick and JUMP */
+  #relic-toast { bottom: calc(80px + var(--safe-b)); max-width: calc(100% - 344px - 2 * max(var(--safe-l), var(--safe-r))); } /* above the button for chests */
   #btn-interact { bottom: calc(34px + var(--safe-b)); }
 }
 @media (max-height: 460px) and (min-width: 481px) and (max-width: 640px) {

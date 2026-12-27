@@ -164,24 +164,24 @@ module.exports = [
 
       // Both ways to write a colour end up the same, and everything that ships is fine.
       const good = await page.evaluate(() => {
-        defineFoe({ ...FOE_DEFS.goblin, id: "good", color: "#ff0033" }); // a copy, with the same model
-        defineMap({ ...MAPS["sunlit-valley"], id: "good", groundColor: (x, y, z) => y > terrainHeight(x, z) + ARENA_RADIUS ? "#ffffff" : "#00ff00" });
+        defineFoe({ ...FOE_DEFS.goblin, id: "test-good", color: "#ff0033" }); // a copy, with the same model
+        defineMap({ ...MAPS["sunlit-valley"], id: "test-good", groundColor: (x, y, z) => y > terrainHeight(x, z) + ARENA_RADIUS ? "#ffffff" : "#00ff00" });
         checkContent();
-        const color = FOE_DEFS.good.color;
-        delete FOE_DEFS.good;
-        delete MAPS.good;
+        const { color } = FOE_DEFS["test-good"];
+        delete FOE_DEFS["test-good"];
+        delete MAPS["test-good"];
         return { color, problems: contentProblems };
       });
       assert.deepEqual(good, { color: [1, 0, 0.2], problems: [] });
 
       // A portal in the middle works as long as the run starts elsewhere: it pulls the player to its front.
       const middle = await page.evaluate(() => {
-        defineMap({ ...MAPS["sunlit-valley"], id: "middle", portal: { x: 0, z: 0, arena: 38 }, spawn: { x: 30, z: 0 } });
+        defineMap({ ...MAPS["sunlit-valley"], id: "test-middle", portal: { x: 0, z: 0, arena: 38 }, spawn: { x: 30, z: 0 } });
         checkContent();
-        startRun({ map: "middle" });
+        startRun({ map: "test-middle" });
         G.player.x = -60; G.player.z = 0;
         summonMainBoss();
-        delete MAPS.middle;
+        delete MAPS["test-middle"];
         return { problems: contentProblems, player: [G.player.x, G.player.z].map(Math.round), king: [G.enemies[0].x, G.enemies[0].z].map(Math.round) };
       });
       assert.deepEqual(middle, { problems: [], player: [18, 0], king: [4, 0] });
@@ -233,14 +233,14 @@ module.exports = [
       // A prop with several shapes
       const props = await page.evaluate(() => {
         const box = (mb) => mb.addBox(0, 1, 0, 1, 1, 1, "#ffffff"), more = { radius: () => 1, model: box };
-        defineProp({ ...more, id: "bush", others: [box, (mb) => mb.addOcta(0, 1, 0, 1, 1, 1, "#ffffff")] });
-        const good = [...contentProblems.splice(0), ...PROP_MODELS.bush, ...["bush", "bush-2", "bush-3"].filter((name) => !MODEL_BUILDERS[name])];
-        defineProp({ ...more, id: "stump", others: ["bush"] });
-        defineProp({ ...more, id: "stick", others: box });
+        defineProp({ ...more, id: "test-bush", others: [box, (mb) => mb.addOcta(0, 1, 0, 1, 1, 1, "#ffffff")] });
+        const good = [...contentProblems.splice(0), ...PROP_MODELS["test-bush"], ...["test-bush", "test-bush-2", "test-bush-3"].filter((name) => !MODEL_BUILDERS[name])];
+        defineProp({ ...more, id: "test-stump", others: ["test-bush"] });
+        defineProp({ ...more, id: "test-stick", others: box });
         return { good, bad: contentProblems.splice(0) };
       });
-      assert.deepEqual(props.good, ["bush", "bush-2", "bush-3"]);
-      assert.match(props.bad.join("\n"), /prop "stump": "others\[?\.?0\]?" must be a function[^]*prop "stick": "others" must be a list/);
+      assert.deepEqual(props.good, ["test-bush", "test-bush-2", "test-bush-3"]);
+      assert.match(props.bad.join("\n"), /prop "test-stump": "others\[?\.?0\]?" must be a function[^]*prop "test-stick": "others" must be a list/);
       errors.length = 0;
     },
   },

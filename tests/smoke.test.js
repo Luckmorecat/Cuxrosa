@@ -301,7 +301,7 @@ module.exports = [
   {
     name: "smoke:hud-buttons-have-room", // five of them, next to the slots and the boss bar. The messages have some, too
     async run(env) {
-      for (const size of ["320x568", "344x882", "360x740", "390x844", "568x320", "667x375", "844x390", "884x1104", "1024x768", "1280x720", "1440x900"]) {
+      for (const size of ["320x568", "344x882", "360x740", "390x844", "568x320", "667x375", "844x390", "768x1024", "884x1104", "1024x768", "1280x720", "1440x900"]) {
         const [width, height] = size.split("x").map(Number), phone = width < 1100;
         const { page, close } = await env.open({ frozen: true, context: { viewport: { width, height }, isMobile: phone, hasTouch: phone } });
         await page.addStyleTag({ content: "* { transition: none !important; animation: none !important; }" });
@@ -369,6 +369,13 @@ module.exports = [
           assert.deepEqual(rest, { count: 5, outside: 0, covered: [], missed: [], cut: [] }, `${size}, ${text}: ${JSON.stringify(rest)}`);
           assert(small >= 26, `${size}: a button of ${small} px`);
         }
+        const near = await page.evaluate(() => { // a relic of new content, with a long text
+          showToast("🔥", "GOLDEN: Test", "Longer than the text of any relic that we have. ".repeat(4));
+          const [toast, stick, slide] = ["relic-toast", "joy-base", "btn-slide"].map((id) => $(id).getBoundingClientRect());
+          $("relic-toast").classList.remove("show");
+          return toast.bottom > stick.top && (toast.left < stick.right || toast.right > slide.left);
+        });
+        assert(!near, `${size}: a long relic text lies on the stick or on SLIDE`);
         const boss = await page.locator("#boss-bar-wrap").boundingBox();
         assert(boss.y + boss.height < height * 0.4, `${size}: the boss bar lies over the fight`);
         assert(boss.width > 280 && boss.height < 50, `${size}: the boss bar is ${boss.width} x ${boss.height}, too narrow for its text`);
@@ -401,7 +408,7 @@ module.exports = [
         return stick === large && large !== keys ? (keys ? "keyboard" : "touch") : JSON.stringify({ keys, stick, large });
       });
       const start = async (context) => {
-        const { page } = await env.open({ context });
+        const { page } = await env.open({ context, graphics: "low" });
         await page.addStyleTag({ content: "* { transition: none !important; }" });
         await quietRun(page);
         return page;
@@ -422,13 +429,33 @@ module.exports = [
         assert.equal(await look(page), "touch", `${where}: keys that phones have, too`);
         await page.keyboard.press("KeyW");
         assert.equal(await look(page), "keyboard", `${where}: with a keyboard`);
+        // On the cards nothing moves below the finger: it hits them up to their edges
+        const f = await fingers(page);
+        for (const [card, edge] of [[0, 3], [2, -3]]) {
+          await page.evaluate(() => { document.body.classList.add("keyboard"); __GAME__.triggerLevelUp(); });
+          await page.waitForFunction(() => performance.now() > upgradeReadyAt);
+          const { x, y, width, height } = await page.locator(".upg-card").nth(card).boundingBox();
+          await page.touchscreen.tap(x + width / 2, edge > 0 ? y + edge : y + height + edge);
+          await page.waitForFunction(() => appMode === "play", null, { timeout: 3000 }).catch(() => assert.fail(`${where}: card ${card + 1} is missed at its edge`));
+        }
         // The first finger already does what it touches, although the buttons are small until then
         await page.evaluate(() => { G.player.slideCd = 0; });
-        const f = await fingers(page);
         await f.press(1, ...(await centre(page, "#btn-slide")));
         assert.deepEqual(await page.evaluate(() => [inputState.slideHeld, inputState.jumpQueue > 0]), [true, false], `${where}: the first touch presses something else`);
         await f.lift(1);
         assert.equal(await look(page), "touch", `${where}: a finger brings the buttons back`);
+        // It also counts where JUMP is going to stand. A key that is held (it repeats) does not take the button away again
+        const jump = await centre(page, "#btn-jump");
+        await page.keyboard.down("KeyW");
+        assert.equal(await look(page), "keyboard", `${where}: a key is held`);
+        for (const tap of ["first", "second", "third"]) {
+          await f.press(1, ...jump);
+          assert.deepEqual(await page.evaluate(() => [jumpPtrId !== null, camPtrId]), [true, null], `${where}: the ${tap} tap on JUMP while a key is held`);
+          await f.lift(1);
+          for (let i = 0; i < 3; i++) await page.keyboard.down("KeyW");
+        }
+        assert.equal(await look(page), "touch", `${where}: a key that is held takes the buttons away again`);
+        await page.keyboard.up("KeyW");
         await page.keyboard.press("Space");
         await page.evaluate(() => setModeUI("pause"));
         await page.tap("#btn-resume");

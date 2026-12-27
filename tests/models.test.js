@@ -438,7 +438,7 @@ module.exports = [
       none(rows.filter(([, most, reach]) => !(most <= reach)), ([name, most, reach, where]) => `${name} reaches ${most.toFixed(2)} m far, but is left out as if it were ${reach.toFixed(2)} m: ${where}`);
       // The dome of a boss, and the one that he gets if he does not bring one. Also of bosses that are wide or long, and low
       const domes = await page.evaluate(() => {
-        for (const [id, x, z] of [["wide", 7, 2], ["long", 2, 7]]) defineBoss({ ...BOSS_DEFS.king, id, mesh: undefined, height: undefined, shield: undefined, model: (mb) => mb.addBox(0, 1, 0, x, 2, z, "#a3a3a3") });
+        for (const [id, x, z] of [["test-wide", 7, 2], ["test-long", 2, 7]]) defineBoss({ ...BOSS_DEFS.king, id, mesh: undefined, height: undefined, shield: undefined, model: (mb) => mb.addBox(0, 1, 0, x, 2, z, "#a3a3a3") });
         models = buildAllModels(engine);
         return Object.values(BOSS_DEFS).flatMap((def) => {
           const own = def.shield, { min, max, top } = models[def.mesh];

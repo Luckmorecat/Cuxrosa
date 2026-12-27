@@ -221,7 +221,7 @@ module.exports = [
         assert.deepStrictEqual(found, { hero: "test-hero", map: "test-island", foes: ["test-slime"], mix: true, viewer: [], much: 'Too much: the model "test-cactus" has 24 triangles, but a prop may have 5' });
         // However many kinds there are, a crowd has all of them
         const missing = await page.evaluate(() => {
-          while (Object.keys(FOE_DEFS).length < 9) { const id = "more-" + Object.keys(FOE_DEFS).length; FOE_DEFS[id] = { ...FOE_DEFS["test-slime"], id }; }
+          while (Object.keys(FOE_DEFS).length < 9) { const id = "test-more-" + Object.keys(FOE_DEFS).length; FOE_DEFS[id] = { ...FOE_DEFS["test-slime"], id }; }
           return ["crowd", "final-swarm", "boss-swarm", "effects-heavy"].flatMap((scene) => {
             Sandbox.set({ scene });
             const there = new Set(G.enemies.map((e) => e.def.id));

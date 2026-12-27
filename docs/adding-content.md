@@ -435,6 +435,8 @@ The knight is not the only shape that works. A hero needs a weapon to start with
 
 The angles of the shrines are in radians: 0 is east (+x), 1.57 is +z, 6.28 is once around.
 
+The `label` stands below the countdown. On phones there is room for 14 letters, on the smallest ones (320 pixels wide) for 11.
+
 The game checks at its start that a map can be played to the end: that all ids exist, that portal, altars and shrines stand inside the
 arena, and that the times fit the duration.
 
@@ -465,7 +467,7 @@ These do not, so look here first:
   much. The usual cause: the last two numbers of `addBall()` are too high; 8 and 5 are enough for something small.
 - **See-through things.** Lanes, rings and large effects that lie on top of each other make phones slow. A foe may cover as much as a
   golem, whose lane is 14 metres long and 2.4 wide. The test `effects:few-layers` puts each new foe in his place and measures a
-  crowd of which it is a third. It does not look at your `waves`: let less than half of the foes on a map be ones that charge.
+  crowd of which it is a fifth. It does not look at your `waves`: let at most a third of the foes on a map be ones with a lane that large.
 - **Colours that mean danger.** Red, orange and yellow *on the ground* always mean: here you will be hurt. Do not use them for the
   ground of a map, nor for what the hero does; his colours are blue, violet, white and green. Shots of foes keep their dark rim and
   white core, whatever their colour.

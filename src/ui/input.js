@@ -29,7 +29,7 @@ showTouchControls(navigator.maxTouchPoints > 0 || Boolean(window.matchMedia && w
 const PLAY_KEYS = /^(Key[WASDCQE]|Arrow\w+|Space|Shift\w+|Digit[123])$/; // others also come from phones, for example for the volume
 
 window.addEventListener("keydown", (e) => {
-  if (PLAY_KEYS.test(e.code)) showTouchControls(false);
+  if (!e.repeat && PLAY_KEYS.test(e.code)) showTouchControls(false); // a key that is held does not take them away from a finger
   if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
   if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
     if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
@@ -220,8 +220,12 @@ window.addEventListener("touchcancel", (e) => {
 
 // Unified capture-phase Pointer Events router (independent per pointerId across touch, pen, and mouse)
 window.addEventListener("pointerdown", (e) => {
-  const el = appMode === "play" ? targetAt(e.clientX, e.clientY, e.target) : null; // before the buttons grow
-  if (e.pointerType !== "mouse") showTouchControls(true);
+  let el = targetAt(e.clientX, e.clientY, e.target);
+  if (e.pointerType !== "mouse" && appMode !== "upgrade") { // there the cards would move below the finger
+    showTouchControls(true);
+    // The first touch counts for the small buttons, where they were, and for the large ones, where they are now
+    if (!isActionBtn(el) && !isUiControl(el)) el = targetAt(e.clientX, e.clientY, e.target);
+  }
   if (appMode !== "play") return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (isUiControl(el)) return;

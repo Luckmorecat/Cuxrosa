@@ -79,6 +79,9 @@ see-through layers, and every address of the sandbox in the guide has to open. S
 only the test.
 `lib/test-content.js` has what the examples leave out.
 
+A foe, prop, shot... that a test defines gets an id that begins with `test-`, so that it never meets one of the game. Only those that are
+wrong on purpose are called after their mistake (`bad`, `no-end`).
+
 ## Renderer (`render:*`)
 
 These compare pictures inside the page: without instancing and without the height texture (what rare devices lack), with and

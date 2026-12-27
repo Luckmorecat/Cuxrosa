@@ -732,26 +732,26 @@ module.exports = [
       const out = await page.evaluate(([snowball, green]) => {
         new Function(snowball)();
         defineWeapon({
-          id: "snow", name: "Snow", icon: "❄", desc: "Throws snow at {hero}", baseDmg: 9, cd: 0.4, range: 20, splash: 3,
+          id: "test-snow", name: "Snow", icon: "❄", desc: "Throws snow at {hero}", baseDmg: 9, cd: 0.4, range: 20, splash: 3,
           fire(w, { p, dmg, airborne }) {
             const t = findNearestEnemy(p.x, p.z, this.range);
             if (!t) return false;
             const d = Math.hypot(t.x - p.x, t.z - p.z);
-            addShot({ kind: "snowball", fromPlayer: true, x: p.x, y: p.y + 1.5, z: p.z, vx: (t.x - p.x) / d * 20, vy: 0, vz: (t.z - p.z) / d * 20, dmg, splash: weaponSize(w, this.splash), life: 1.5, airborne });
+            addShot({ kind: "test-snowball", fromPlayer: true, x: p.x, y: p.y + 1.5, z: p.z, vx: (t.x - p.x) / d * 20, vy: 0, vz: (t.z - p.z) / d * 20, dmg, splash: weaponSize(w, this.splash), life: 1.5, airborne });
           },
         });
-        defineFoe({ ...FOE_DEFS.archer, id: "green-archer", model: undefined, update(e, dt, aim) { face(e, aim); if (!G.projectiles.some((pr) => !pr.fromPlayer)) new Function("e", "aim", green)(e, aim); } });
+        defineFoe({ ...FOE_DEFS.archer, id: "test-green-archer", model: undefined, update(e, dt, aim) { face(e, aim); if (!G.projectiles.some((pr) => !pr.fromPlayer)) new Function("e", "aim", green)(e, aim); } });
         checkContent();
         bare(0.8, 20);
-        G.weapons = { snow: { level: 1, cdTimer: 0, dmgMult: 1, spdMult: 1, sizeMult: 1 } };
-        spawnFoe("green-archer", 0, -11);
+        G.weapons = { "test-snow": { level: 1, cdTimer: 0, dmgMult: 1, spdMult: 1, sizeMult: 1 } };
+        spawnFoe("test-green-archer", 0, -11);
         const e = G.enemies[0];
         e.hp = e.maxHp = 1e6;
         const seen = { snow: 0, burst: 0, ember: null, white: 0, dark: 0, green: 0 };
         for (let i = 0; i < 60; i++) {
           G.player.hp = 100;
           stepGameplay(1 / 60);
-          const none = particles.row.slice(), ball = G.projectiles.find((pr) => pr.kind === "snowball"), ember = G.projectiles.find((pr) => pr.kind === "ember");
+          const none = particles.row.slice(), ball = G.projectiles.find((pr) => pr.kind === "test-snowball"), ember = G.projectiles.find((pr) => pr.kind === "ember");
           if (i % 4) continue;
           const all = shot(), list = G.projectiles;
           if (countParticles()) { particles.row = none.map(() => null); seen.burst = Math.max(seen.burst, differ(all, shot(), 40)); particles.row = none; }
@@ -768,7 +768,7 @@ module.exports = [
           }
         }
         return { ...seen, hurt: e.hp < 1e6, problems: contentProblems, notes: document.querySelectorAll(".content-note").length };
-      }, [snowball, green]);
+      }, [snowball.replace(/"snow/g, '"test-snow'), green]); // somebody may have copied the example
       if (process.env.SHOW) console.log(out);
       assert(out.hurt && out.snow > 0.0003 && out.burst > 0.0005, JSON.stringify(out));
       assert(out.ember && out.white >= 3 && out.green >= 2 && out.dark >= 2, `the green ember has no white core, green shell and dark rim: ${JSON.stringify(out)}`);

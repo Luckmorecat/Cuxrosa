@@ -77,10 +77,10 @@ module.exports = [
           log.lanterns = G.props.filter((prop) => prop.kind === "lantern").length;
           run(200, () => G.finalSwarm);
           log.kills = G.kills;
-          defineFoe({ ...FOE_DEFS.archer, id: "shooter", model: undefined, hp: 1e6, update: new Function("e", "dt", "aim", SHOOTER) });
-          spawnFoe("shooter", G.player.x + 10, G.player.z);
+          defineFoe({ ...FOE_DEFS.archer, id: "test-shooter", model: undefined, hp: 1e6, update: new Function("e", "dt", "aim", SHOOTER) });
+          spawnFoe("test-shooter", G.player.x + 10, G.player.z);
           run(8, () => log.shooter = G.projectiles.some((pr) => pr.kind === "ember"));
-          G.enemies = G.enemies.filter((e) => e.type !== "shooter");
+          G.enemies = G.enemies.filter((e) => e.type !== "test-shooter");
           summonMainBoss();
           run(8);
           __GAME__.damageBossToPhase(2);
@@ -90,7 +90,7 @@ module.exports = [
           log.end = document.getElementById("end-sub").textContent;
           log.notes = [...document.querySelectorAll(".content-note")].map((n) => n.textContent);
           playEffect = start;
-          return { ...log, seen: [...log.seen].filter((id) => id !== "shooter").sort().join(), bossDid: [...log.bossDid].sort().join() };
+          return { ...log, seen: [...log.seen].filter((id) => id !== "test-shooter").sort().join(), bossDid: [...log.bossDid].sort().join() };
         }, [START, SHOOTER]);
         if (process.env.SHOW) console.log(out);
         assert.deepEqual(out.notes, []);
