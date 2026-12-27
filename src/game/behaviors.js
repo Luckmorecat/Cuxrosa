@@ -122,8 +122,8 @@ function shootRing(e, start, count, shot) {
   }
 }
 
-// `count` foes within spread / 2 of this one.
+// `count` foes within spread / 2 of this one. Fewer or none if the field is full, see MOST_FOES.
 function summonFoes(e, id, count, spread) {
   checkNumbers("summonFoes", { count, spread });
-  for (let i = 0; i < count; i++) spawnFoe(id, e.x + (Math.random() - 0.5) * spread, e.z + (Math.random() - 0.5) * spread);
+  for (let i = 0; i < count && regularFoes() < MOST_FOES.finalSwarm; i++) spawnFoe(id, e.x + (Math.random() - 0.5) * spread, e.z + (Math.random() - 0.5) * spread);
 }

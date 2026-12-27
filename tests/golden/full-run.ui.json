@@ -53,19 +53,7 @@
   "195.07 banner show danger: ⚠ MINI-BOSS: PYRO-LICH VEX!",
   "290.58 LEVEL 13 UP! tome/quantity/common \"Quantity Tome: Lv 1 → 2: +1 Projectile / Bolt / Slash. (1×)\" ; weapon/banana/uncommon \"Bananarang: Lv 4 → 5: +31% Dmg, +13% Speed/Size\" ; weapon/firestaff/common/new \"Firestaff: NEW! Launches explosive fireballs at the nearest foe.\" => 0",
   "300.07 banner show danger: 🔥 FINAL SWARM! Reach the Skull Portal!",
-  "317.65 banner show shrine: 👑 Elite dropped a FREE Golden Chest!",
-  "319.13 toast show: 🥾 GOLDEN: Springy Boots - +1 Extra Jump & +15% Airborne Damage.",
-  "319.57 toast show: 🔥 GOLDEN: Turbo Greaves - +20% Slide speed & fire trail while sliding.",
-  "323.15 LEVEL 14 UP! tome/size/uncommon \"Size Tome: Lv 3 → 4: +16% Attack Size & AoE. (1.30×)\" ; tome/haste/common \"Haste Tome: Lv 1 → 2: +14% Attack Speed. (1×)\" ; weapon/sword/common \"Bonk Sword: Lv 1 → 2: +24% Dmg, +10% Speed/Size\" => 1",
-  "325.12 toast show: 🫧 GOLDEN: Aegis Bubble - +30 Regenerating Shield.",
-  "326.13 banner show shrine: 🧲 MAGNET ACTIVE!",
-  "326.35 toast show: 🧛 GOLDEN: Vampiric Fang - +2.5% Lifesteal on weapon hits.",
-  "333.32 banner show shrine: ☠ Pyro-Lich Vex Defeated! FREE Golden Chest!",
-  "334.85 banner show shrine: 👑 Elite dropped a FREE Golden Chest!",
-  "335.35 toast show: ✨ GOLDEN: Lucky Clover - +15% Luck & +20% Gold / XP gain.",
-  "337.03 LEVEL 15 UP! tome/size/epic \"Size Tome: Lv 3 → 4: +16% Attack Size & AoE. (2.10×)\" ; tome/luck/common \"Luck Tome: Lv 1 → 2: +10% Crit Chance & better rarity odds. (1×)\" ; weapon/lightning/uncommon/new \"Lightning Rod: NEW! Calls jagged sky bolts onto enemies with AoE zap.\" => 2",
-  "337.12 toast show: 🧲 GOLDEN: Magnet Ring - +45% XP & Gold pickup radius.",
-  "338.53 toast show: 🦔 GOLDEN: Spiky Pauldrons - +12% Armor & reflect 25 dmg on hit."],
+  "333.05 banner show danger: 💥 MEGA BONK NUKE!"],
  "cp": [
   {"t":0,"ui-lvl":"LV 1","ui-hp-text":"100 / 100","ui-gold":"🪙 0","ui-kills-num":"0","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"05:00","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"0%","pips":"2/0","button":"","boss":""},
   {"t":15,"ui-lvl":"LV 1","ui-hp-text":"103 / 120","ui-gold":"🪙 18","ui-kills-num":"3","ui-chest-cost":"📦 25g","ui-slots":"⚔️ 1","timer-box":"04:45","wave-label":"SUNLIT VALLEY","timerClass":"","xp":"85.7143%","pips":"2/0","button":"","boss":""},
@@ -89,7 +77,7 @@
   {"t":285,"ui-lvl":"LV 12","ui-hp-text":"140 / 140 (+30)","ui-gold":"🪙 1345","ui-kills-num":"230","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1➕ 1📐 3🍀 1⏱️ 1","timer-box":"00:15","wave-label":"WAVE 3","timerClass":"","xp":"87.0764%","pips":"6/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 95.9104% | "},
   {"t":300,"ui-lvl":"LV 13","ui-hp-text":"140 / 140 (+30)","ui-gold":"🪙 1445","ui-kills-num":"239","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1➕ 2📐 3🍀 1⏱️ 1","timer-box":"00:00","wave-label":"WAVE 3","timerClass":"","xp":"3.24114%","pips":"6/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 95.9104% | "},
   {"t":315,"ui-lvl":"LV 13","ui-hp-text":"140 / 140 (+30)","ui-gold":"🪙 1477","ui-kills-num":"242","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1➕ 2📐 3🍀 1⏱️ 1","timer-box":"+00:14","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"10.5013%","pips":"6/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 95.9104% | "},
-  {"t":330,"ui-lvl":"LV 14","ui-hp-text":"131 / 140","ui-gold":"🪙 2614","ui-kills-num":"312","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1➕ 2📐 3🍀 1⏱️ 2🧲 3s","timer-box":"+00:29","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"59.9674%","pips":"6/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 27.1665% | "},
-  {"t":345,"ui-lvl":"LV 15","ui-hp-text":"140 / 140 (+12)","ui-gold":"🪙 3540","ui-kills-num":"356","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1⚡ 1➕ 2📐 3🍀 1⏱️ 2","timer-box":"+00:44","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"30.3589%","pips":"6/0","button":"","boss":""}]}
+  {"t":330,"ui-lvl":"LV 13","ui-hp-text":"140 / 140 (+30)","ui-gold":"🪙 1489","ui-kills-num":"248","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1➕ 2📐 3🍀 1⏱️ 1","timer-box":"+00:29","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"11.7978%","pips":"6/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 95.9104% | "},
+  {"t":345,"ui-lvl":"LV 13","ui-hp-text":"140 / 140 (+2)","ui-gold":"🪙 1591","ui-kills-num":"303","ui-chest-cost":"📦 145g","ui-slots":"⚔️ 1🍌 4💫 1➕ 2📐 3🍀 1⏱️ 1","timer-box":"+00:44","wave-label":"FINAL SWARM","timerClass":"swarm","xp":"33.0596%","pips":"6/0","button":"","boss":"PYRO-LICH VEX | MINI-BOSS | 95.9104% | "}]}
  ]
 }

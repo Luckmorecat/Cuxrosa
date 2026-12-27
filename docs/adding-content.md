@@ -136,6 +136,7 @@ This one runs at the hero, stops, shows a red lane, and charges along it. `updat
 - A foe comes once a map lists it, see [A map](#a-map).
 - The building blocks for `update()` are in [`src/game/behaviors.js`](../src/game/behaviors.js): `chase`, `keepDistance`, `startCharge`,
   `shoot`, `shootFan`, `shockwave`, `meteors`, `summonFoes`. All of them warn the player, so you do not have to.
+  `summonFoes` calls nobody while 46 foes are on the field (bosses do not count), so fewer may come than you ask for.
 - For one that shoots, `update()` can look like this:
 
   ```js
@@ -231,6 +232,7 @@ the run. This main boss has two phases. The first ends at half of his health: a 
 ```
 
 `e.phase` is 1, 2 and so on. `holdStill()` comes before everything that walks or attacks, otherwise he does that under his shield, too.
+If the hero may stand where he appears, add `harmless: 1`: then his touch does not hurt for the first second.
 For a mini-boss leave out `phases` and `holdStill()`, and name him in `miniBosses` of a map.
 
 ## An effect

@@ -147,6 +147,72 @@ module.exports = [
     },
   })),
   {
+    name: "rule:called-foes-stop-at-46", // also before the final swarm, and whoever calls. A lich who gets nobody attacks in no other way
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        const field = (foes) => { // that many, besides the lich and one who is dead: those two do not count
+          __T.begin(5);
+          Object.assign(G, { weapons: {}, spawnTimer: 1e6 });
+          spawnMiniBoss("lich");
+          for (let i = 0; i <= foes; i++) spawnFoe("goblin", 30, i);
+          G.enemies[1].dead = true;
+          return G.enemies[0];
+        };
+        const calls = [0, 43, 44, 46, 50].map((foes) => {
+          const lich = field(foes);
+          lich.atkCd = 0;
+          __T.forced.push(0.9); // of all his attacks this one
+          stepGameplay(1 / 60);
+          return [foes, G.enemies.length - 1, G.projectiles.length + G.hazards.length, lich.atkCd];
+        });
+        summonFoes(field(0), "goblin", 99, 5); // new content may ask for any number
+        return { calls, many: G.enemies.length - 2 };
+      });
+      assert.deepEqual(out, { calls: [[0, 3, 0, 2.8], [43, 46, 0, 2.8], [44, 46, 0, 2.8], [46, 46, 0, 2.8], [50, 50, 0, 2.8]], many: 46 });
+    },
+  },
+  {
+    name: "rule:king-appears-harmless", // he may appear on top of the hero. Only his touch, only he, for one second of the game's clock
+    async run(env) {
+      const { page } = await env.open(frozen);
+      const out = await page.evaluate(() => {
+        window.drawScene = () => {}; // faster
+        const step = stepGameplay, usual = { appear: summonMainBoss, hz: 60, quality: "high", also() {} };
+        // The hero stays close to a boss from the moment that he appears: the step that hurts him first, and pictures of a push before that
+        const meet = (options) => {
+          const { appear, hz, quality, also } = { ...usual, ...options };
+          __GAME__.setQuality(quality);
+          __T.begin(5); __T.pump(0);
+          Object.assign(G, { weapons: {}, spawnTimer: 1e6, props: [], pots: [], shrines: [], chests: [] });
+          appear();
+          const [boss] = G.enemies, p = G.player, hp = p.hp;
+          const follow = () => { p.x = boss.x; p.z = boss.z + boss.radius; };
+          let steps = 0, pushes = 0;
+          window.stepGameplay = (dt) => { if (p.hp === hp) { follow(); step(dt); steps++; } };
+          follow();
+          also(boss);
+          for (let i = 0; i < hz * 2 && p.hp === hp; i++) {
+            __T.pump(1000 / hz);
+            if (p.hp === hp && stateOfFoe(boss, models[boss.mesh]).touch) pushes++;
+            if (i === 9) { setModeUI("pause"); for (let k = 0; k < hz * 2; k++) __T.pump(1000 / hz); setModeUI("play"); }
+          }
+          return [steps, pushes];
+        };
+        return {
+          everywhere: [30, 60, 144].flatMap((hz) => ["high", "medium", "low"].map((quality) => meet({ hz, quality }).join())),
+          wave: meet({ also: (king) => shockwave(king, { maxR: 9, speed: 15, dmg: 5, life: 1 }) })[0],
+          shot: meet({ also: (king) => shoot(king, 0, 1, { kind: "ember", from: 1, speed: 9, dmg: 5, life: 1, r: 0.7 }) })[0],
+          meteor: meet({ also: () => meteors(1, { direct: 1, spread: 0, r: 4, life: 0.2, dmg: 5 }) })[0],
+          others: Object.values(MINIBOSS_DEFS).map(({ id }) => meet({ appear: () => spawnMiniBoss(id) })[0]),
+        };
+      });
+      assert.deepEqual([...new Set(out.everywhere)], ["60,0"], `steps until his touch hurts, and pushes before that: ${out.everywhere.join(" ")}`);
+      assert(out.wave < 20 && out.shot < 20 && out.meteor < 20, `what else he does hurts at once: ${JSON.stringify(out)}`);
+      assert.deepEqual([...new Set(out.others)], [1], "mini-bosses hurt at once");
+    },
+  },
+  {
     name: "bug:graphics-context-loss",
     async run(env) {
       const { page } = await env.open();

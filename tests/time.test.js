@@ -12,6 +12,7 @@ const IN_STEPS = {
   "player.flash": "a flash that lasts 0.16 s",
   "enemies.flash": "a flash that lasts 0.12 s",
   "enemies.slowTimer": "a colour, on or off",
+  "enemies.harmless": "he strikes at the hero beside him, or not yet",
   "enemies.hp": "its bar jumps with every hit",
   "auraPulse": "a glow that fades within 0.4 s",
   "enemies.vx": "how far the legs swing, from the speed: at most 0.6 degrees per step", "enemies.vz": "the same",

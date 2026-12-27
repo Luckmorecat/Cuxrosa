@@ -11,7 +11,7 @@ function addEnemy(def, x, z, own) {
     scale: def.scale, hTop: def.height * def.scale,
     xp: def.xp, gold: def.gold,
     elite: false, isMiniBoss: def.role === "mini", isMainBoss: def.role === "main",
-    flash: 0, slowTimer: 0, bob: 0,
+    flash: 0, slowTimer: 0, harmless: def.harmless, bob: 0,
     lift: 0,
     atkCd: 0, atkStep: 0, state: "chase", stateTimer: 0, windupTime: 0, chargeDx: 0, chargeDz: 0,
     dead: false,
@@ -50,6 +50,7 @@ function updateEnemies(dt) {
     }
     if (e.flash > 0) e.flash -= dt;
     if (e.slowTimer > 0) e.slowTimer -= dt;
+    if (e.harmless > 0) e.harmless -= dt;
     e.bob += dt * 4.5;
 
     const dx = p.x - e.x, dz = p.z - e.z;
@@ -102,7 +103,7 @@ function updateEnemies(dt) {
 
     // Contact damage with player (skip if player jumped clearly over)
     const contactDist = e.radius + p.radius;
-    if (dist < contactDist && Math.abs(p.y - e.y) < def.contactHeight) {
+    if (e.harmless <= 0 && dist < contactDist && Math.abs(p.y - e.y) < def.contactHeight) {
       hurtPlayer(e.dmg);
     }
   }
