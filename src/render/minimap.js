@@ -1,9 +1,12 @@
 "use strict";
 
-/* The round map in the corner, turned so that the camera looks up. */
+/* The round map in the corner, turned so that the camera looks up. The hero is in its middle. On a large map it shows his
+   surroundings, and arrows at its rim point to what he may be looking for and is further away. */
 
 const miniCanvas = document.getElementById("minimap");
 const miniCtx = miniCanvas.getContext("2d");
+
+const MINIMAP_RANGE = 76; // metres to the rim at most. Smaller arenas fill it: from the middle one sees all of them
 
 /* On a fast display it is not drawn again in every picture: nobody sees that on so small a map, and a canvas that has changed is
    work for the browser. It is drawn in every n-th picture, with the n that comes closest to MINIMAP_TIME; on a display or device
@@ -29,7 +32,7 @@ function renderMinimap() {
   const ctx = miniCtx;
   const S = miniCanvas.width;
   const R = S * 0.5;
-  const scale = R / (ARENA_RADIUS + 2);
+  const scale = R / Math.min(ARENA_RADIUS + 2, MINIMAP_RANGE);
   ctx.clearRect(0, 0, S, S);
   ctx.save();
   ctx.beginPath(); ctx.arc(R, R, R - 2, 0, Math.PI * 2); ctx.clip();
@@ -44,6 +47,27 @@ function renderMinimap() {
     const mx = rx * cos - rz * sin;
     const my = rx * sin + rz * cos;
     return [R + mx * scale, R + my * scale];
+  }
+  const diamond = (x, y, s) => { ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); };
+  const square = (x, y, s) => ctx.rect(x - s, y - s, 2 * s, 2 * s);
+  const disc = (x, y, s) => ctx.arc(x, y, s, 0, Math.PI * 2);
+  /* Something to look for: its shape, or an arrow at the rim where there is no more room for that. Nothing that is near looks like
+     an arrow, so nobody searches for it there. Everything else is just cut off at the rim */
+  function mark(wx, wz, shape, size, color) {
+    const [x, y] = toMini(wx, wz), rim = R - 2;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (Math.hypot(x - R, y - R) < rim - size) shape(x, y, size);
+    else {
+      const half = 2 + size * 0.4;
+      ctx.save();
+      ctx.translate(R, R); ctx.rotate(Math.atan2(y - R, x - R));
+      ctx.moveTo(rim, 0); ctx.lineTo(rim - 7, half); ctx.lineTo(rim - 7, -half); ctx.closePath();
+      ctx.restore();
+      ctx.strokeStyle = "#0c121a"; ctx.lineWidth = 2; // a dark edge, for arrows on top of each other
+      ctx.stroke();
+    }
+    ctx.fill();
   }
 
   // Arena border
@@ -70,17 +94,13 @@ function renderMinimap() {
   for (let i = 0; i < G.chests.length; i++) {
     const c = G.chests[i];
     if (c.opened) continue;
+    if (c.free) { mark(c.x, c.z, square, 3, "#fde047"); continue; }
     const [x, y] = toMini(c.x, c.z);
-    ctx.fillStyle = c.free ? "#fde047" : "#f59e0b";
+    ctx.fillStyle = "#f59e0b";
     ctx.fillRect(x - 3, y - 3, 6, 6);
   }
   // Shrines (green diamonds)
-  ctx.fillStyle = "#34d399";
-  for (let i = 0; i < G.shrines.length; i++) {
-    if (G.shrines[i].used) continue;
-    const [x, y] = toMini(G.shrines[i].x, G.shrines[i].z);
-    ctx.beginPath(); ctx.moveTo(x, y - 4.5); ctx.lineTo(x + 4.5, y); ctx.lineTo(x, y + 4.5); ctx.lineTo(x - 4.5, y); ctx.closePath(); ctx.fill();
-  }
+  for (let i = 0; i < G.shrines.length; i++) if (!G.shrines[i].used) mark(G.shrines[i].x, G.shrines[i].z, diamond, 4.5, "#34d399");
   // Powerups (cyan dots)
   ctx.fillStyle = "#38bdf8";
   for (let i = 0; i < G.gems.length; i++) {
@@ -89,26 +109,17 @@ function renderMinimap() {
     ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
   }
   // Boss Altars (cyan pulsing diamonds)
-  ctx.fillStyle = "#7dd3fc";
-  for (let i = 0; i < G.altars.length; i++) {
-    if (G.altars[i].done) continue;
-    const [x, y] = toMini(G.altars[i].x, G.altars[i].z);
-    ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
-  }
+  for (let i = 0; i < G.altars.length; i++) if (!G.altars[i].done) mark(G.altars[i].x, G.altars[i].z, diamond, 5, "#7dd3fc");
   // Portal (red diamond)
-  if (!G.mainBossSummoned) {
-    const [px, py] = toMini(PORTAL_X, PORTAL_Z);
-    ctx.fillStyle = "#ef4444";
-    ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px + 6, py); ctx.lineTo(px, py + 6); ctx.lineTo(px - 6, py); ctx.closePath(); ctx.fill();
-  }
+  if (!G.mainBossSummoned) mark(PORTAL_X, PORTAL_Z, diamond, 6, "#ef4444");
   // Enemies & bosses
   for (let i = 0; i < G.enemies.length; i++) {
     const e = G.enemies[i];
     if (e.dead) continue;
+    if (e.isMainBoss || e.isMiniBoss) { mark(e.x, e.z, disc, e.isMainBoss ? 5.5 : 4.2, e.isMainBoss ? "#f97316" : "#fb7185"); continue; }
     const [ex, ey] = toMini(e.x, e.z);
-    ctx.fillStyle = e.isMainBoss ? "#f97316" : e.isMiniBoss ? "#fb7185" : e.elite ? "#facc15" : "rgba(248,113,113,0.75)";
-    const rr = e.isMainBoss ? 5.5 : e.isMiniBoss ? 4.2 : 2;
-    ctx.beginPath(); ctx.arc(ex, ey, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = e.elite ? "#facc15" : "rgba(248,113,113,0.75)";
+    ctx.beginPath(); ctx.arc(ex, ey, 2, 0, Math.PI * 2); ctx.fill();
   }
   // Player center dot
   ctx.fillStyle = "#ffffff";

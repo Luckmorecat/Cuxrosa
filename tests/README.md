@@ -64,6 +64,8 @@ hidden or loses the focus). `rule:*` are decisions about the rules.
 The 2D layer, the minimap and the HUD only change when they have to. The tests count how often that is, and look for anything old
 that stays on the screen because of it. Something new on the 2D layer sets `fxUsed` (`src/render/scene.js`) and gets a line in
 `layers:effects-leave-nothing-behind`; a new text of the HUD goes through `setHud()` (`src/ui/hud.js`).
+`layers:minimap-shows-what-is-around` puts everything that the minimap marks at every distance: what matters becomes an arrow at the rim,
+smaller than its mark and in the same colour, and the rest is cut off. Something new to look for goes through `mark()` and gets a line there.
 
 ## Recorder (`recorder:*`)
 

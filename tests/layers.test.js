@@ -178,6 +178,97 @@ module.exports = [
     },
   },
   {
+    name: "layers:minimap-shows-what-is-around", // up to 76 m. What matters is found further away, too: by an arrow at the rim
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        const R = miniCanvas.width / 2, WAY = 0.7;
+        const picture = () => { minimapRun = null; renderMinimap(); return miniCtx.getImageData(0, 0, 2 * R, 2 * R).data; };
+        let map = null; // another one than the valley
+        const empty = () => {
+          nothing();
+          if (map) useMap(map);
+          Object.assign(G, { shrines: [], chests: [], pots: [], props: [], gems: [], mainBossSummoned: true, mainBossDefeated: true });
+          Object.assign(G.player, { x: 0, z: 0 }); camYaw = 0.4;
+        };
+        // Puts one thing there: which of the bright pixels are new, how far from the middle, and in what direction?
+        const see = (put, dist) => {
+          empty();
+          const before = picture();
+          put(Math.cos(WAY) * dist, Math.sin(WAY) * dist);
+          const after = picture();
+          let n = 0, x = 0, y = 0, inner = Infinity, colour = [0, 0, 0];
+          for (let i = 0; i < after.length; i += 4) {
+            if (after[i] + after[i + 1] + after[i + 2] < 250 || [0, 1, 2].every((k) => Math.abs(after[i + k] - before[i + k]) < 40)) continue;
+            const px = i / 4 % (2 * R) + 0.5 - R, py = Math.floor(i / 4 / (2 * R)) + 0.5 - R;
+            n++; x += px; y += py; inner = Math.min(inner, Math.hypot(px, py));
+            if (after[i] + after[i + 1] + after[i + 2] > colour[0] + colour[1] + colour[2]) colour = [...after.slice(i, i + 3)];
+          }
+          const turned = Math.atan2(y, x) - WAY - camYaw;
+          return { n, at: Math.hypot(x, y) / n, off: Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))), inner, colour };
+        };
+        const foe = (id, change) => (x, z) => { addEnemy({ ...FOE_DEFS, ...BOSS_DEFS }[id], x, z, change); };
+        const FOUND = {
+          shrine: (x, z) => { G.shrines = [{ x, z, y: 0, r: 4.5, progress: 0, used: false }]; },
+          altar: (x, z) => { G.altars = [{ x, z, y: 0, r: 4, progress: 0, done: false }]; },
+          "free chest": (x, z) => { G.chests = [{ x, z, y: 0, free: true, opened: false }]; },
+          "mini-boss": foe("boar"), king: foe("king"),
+          portal: (x, z) => { G.mainBossSummoned = G.mainBossDefeated = false; PORTAL_X = x; PORTAL_Z = z; },
+        };
+        const NOT = {
+          "used shrine": (x, z) => { G.shrines = [{ x, z, y: 0, r: 4.5, progress: 0, used: true }]; },
+          "altar that is done": (x, z) => { G.altars = [{ x, z, y: 0, r: 4, progress: 1, done: true }]; },
+          "paid chest": (x, z) => { G.chests = [{ x, z, y: 0, free: false, opened: false }]; },
+          "empty chest": (x, z) => { G.chests = [{ x, z, y: 0, free: true, opened: true }]; },
+          foe: foe("goblin"), elite: foe("goblin", { elite: true }), pot: (x, z) => { G.pots = [{ x, z, y: 0, alive: true }]; },
+        };
+        const out = { found: {}, not: {}, scale: {} };
+        for (const id in FOUND) {
+          const steps = Array.from({ length: 50 }, (_, i) => see(FOUND[id], 6 + i * 4)); // up to 202 m
+          out.found[id] = { near: see(FOUND[id], 40), far: see(FOUND[id], 120), least: Math.min(...steps.map((s) => s.n)), off: Math.max(...steps.map((s) => s.off)), edge: steps.every((s, i) => i < 18 || s.inner > R - 11) };
+        }
+        for (const id in NOT) out.not[id] = see(NOT[id], 120).n;
+        // Maps that are smaller than that fill it
+        for (const radius of [30, 74, 75, 110, 200]) {
+          map = { ...MAPS["sunlit-valley"], radius, portal: { x: 0, z: -radius * 0.6, arena: 10 }, height: () => 0 };
+          out.scale[radius] = R / (see(FOUND["mini-boss"], 20).at / 20);
+        }
+        return out;
+      });
+      if (process.env.SHOW) console.log(JSON.stringify(out, null, 1));
+      for (const [id, { near, far, least, off, edge }] of Object.entries(out.found)) {
+        assert(least >= 12, `${id}: at some distance there are only ${least} pixels of it`);
+        assert(off < 0.12, `${id}: it is shown ${off.toFixed(2)} radians beside its direction`);
+        assert(Math.abs(near.at - 40 * 56 / 76) < 1, `${id}: 40 m away it is ${near.at.toFixed(1)} pixels from the middle`);
+        assert(edge, `${id}: what is further away than 76 m has to stay at the rim`);
+        assert(far.n < near.n && far.colour.every((c, i) => Math.abs(c - near.colour[i]) < 30), `${id}: far away it has to be smaller, and to have the same colour: ${JSON.stringify([near, far])}`);
+      }
+      assert(Object.values(out.not).every((n) => n === 0), `nothing points to these: ${JSON.stringify(out.not)}`);
+      for (const [radius, range] of Object.entries(out.scale)) assert(Math.abs(range - Math.min(Number(radius) + 2, 76)) < 2, `radius ${radius}: the map shows ${range.toFixed(1)} m`);
+    },
+  },
+  {
+    name: "layers:way-to-the-portal", // from everywhere one sees the portal or where it is, also when it is in the picture but lost in the fog
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        const rows = [];
+        for (const [x, z] of [[0, -20], [0, 0], [10, 50], [-30, 80], [0, ARENA_RADIUS - 2], [ARENA_RADIUS - 2, 0], [-90, 30]]) for (const pitch of [0.22, 0.44]) {
+          nothing();
+          Object.assign(G.player, { x, z, y: terrainHeight(x, z) });
+          camYaw = Math.atan2(x - PORTAL_X, z - PORTAL_Z); camPitch = pitch;
+          renderScene();
+          const y = terrainHeight(PORTAL_X, PORTAL_Z), at = projectToScreen(PORTAL_X, y + 9.2, PORTAL_Z, engine.vp, innerWidth, innerHeight), pin = covered() > 20;
+          rows.push({ where: `${x}, ${z}, ${pitch}`, pin, inPicture: at.visible, inFog: engine.distanceTo(PORTAL_X, y + 4, PORTAL_Z) > MAP.fog[1] });
+        }
+        return rows;
+      });
+      if (process.env.SHOW) console.log(out);
+      for (const { where, pin, inPicture, inFog } of out) assert.equal(pin, !inPicture || inFog, where);
+      assert(out.some((r) => r.inPicture && r.inFog) && out.some((r) => r.inPicture && !r.inFog));
+    },
+  },
+  {
     name: "layers:minimap-in-slow-motion", // in the sandbox, where the camera can still be turned at full speed
     async run(env) {
       const { page } = await openSandbox(env, "scene=crowd&play=1");
