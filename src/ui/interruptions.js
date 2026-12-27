@@ -41,6 +41,7 @@ function graphicsBack(e) {
   if (e.target !== engine.canvas) return;
   try {
     engine.setup(); // it still has all models and the ground
+    engine.useLook(); // smooth edges may have been switched on or off in the meantime
   } catch (err) {
     if (engine.gl.isContextLost()) return; // lost once more in between, both events come again
     console.error(err);

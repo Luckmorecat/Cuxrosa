@@ -31,8 +31,9 @@ function frame(ts) {
     fpsFrames = 0; fpsSince = ts;
   }
 
-  const dt = clock.next(ts);
+  const gap = ts - clock.last, dt = clock.next(ts);
   guarded(() => {
+    autoResolution.next(gap, appMode === "play" && !engine.lost); // before drawing, a canvas of another size is empty
     const steps = advance(dt);
     renderScene();
     return steps > 0 || appMode !== "play";
@@ -69,7 +70,7 @@ function advance(dt) {
     if (ahead < 0 || appMode !== "play") ahead = 0; // a card, the end of the run: time stands still
     hudTick += dt;
     if (hudTick >= 0.08) { hudTick = 0; updateHUD(curFps); }
-  }
+  } else if (appMode === "end") passEffects(dt); // the burst of the last boss goes on behind the summary
   return steps;
 }
 
@@ -81,6 +82,7 @@ function init() {
   try {
     engine = new Engine($("gl-canvas"), watchCanvas);
     useSettings();
+    resizeFx();
     useMap(MAPS[DEFAULT_RUN.map]);
     models = buildAllModels(engine);
     G = freshState();
@@ -88,7 +90,7 @@ function init() {
     setModeUI("start");
     $("btn-play").textContent = "PLAY";
     for (const id of ["btn-play", "btn-start-gfx", "btn-start-sfx"]) $(id).disabled = false;
-    window.addEventListener("resize", () => { engine.resize(); resizeFx(); });
+    window.addEventListener("resize", () => { engine.resize(); resizeFx(); showCanvasSize(); });
     requestAnimationFrame((ts) => frame(ts)); // by name, the sandbox puts its own loop there
   } catch (err) {
     console.error("Cuxrosa init failed:", err);
@@ -99,7 +101,7 @@ function init() {
 // Lightweight verification hook (non-intrusive for players)
 window.__GAME__ = {
   start: (choice) => startRun(choice), // { hero: id, map: id }, both optional
-  setQuality: (q) => { engine.setQuality(q); resizeFx(); },
+  setQuality: (q) => useGraphics(QUALITIES[q].values),
   getState: () => ({
     mode: appMode,
     assetTris: models ? models._totalAssetTris : 0,

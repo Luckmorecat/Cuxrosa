@@ -8,7 +8,7 @@
    - A uniform that both stages use must have the same precision in both, else the program does not link.
    - Colours stay as they are written in the content files, without gamma: the bands were chosen by eye that way.
 
-   Three switches (#define) make the difference between the graphics settings, see LOOKS in engine.js:
+   Three switches (#define) make the difference between the graphics settings, see looks.js:
      FANCY   rim light, glints, blades of grass     GRADE   richer colours and darker corners     CLOUDS   clouds
    What warns of danger looks the same with and without them. */
 
@@ -274,7 +274,7 @@ PROGRAMS.shadow = {
 varying vec2 vL;
 varying vec4 vP, vA;
 void main() {
-  float a = smoothstep(1.0, 0.70, length(vL / vP.xy)) * vA.a;
+  float a = (1.0 - smoothstep(0.70, 1.0, length(vL / vP.xy))) * vA.a;
   gl_FragColor = vec4(vA.rgb * a, a);
 }`,
 };
@@ -302,12 +302,13 @@ void main() {
     ink = line(d, 0.26, px) * 0.55;
     hot = max(line(d, 0.10, px), line(d, 0.20, px) * done);
     a = max(line(d + 0.55, 0.07, px) * (1.0 - dash) * 0.8, sat(1.0 + d * 0.45) * step(d, 0.0) * 0.30);
-  } else if (k < 2.5) { // 2 aura around the hero, strength: its pulse from 1 to 0
+  } else if (k < 2.5) { // 2 aura around the hero, strength: its pulse from 1 to 0. Nothing in its middle: that half is not drawn
     float u = r / vP.y, w = 1.0 - vQ.w;
     float n = texture2D(uNoise, vL * 0.11 + vec2(uTime * 0.05, -uTime * 0.03)).r;
-    a = smoothstep(0.35, 1.0, u) * smoothstep(0.35, 0.62, n + u * 0.25) * 0.30;
-    a += line(r - vP.y * mix(0.35, 0.96, w), 0.10 + 0.5 * vQ.w, px + 0.15) * vQ.w * 0.7;
-    hot = line(r - vP.y + 0.16, 0.07 + 0.08 * vQ.w, px) * 0.85;
+    a = smoothstep(0.50, 1.0, u) * smoothstep(0.35, 0.62, n + u * 0.25) * 0.34;
+    a += line(r - vP.y * mix(0.58, 0.96, w), min(0.06 * vP.y, 0.35) * vQ.w + 0.08, px + 0.15) * vQ.w * 0.6;
+    a = max(a, line(r - vP.y + 0.10, 0.10, px) * 0.75); // dark outside, light inside: one of them shows on every ground
+    hot = line(r - vP.y + 0.27, 0.08 + 0.08 * vQ.w, px) * 0.9;
     a *= step(u, 1.0);
   } else if (k < 3.5) { // 3 shockwave: the ring is exactly where it hits
     float u = (r - vP.x) / (vP.y - vP.x); // 0 inside to 1 in front
@@ -317,29 +318,32 @@ void main() {
     ink = smoothstep(0.90, 0.93, u) * 0.8;
   } else if (k < 4.5) { // 4 where a meteor lands: full when it does
     float R = vP.y - 0.10, d = r - R;
-    float stripes = smoothstep(0.44, 0.50, abs(fract((vL.x + vL.y) * 0.55 + uTime * 0.8) - 0.5));
-    a = (0.52 + 0.16 * stripes) * step(d, 0.0) + step(r, R * vP.z) * 0.24;
-    hot = max(line(d + 0.12, 0.12, px), line(r - R * vP.z, 0.07, px));
+    float stripes = smoothstep(0.44, 0.50, abs(fract((vL.x + vL.y) * 0.55 + uTime * 0.25) - 0.5));
+    a = (0.56 + 0.08 * stripes) * step(d, 0.0) + step(r, R * vP.z) * 0.24;
+    hot = max(line(d + 0.12, 0.12, px), 0.35 * line(r - R * vP.z, 0.07, px)); // its clock is pale: many marks that slide through the picture would flicker
     ink = line(d, 0.10, px) * 0.9;
   } else if (k < 5.5) { // 5 burning ground: flames of any shape, but as large as the circle in which it hurts
     float n = texture2D(uNoise, vL * 0.16 + vec2(vQ.z, -uTime * 0.55)).g * 0.6 + texture2D(uNoise, vL * 0.31 + vec2(uTime * 0.2, vQ.z)).r * 0.4;
     float f = (1.0 - r / vP.x * vQ.w) * 1.5 + n - 0.45 - (1.0 - sat(vP.w * 7.0)) * 0.8;
     a = smoothstep(0.02, 0.08, f) * 0.92;
-    hot = smoothstep(0.42, 0.48, f);
-    col = mix(col * 0.72, col, smoothstep(0.20, 0.26, f));
-  } else if (k < 6.5) { // 6 blast, life from 1 to 0
-    float t = 1.0 - vP.w, R = vP.y * (0.45 + 0.55 * t * (2.0 - t));
-    a = smoothstep(R, R * 0.75, r) * smoothstep(R * (t * 1.25 - 0.35), R * (t * 1.25), r) * vP.w * 0.8;
-    hot = line(r - R + 0.2, 0.22 * vP.w + 0.03, px) * vP.w;
+    hot = smoothstep(0.80, 0.86, f + (n - 0.5) * 1.6) * 0.95;
+    col = mix(mix(col * 0.62, col, smoothstep(0.18, 0.24, f)), mix(col, vB.rgb, 0.45), smoothstep(0.55, 0.61, f + (n - 0.5) * 1.2));
+  } else if (k < 6.5) { // 6 blast, life from 1 to 0. Calm: a line and hardly any filling
+    float t = 1.0 - vP.w, R = vP.y, left = sat(vP.w * 2.5), calm = vQ.w, w = min(0.05 * R, mix(0.2, 0.12, calm)) * (0.4 + vP.w);
+    float rim = line(r - R + 1.6 * w, 1.6 * w, px) * mix(1.0, 0.6, calm); // a dark rim outside and a bright line in it, for sand and grass
+    a = smoothstep(R * (t * 1.35 - 0.45), R * (t * 1.35), r) * mix(0.34, 0.05, calm) * vP.w;
+    col = mix(mix(col, vec3(1.0), 0.32), col, rim * (1.0 - calm)); // the filling is as light as the ground, and a calm rim, too
+    a = max(a, rim) * step(r, R) * left;
+    hot = line(r - R + 2.4 * w, 0.8 * w, px) * left * mix(1.0, 0.15, calm);
   } else if (k < 7.5) { // 7 lane of a charge, forwards is +y
     vec2 q = vP.xy - abs(vL);
     float d = min(q.x, q.y), v = (vL.y + vP.y) / (2.0 * vP.y);
-    float arrows = smoothstep(0.40, 0.46, abs(fract((vL.y - abs(vL.x) * 0.9) * 0.36 - uTime * 2.2) - 0.5));
-    a = 0.52 + 0.26 * arrows * step(0.35, d) + 0.16 * step(v, vP.z);
+    float arrows = smoothstep(0.40, 0.46, abs(fract((vL.y + abs(vL.x) * 0.9) * 0.36 - uTime * 0.6) - 0.5)); // they point where it goes. Slow, or five lanes would flicker
+    a = 0.56 + 0.18 * arrows * step(0.35, d) + 0.16 * step(v, vP.z);
     hot = line(d - 0.20, 0.09, px);
     ink = 1.0 - smoothstep(0.09 - px, 0.09 + px, d);
   } else {              // 8 fire around the arena of the boss
-    float u = (r - vP.x) / (vP.y - vP.x);
+    float u = (r - vP.x) / (vP.y - vP.x) * 0.8; // no flame is longer than that
     float n = texture2D(uNoise, vec2(atan(vL.x, vL.y) * 7.6394, u * 0.35 - uTime * 0.35)).g;
     a = smoothstep(0.35, 0.60, n + 0.55 - u) * step(0.12, u) * 0.75;
     hot = 1.0 - smoothstep(0.10, 0.14, abs(u - 0.14));
@@ -347,41 +351,5 @@ void main() {
   a = max(max(a, hot), ink) * vA.a;
   col = mix(mix(col, vec3(0.10, 0.03, 0.06), sat(ink - hot)), vB.rgb, hot);
   gl_FragColor = vec4(col * a, a);
-}`,
-};
-
-/* ---------- Effects in the air ----------
-   Meshes that shine through: beams, blades, bolts, the dome. The colour that comes out is already multiplied with its opacity;
-   with a = 0 it only adds light, so the order in which effects are drawn does not matter much. See fx.js. */
-PROGRAMS.glow = {
-  attributes: ["aPos", "aNorm", "", "aCol", ...INSTANCE],
-  vertex: `
-attribute vec3 aPos;
-attribute vec4 aNorm, aCol; // aCol.a: how far it has faded out at this corner
-attribute vec4 iM0, iM1, iM2, iTint, iGlow; // iTint.a: opacity. iGlow: r = share that only adds light, g = where it is dense
-uniform mat4 uVP;
-uniform vec3 uEye;
-uniform vec2 uFog;
-varying vec4 vCol;
-varying vec3 vN, vV;
-varying vec2 vMode;
-void main() {
-  vec4 p = vec4(aPos, 1.0);
-  vec3 w = vec3(dot(iM0, p), dot(iM1, p), dot(iM2, p)), e = uEye - w;
-  float d = length(e);
-  gl_Position = uVP * vec4(w, 1.0);
-  vN = vec3(dot(iM0.xyz, aNorm.xyz), dot(iM1.xyz, aNorm.xyz), dot(iM2.xyz, aNorm.xyz));
-  vV = e / d;
-  vCol = vec4(aCol.rgb * iTint.rgb * 2.0, iTint.a * (1.0 - aCol.a) * (1.0 - clamp((d - uFog.x) * uFog.y, 0.0, 1.0)));
-  vMode = vec2(iGlow.r, iGlow.g * 2.0 - 1.0);
-}`,
-  fragment: GLSL.head + `
-varying vec4 vCol;
-varying vec3 vN, vV;
-varying vec2 vMode; // y: 1 = dense at the edge like a bubble, -1 = in the middle like a beam, 0 = everywhere
-void main() {
-  float f = abs(dot(normalize(vN), normalize(vV))), dense = vMode.y > 0.0 ? 0.25 + 0.75 * smoothstep(0.35, 0.95, 1.0 - f) : f * f;
-  float a = vCol.a * mix(1.0, dense, abs(vMode.y));
-  gl_FragColor = vec4(vCol.rgb * a, a * (1.0 - vMode.x));
 }`,
 };

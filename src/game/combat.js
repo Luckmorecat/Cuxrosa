@@ -32,6 +32,7 @@ function damageEnemy(e, rawDmg, kx, kz, knockPow, isAirborne) {
   if (e.dead) return;
   if (e.shielded) {
     addFloat(e.x, e.y + e.hTop + 0.8, e.z, "SHIELDED", "#7dd3fc", false);
+    if (e.isMainBoss) hitShield(e, G.player.x, G.player.z);
     return;
   }
   const { dmg, crit, megaCrit } = rollPlayerDamage(rawDmg, isAirborne);
@@ -49,6 +50,9 @@ function damageEnemy(e, rawDmg, kx, kz, knockPow, isAirborne) {
   const col = megaCrit ? "#f97316" : crit ? "#fde047" : "#f8fafc";
   addFloat(e.x + (Math.random() - 0.5) * 0.7, e.y + e.hTop + 0.4, e.z, (megaCrit ? "!!" : "") + dmg, col, crit || megaCrit);
   if (crit) sfx.crit(); else sfx.hit();
+  // On the side of the foe that the blow comes from
+  const from = e.radius * 0.8 / (Math.hypot(kx, kz) || 1);
+  playEffect(crit ? "crit" : "hit", e.x - kx * from, e.y + e.hTop * 0.5, e.z - kz * from, { toX: kx, toZ: kz, size: Math.min(1.6, 0.7 + e.radius * 0.35) });
   if (megaCrit && (e.elite || e.isMiniBoss || e.isMainBoss)) hitPause(SHORT_STOP);
 
   if (e.isMainBoss) checkBossPhase(e);
@@ -62,7 +66,8 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   G.kills++;
-  spawnParticles(e.x, e.y + 1.0, e.z, e.pCol, e.isMiniBoss ? 14 : 5, 9, 0.55, 0.26);
+  const large = e.isMiniBoss || e.isMainBoss;
+  playEffect(large ? "downfall" : "poof", e.x, e.y + e.hTop * (large ? 0.5 : 0.35), e.z, { color: e.pCol, size: large ? e.hTop * 0.6 : 0.6 + e.radius * 0.5 });
 
   const mult = (G.finalSwarm ? 1.5 : 1) * G.stats.rewardMult;
   dropPickup(e.x, e.z, "xp", Math.round(e.xp * mult));

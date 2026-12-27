@@ -6,18 +6,10 @@
   const T = window.__T;
   const DT = 1 / 60;
 
-  /* ---------- Cosmetic randomness ----------
-     Functions that only create visuals. They draw from the separate `fx` stream. A new effect that calls
-     Math.random belongs in this list, otherwise it shifts every later gameplay roll in the traces. */
-  const COSMETIC = ["spawnParticles"];
-  for (const name of COSMETIC) {
-    const fn = window[name];
-    if (typeof fn !== "function") throw new Error(`harness: ${name}() no longer exists, update COSMETIC in tests/lib/harness.js`);
-    window[name] = function (...args) {
-      T.inFx++;
-      try { return fn.apply(this, args); } finally { T.inFx--; }
-    };
-  }
+  // Which effects the rules start, by name. How they look is not part of a trace: that depends on the graphics settings.
+  const effects = {};
+  const play = playEffect;
+  window.playEffect = (id, ...args) => { effects[id] = (effects[id] || 0) + 1; play(id, ...args); };
 
   // Count sound calls by name; tone() is the synth primitive below them.
   const sounds = {};
@@ -71,8 +63,7 @@
       slashes: { rows: () => G.slashes, fields: words("x y z yaw range life maxLife") },
       bolts: { rows: () => G.bolts, fields: words("x y z life maxLife") },
       floats: { rows: () => G.floats, fields: words("text color big x y z life maxLife"), briefFields: words("text color big") },
-      particles: { rows: () => G.particles, fields: words("x y z vx vy vz col life maxLife sc rx ry"),
-        brief: () => [{ count: G.particles.length, x: G.particles.reduce((a, p) => a + p.x, 0) }], briefFields: ["count", "x"] },
+      effects: { rows: () => pairs(effects), fields: ["k", "v"] },
       spin: { rows: () => G.projectiles, fields: ["spin"], briefFields: [] },
     },
   };
@@ -150,6 +141,7 @@
     T.now = 1000;
     for (const k in keys) keys[k] = false;
     for (const k in sounds) delete sounds[k];
+    for (const k in effects) delete effects[k];
     shakeAmt = 0; hitstopTimer = 0; camDist = 17.5; camManualCooldown = 0; autoCam = false;
     bannerTimer = 0; toastTimer = 0;
     sfx.xpCombo = 0; sfx.lastXpT = 0;

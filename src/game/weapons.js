@@ -4,6 +4,7 @@
 
 // A weapon's size grows with its own upgrades and with the Size Tome.
 const weaponSize = (w, base) => base * w.sizeMult * G.stats.sizeMult;
+const SLASH_ANGLE = 1.35; // radians to both sides that a blade reaches. It is drawn as wide, see putEffects()
 
 function updateWeapons(dt) {
   const p = G.player;

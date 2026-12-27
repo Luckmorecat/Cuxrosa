@@ -1,18 +1,13 @@
 "use strict";
 
 /* The settings of the player and the buttons that change them. What was chosen is kept in the browser, except in the sandbox:
-   there everything starts the same for everyone, and nothing is kept.
+   there everything starts the same for everyone, and nothing is kept. The graphics have a file of their own, graphics.js.
 
    One entry per setting. A new one needs nothing else, apart from a button that calls choose("id", value).
      usual()   the value for those who have not chosen one. It is not kept, so a better one can come with a later version
      valid(v)  is this a value? What a browser has kept can be damaged, or from another version of the game
      use(v)    puts it into effect and shows it on the buttons */
 const SETTINGS = {
-  quality: {
-    usual: () => "high",
-    valid: (v) => Object.keys(QUALITIES).includes(v),
-    use: useQuality,
-  },
   sound: {
     usual: () => true,
     valid: (v) => typeof v === "boolean",
@@ -37,42 +32,31 @@ const SETTINGS = {
 const SETTINGS_KEY = "cuxrosa.settings.v1"; // another number if old values can no longer be understood
 let chosen = {}; // setting -> value, only what the player has chosen
 
-// Called once at the start. Browsers can forbid access to the storage, and then throw even when it is only looked at.
+// Called once at the start.
 function useSettings() {
-  let kept = null;
-  if (!IN_SANDBOX) try { kept = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (_) { /* start with the usual values */ }
+  const kept = readKept(SETTINGS_KEY);
   chosen = {};
   for (const id in SETTINGS) {
-    if (kept && SETTINGS[id].valid(kept[id])) chosen[id] = kept[id];
+    if (SETTINGS[id].valid(kept[id])) chosen[id] = kept[id];
     SETTINGS[id].use(id in chosen ? chosen[id] : SETTINGS[id].usual());
   }
+  startGraphics(kept.quality); // until the graphics got a key of their own, their setting was here
 }
 
 function choose(id, value) {
   SETTINGS[id].use(value);
   chosen[id] = value;
-  if (!IN_SANDBOX) try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(chosen)); } catch (_) { /* it lasts until the page is closed */ }
+  keep(SETTINGS_KEY, chosen);
 }
 
-/* ---------- Graphics ---------- */
-// In the order in which the buttons step through them. The sandbox and the benchmark offer every entry.
-const QUALITIES = {
-  high: { label: "High", short: "HI" },
-  low: { label: "Low", short: "LO" },
-};
-
-function toggleQuality() {
-  const ids = Object.keys(QUALITIES);
-  choose("quality", ids[(ids.indexOf(engine.quality) + 1) % ids.length]);
+/* What the browser keeps under a key, {} if there is nothing or nothing usable. Browsers can forbid access to the storage, and
+   then throw even when it is only looked at. */
+function readKept(key) {
+  if (IN_SANDBOX) return {};
+  try { return Object(JSON.parse(localStorage.getItem(key))); } catch (_) { return {}; }
 }
-
-function useQuality(id) {
-  engine.setQuality(id);
-  resizeFx();
-  const { label, short } = QUALITIES[id];
-  $("btn-gfx").textContent = short;
-  $("btn-start-gfx").textContent = `Graphics: ${label}`;
-  $("btn-pause-gfx").textContent = `Graphics: ${label}`;
+function keep(key, value) {
+  if (!IN_SANDBOX) try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* it lasts until the page is closed */ }
 }
 
 /* ---------- Sound ---------- */

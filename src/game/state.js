@@ -26,6 +26,7 @@ function freshState(choice) {
   if (!hero) throw new Error(`Unknown hero "${heroId}" (known: ${Object.keys(HEROES).join(", ")})`);
   if (!map) throw new Error(`Unknown map "${mapId}" (known: ${Object.keys(MAPS).join(", ")})`);
   useMap(map);
+  clearEffects();
   const s = {
     hero, map,      // definitions
     timeLeft: map.duration,
@@ -74,7 +75,6 @@ function freshState(choice) {
     slashes: [],    // sword slash arc meshes
     bolts: [],      // lightning bolt FX
     hazards: [],    // ground telegraphs: shockwave, lane, meteor
-    particles: [],  // low-poly cube bursts
     gems: [],       // xp / gold / heart / powerup pickups
     floats: [],     // floating damage numbers
     spawnTimer: 0.6,

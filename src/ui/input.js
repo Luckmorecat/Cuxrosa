@@ -22,6 +22,10 @@ function inputWasRead() {
 }
 
 window.addEventListener("keydown", (e) => {
+  if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
+    if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
+    return;
+  }
   keys[e.code] = true;
   if (!e.repeat) pressed(e.code);
   if (appMode === "play") {
@@ -352,9 +356,10 @@ $("btn-touch-debug").addEventListener("click", () => {
 $("btn-resume").addEventListener("click", () => setModeUI("play"));
 $("btn-pause").addEventListener("click", () => setModeUI(appMode === "pause" ? "play" : "pause"));
 $("btn-cam").addEventListener("click", () => choose("autoCam", !autoCam));
-$("btn-gfx").addEventListener("click", toggleQuality);
-$("btn-start-gfx").addEventListener("click", toggleQuality);
-$("btn-pause-gfx").addEventListener("click", toggleQuality);
+$("btn-gfx").addEventListener("click", nextQuality);
+$("btn-start-gfx").addEventListener("click", openGraphicsMenu);
+$("btn-pause-gfx").addEventListener("click", openGraphicsMenu);
+$("btn-graphics-done").addEventListener("click", closeGraphicsMenu);
 $("btn-sfx").addEventListener("click", toggleMute);
 $("btn-start-sfx").addEventListener("click", toggleMute);
 $("btn-pause-sfx").addEventListener("click", toggleMute);

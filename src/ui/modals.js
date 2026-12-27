@@ -41,6 +41,7 @@ function pickUpgrade(idx, force = false) {
 
 function setModeUI(mode) {
   appMode = mode;
+  closeGraphicsMenu();
   if (mode !== "play") resetActiveInputs();
   $("screen-start").classList.toggle("active", mode === "start");
   $("screen-upgrade").classList.toggle("active", mode === "upgrade");
@@ -58,6 +59,7 @@ function startRun(choice) {
   G = freshState(choice);
   camYaw = 0; camPitch = 0.44; ahead = 0; hitstopTimer = 0;
   resetActiveInputs();
+  autoResolution.startRun();
   updateSlotsUI();
   setModeUI("play");
   showRunTexts();

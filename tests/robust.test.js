@@ -4,9 +4,9 @@
 const assert = require("assert");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { countColours } = require("./lib/game.js");
+const { countColours, chooseGraphics } = require("./lib/game.js");
 
-const KEY = "cuxrosa.settings.v1";
+const KEY = "cuxrosa.settings.v1", GRAPHICS_KEY = "cuxrosa.gfx";
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const mode = (page) => page.evaluate(() => appMode);
 
@@ -15,14 +15,16 @@ const settings = (page) => page.evaluate(() => ({
   quality: engine.quality, sound: !sfx.muted, autoCam,
   labels: ["btn-gfx", "btn-start-gfx", "btn-pause-gfx", "btn-start-sfx", "btn-pause-sfx", "btn-cam"].map((id) => document.getElementById(id).textContent).join("|"),
 }));
-const stored = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
-const USUAL = { quality: "high", sound: true, autoCam: false, labels: "HI|Graphics: High|Graphics: High|Sound: On|Sound: On|FREE" };
+const stored = (page, key = KEY) => page.evaluate((key) => localStorage.getItem(key), key);
+const store = (page, key, text) => page.evaluate(([k, v]) => localStorage.setItem(k, v), [key, text]);
+const FIRST = { graphics: null }; // a browser that keeps nothing. The simulated graphics card gets Low
+const USUAL = { quality: "low", sound: true, autoCam: false, labels: "LOW|Graphics: Low|Graphics: Low|Sound: On|Sound: On|FREE" };
 
 /* ---------- Graphics ---------- */
 const addLoss = (page) => page.evaluate(() => {
-  const { gl } = engine, ext = gl.getExtension("WEBGL_lose_context");
+  let ext; // of the context that is used now, a change of the settings may open another one
   const once = (event) => new Promise((resolve) => glCanvas.addEventListener(event, () => setTimeout(resolve, 0), { once: true }));
-  window.lose = () => { const done = once("webglcontextlost"); ext.loseContext(); return done; };
+  window.lose = () => { const done = once("webglcontextlost"); ext = engine.gl.getExtension("WEBGL_lose_context"); ext.loseContext(); return done; };
   window.giveBack = () => { const done = once("webglcontextrestored"); ext.restoreContext(); return done; };
   window.graphicsNote = () => { const note = document.getElementById("graphics-note"); return getComputedStyle(note).display === "none" ? "" : note.textContent; };
 });
@@ -44,20 +46,21 @@ module.exports = [
   {
     name: "settings:kept",
     async run(env) {
-      const { page } = await env.open();
+      const { page } = await env.open(FIRST);
       assert.deepEqual(await settings(page), USUAL);
-      assert.equal(await stored(page), null, "something is kept although nothing was chosen");
-      await page.click("#btn-start-gfx");
-      assert.equal(await stored(page), `{"quality":"low"}`, "more is kept than what was chosen");
+      assert.deepEqual([await stored(page), await stored(page, GRAPHICS_KEY)], [null, null], "something is kept although nothing was chosen");
+      await chooseGraphics(page, "Preset", "Medium");
+      assert.deepEqual([await stored(page), await stored(page, GRAPHICS_KEY)], [null, `{"v":1,"preset":"medium"}`], "more is kept than what was chosen");
       await page.click("#btn-start-sfx");
+      assert.equal(await stored(page), `{"sound":false}`);
       await page.click("#btn-play");
       await page.click("#btn-cam");
       const chosen = await settings(page);
-      assert.deepEqual([chosen.quality, chosen.sound, chosen.autoCam], ["low", false, true]);
+      assert.deepEqual([chosen.quality, chosen.sound, chosen.autoCam], ["medium", false, true]);
       await page.reload();
       assert.deepEqual(await settings(page), chosen, "forgotten after a reload");
       // And back again
-      await page.click("#btn-start-gfx"); await page.click("#btn-start-sfx"); await page.click("#btn-play"); await page.click("#btn-cam");
+      await chooseGraphics(page, "Preset", "Low"); await page.click("#btn-start-sfx"); await page.click("#btn-play"); await page.click("#btn-cam");
       await page.reload();
       assert.deepEqual(await settings(page), USUAL);
     },
@@ -75,51 +78,51 @@ module.exports = [
   {
     name: "settings:damaged",
     async run(env) {
-      const { page } = await env.open();
-      for (const text of ["", "{", "null", "7", "[]", `"low"`, "{}", `{"quality":"ultra","sound":"no","autoCam":1}`, `{"quality":"constructor"}`, `{"quality":["low"]}`, `{"__proto__":{"quality":"low"}}`]) {
-        await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, text]);
+      const { page } = await env.open(FIRST);
+      for (const text of ["", "{", "null", "7", "[]", `"low"`, "{}", `{"quality":"ultra","sound":"no","autoCam":1}`, `{"quality":"constructor"}`, `{"quality":["high"]}`, `{"__proto__":{"quality":"high"}}`]) {
+        await store(page, KEY, text);
         await page.reload();
         assert.deepEqual(await settings(page), USUAL, `after reading ${text}`);
       }
       // What is right in it still counts, and the next choice repairs the rest
-      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, `{"quality":"low","sound":7,"glow":"later version"}`]);
+      await store(page, KEY, `{"autoCam":true,"sound":7,"glow":"later version"}`);
       await page.reload();
-      assert.equal((await settings(page)).quality, "low");
+      assert.equal((await settings(page)).autoCam, true);
       await page.click("#btn-start-sfx");
-      assert.deepEqual(JSON.parse(await stored(page)), { quality: "low", sound: false });
+      assert.deepEqual(JSON.parse(await stored(page)), { autoCam: true, sound: false });
     },
   },
   {
     name: "settings:blocked-storage",
     async run(env) {
       for (const how of ["forbidden", "full"]) {
-        const { page } = await env.open();
+        const { page } = await env.open(FIRST);
         await page.addInitScript((how) => {
           if (how === "forbidden") Object.defineProperty(window, "localStorage", { get() { throw new DOMException("no", "SecurityError"); } });
           else Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
         }, how);
         await page.reload();
         assert.deepEqual(await settings(page), USUAL, how);
-        await page.click("#btn-start-gfx"); await page.click("#btn-start-sfx"); await page.click("#btn-play"); await page.click("#btn-cam");
+        await chooseGraphics(page, "Preset", "High"); await page.click("#btn-start-sfx"); await page.click("#btn-play"); await page.click("#btn-cam");
         const now = await settings(page);
-        assert.deepEqual([await mode(page), now.quality, now.sound, now.autoCam], ["play", "low", false, true], how);
+        assert.deepEqual([await mode(page), now.quality, now.sound, now.autoCam], ["play", "high", false, true], how);
       }
     },
   },
   {
     name: "settings:sandbox-leaves-them-alone",
     async run(env) {
-      const { page } = await env.open();
-      const mine = `{"quality":"low","sound":false,"autoCam":true}`;
-      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, mine]);
+      const { page } = await env.open(FIRST);
+      const mine = `{"sound":false,"autoCam":true}`, graphics = `{"v":1,"preset":"medium"}`;
+      await store(page, KEY, mine); await store(page, GRAPHICS_KEY, graphics);
       await page.goto(pathToFileURL(path.dirname(env.game) + path.sep).href + "sandbox.html");
       await page.waitForFunction(() => typeof Sandbox !== "undefined" && Sandbox.ready);
       assert.equal(await page.evaluate(() => engine.quality), "high", "the sandbox starts with the settings of the player");
       await page.evaluate(() => {
-        Sandbox.set({ quality: "low", sound: true, play: true }); Sandbox.set({ quality: "high", sound: false });
+        Sandbox.set({ quality: "low", sound: true, play: true }); Sandbox.set({ shadow: "all" }); Sandbox.set({ quality: "high", sound: false });
         for (const id of ["btn-gfx", "btn-sfx", "btn-cam"]) document.getElementById(id).click();
       });
-      assert.equal(await stored(page), mine, "the sandbox changes the settings of the player");
+      assert.deepEqual([await stored(page), await stored(page, GRAPHICS_KEY)], [mine, graphics], "the sandbox changes the settings of the player");
     },
   },
   {
@@ -164,7 +167,7 @@ module.exports = [
       await survive("start screen");
       // Everything that touches the graphics card, while there is none
       await survive("start screen, with clicks", async () => {
-        await page.click("#btn-start-gfx");
+        await chooseGraphics(page, "Preset", "Low");
         await page.setViewportSize({ width: 800, height: 500 });
         await page.click("#btn-play");
         await page.waitForTimeout(100);
@@ -180,6 +183,7 @@ module.exports = [
       };
       await waits("PLAY");
       assert.deepEqual(await page.evaluate(() => [engine.quality, engine.canvas.width, appMode]), ["low", 800, "play"]);
+      assert.equal(await page.evaluate(() => engine.smooth), false, "smooth edges stay on although they were switched off meanwhile");
       const pickCard = async () => {
         await page.waitForTimeout(170); // cards ignore clicks for a moment
         await page.locator(".upg-card").first().click();

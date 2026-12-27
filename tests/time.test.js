@@ -231,10 +231,10 @@ module.exports = [
       const unseen = Object.keys(lists).filter((list) => !lists[list] && !NOT_DRAWN[list]);
       assert.deepEqual(unseen, [], "Nothing of these lists of G was drawn in this test. Put something of it into the scene effects-heavy (src/sandbox/scenes.js), or list it in NOT_DRAWN");
       const rough = Object.keys(read).filter((path) => !IN_STEPS[path] && (read[path].steps > (STARTS_AGAIN[path] ? read[path].smooth / 10 : 0) || read[path].jumps && !read[path].smooth));
-      assert.deepEqual(rough, [], "These numbers are drawn and change, but they move in steps of 1/60 s. Add them to SMOOTH in src/render/smooth.js, or to IN_STEPS with a reason");
+      assert.deepEqual(rough, [], rough.join(", ") + ": these numbers are drawn and change, but they move in steps of 1/60 s. Add them to SMOOTH in src/render/smooth.js, or to IN_STEPS with a reason");
       // It would find nothing if nothing moved
       const moving = Object.keys(read).filter((path) => read[path].smooth > 20).map((path) => path.split(".")[0]);
-      assert.deepEqual([...new Set(moving)].sort(), ["bolts", "chests", "enemies", "floats", "gems", "hazards", "particles", "player", "projectiles", "slashes"]);
+      assert.deepEqual([...new Set(moving)].sort(), ["bolts", "chests", "enemies", "floats", "gems", "hazards", "player", "projectiles", "slashes"]);
     },
   },
   {

@@ -6,7 +6,7 @@ const os = require("os");
 const path = require("path");
 const { execFile } = require("child_process");
 const { pathToFileURL } = require("url");
-const { countColours, serve } = require("./lib/game.js");
+const { countColours, chooseGraphics, serve } = require("./lib/game.js");
 const { withCopy, addTestContent } = require("./lib/copy.js");
 
 const DESKTOP = { viewport: { width: 1100, height: 600 } };
@@ -14,6 +14,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isM
 const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
 const SCREENS = { phone: PHONE, sideways: SIDEWAYS, desktop: DESKTOP };
 const SMALL = { viewport: { width: 640, height: 360 } }; // for the benchmark, saves time
+const ROWS = 3 * 7; // of its table: presets and scenes
 
 // Opens sandbox.html?query from the file, or from `site`
 async function openSandbox(env, query = "", { site, game = env.game, context = DESKTOP } = {}) {
@@ -94,23 +95,27 @@ module.exports = [
       // Everything in the gallery shows when it stands alone
       await addPicture(page);
       const shows = await page.evaluate(() => {
-        const things = ["enemies", "hazards", "projectiles", "particles", "slashes", "bolts", "shrines", "altars", "chests", "gems"];
+        const things = ["enemies", "hazards", "projectiles", "slashes", "bolts", "shrines", "altars", "chests", "gems"];
         const without = () => {
-          const all = Object.fromEntries(things.map((k) => [k, G[k]])), { weapons } = G, x = PORTAL_X;
+          const all = Object.fromEntries(things.map((k) => [k, G[k]])), { weapons } = G, x = PORTAL_X, sparks = particles.row;
           for (const k of things) G[k] = [];
+          particles.row = sparks.map(() => null);
           G.weapons = {}; PORTAL_X = 1000;
           const seen = picture();
-          Object.assign(G, all, { weapons }); PORTAL_X = x;
+          Object.assign(G, all, { weapons }); PORTAL_X = x; particles.row = sparks;
           return seen;
         };
-        return [...Object.keys(WEAPONS), ...Object.keys(Sandbox.SCENES.effects.stations)].map((show) => {
-          Sandbox.set({ scene: "effects", show });
+        const list = (scene, ids) => ids.map((show) => [scene, show]), { SCENES } = Sandbox;
+        return [
+          ...list("effects", [...Object.keys(WEAPONS), ...Object.keys(SCENES.effects.stations)]), ...list("effects-short", Object.keys(SCENES["effects-short"].stations)),
+        ].map(([scene, show]) => {
+          Sandbox.set({ scene, show });
           let most = 0;
-          for (let i = 1; i <= 90; i++) { Sandbox.tick(1 / 60); if (i % 15 === 0) most = Math.max(most, difference(picture(), without())); }
+          for (let i = 1; i <= 90 && most < 0.0003; i++) { Sandbox.tick(1 / 60); if (i % 5 === 0) most = Math.max(most, difference(picture(), without())); }
           return [show, most];
         });
       });
-      for (const [show, share] of shows) assert(share > 0.0003, `${show} covers only ${(share * 100).toFixed(3)}% of the picture`);
+      for (const [show, share] of shows) assert(share >= 0.0003, `${show} covers only ${(share * 100).toFixed(3)}% of the picture`);
 
       // Every phase of the boss
       await page.evaluate(() => {
@@ -124,6 +129,48 @@ module.exports = [
         }
       });
       return `${scenes.length} scenes, ${qualities.join(" and ")}, ${shows.length} effects`;
+    },
+  },
+  {
+    name: "sandbox:views", // the three levels beside each other, and how many see-through layers there are
+    async run(env) {
+      for (const context of [DESKTOP, PHONE]) {
+        const { page } = await openSandbox(env, "?scene=effects&show=burst&pause=1&ui=0", { context });
+        await addPicture(page);
+        const out = await page.evaluate(() => {
+          const { gl, look } = engine, wide = innerWidth > innerHeight;
+          // The same moment again, soon after it has started
+          const start = (view) => { Sandbox.set({ scene: "effects-short", show: "levelUp", view }); Sandbox.restart(); for (let i = 0; i < 12; i++) Sandbox.tick(1 / 60); };
+          const wrong = () => [gl.getError(), gl.isEnabled(gl.SCISSOR_TEST), engine.look === look, gl.getParameter(gl.BLEND_DST_RGB) === gl.ONE_MINUS_SRC_ALPHA].join();
+          start("normal");
+          const normal = picture();
+          // Each third has the same thing in its middle, but not the same amount of it
+          start("levels");
+          const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, seen = picture(), sparks = particles.row, parts = [0, 0, 0];
+          particles.row = sparks.map(() => null);
+          picture().forEach((v, i) => { if (v !== seen[i]) parts[Math.floor(wide ? i % w / w * 3 : (h - 1 - Math.floor(i / w)) / h * 3)]++; });
+          particles.row = sparks;
+          const afterLevels = wrong();
+          start("layers");
+          const layers = new Uint8Array(picture().buffer), counted = [];
+          for (let i = 0; i < layers.length; i += 4) counted[layers[i + 2]] = (counted[layers[i + 2]] || 0) + 1;
+          const redIsLayers = layers.every((v, i) => i % 4 || v === Math.min(255, layers[i + 2] * 48));
+          const measured = [0, 1, 2].map((level) => Sandbox.views.measureLayers(level).average), afterLayers = wrong();
+          // Two marks on top of each other are two layers, and nothing else is there
+          Sandbox.set({ scene: "empty", view: "normal" });
+          G.enemies = []; G.props = []; G.pots = []; G.chests = []; G.shrines = []; G.weapons = {}; PORTAL_X = 1000;
+          const none = Sandbox.views.measureLayers();
+          for (let i = 0; i < 2; i++) G.hazards.push({ kind: "meteor", x: G.player.x, y: G.player.y, z: G.player.z, r: 4, life: 1, maxLife: 1 });
+          const two = Sandbox.views.measureLayers();
+          return { parts, afterLevels, afterLayers, redIsLayers, black: counted[0], most: counted.length - 1, measured, none: none.most, two: two.most, normal: normal.length };
+        });
+        const good = "0,false,true,true";
+        assert.deepStrictEqual([out.afterLevels, out.afterLayers], [good, good], "a view leaves something behind");
+        assert(out.parts[0] > 500 && out.parts[0] < out.parts[1] && out.parts[1] < out.parts[2], `three pictures with more and more effects: ${out.parts}`);
+        assert(out.redIsLayers && out.black > out.normal * 0.2 && out.most >= 2, JSON.stringify(out));
+        assert(out.measured[0] > 0 && out.measured[0] < out.measured[1] && out.measured[1] < out.measured[2], `more effects are more layers: ${out.measured}`);
+        assert.deepStrictEqual([out.none, out.two], [1, 3], "the shadow of the hero, and two marks more");
+      }
     },
   },
   {
@@ -243,6 +290,42 @@ module.exports = [
       await phone.page.locator("#btn-jump").click({ timeout: 3000 });
       await phone.page.locator("#btn-pause").click({ timeout: 3000 });
       assert(await phone.page.isVisible("#screen-pause"));
+    },
+  },
+  {
+    name: "sandbox:graphics-options", // a preset, and single options on top of it
+    async run(env) {
+      const { page } = await openSandbox(env, "?scene=crowd&foes=5&quality=low&shade=full&aa=1&res=1.5&fx=max");
+      const now = () => page.evaluate(() => [engine.quality, engine.graphics]), values = await page.evaluate(() => QUALITIES);
+      const mix = { ...values.low.values, shade: "full", aa: true, res: 1.5, fx: "max" };
+      assert.deepStrictEqual(await now(), ["custom", mix]);
+      // They stay in another scene, and in the link
+      await page.evaluate(() => Sandbox.set({ scene: "boss" }));
+      assert.deepStrictEqual(await now(), ["custom", mix]);
+      const link = await page.evaluate(() => Sandbox.link()), again = await openSandbox(env, link.slice(link.indexOf("?")));
+      assert.deepStrictEqual(await again.page.evaluate(() => [engine.quality, engine.graphics]), ["custom", mix]);
+      // The panel shows them and changes them
+      await press(page, "Stats");
+      const field = (title) => page.locator("#sbx-body .sbx-field", { hasText: title }).locator("select");
+      assert.deepStrictEqual([await field("Shading").inputValue(), await field("Smooth edges").inputValue(), await field("Automatic").count()], ["full", "true", 0]);
+      await field("Shadows").selectOption({ label: "All" });
+      await field("Shading").selectOption({ label: "Simple" });
+      assert.deepStrictEqual(await now(), ["custom", { ...mix, shadow: "all", shade: "simple" }]);
+      assert.deepStrictEqual(await page.evaluate(() => [Sandbox.options.shadow, Sandbox.options.shade]), ["all", undefined], "what is as in the preset does not belong in the link");
+      await press(page, "Stats", "Medium"); // a preset sets everything back
+      assert.deepStrictEqual(await now(), ["medium", values.medium.values]);
+      // The menu of the game works here, too. The size of the canvas never changes by itself
+      await page.evaluate(() => { Sandbox.set({ play: true }); document.getElementById("btn-pause").click(); });
+      await chooseGraphics(page, "Outlines", "Off");
+      assert.deepStrictEqual(await now(), ["custom", { ...values.medium.values, outline: "off" }]);
+      assert.deepStrictEqual(await page.evaluate(() => [Sandbox.options.quality, Sandbox.options.outline, autoResolution.on]), ["medium", "off", false]);
+      // The benchmark takes the presets as they are, and leaves the mix as it was
+      const cells = await page.evaluate(() => Sandbox.bench.run({ length: "test", scenes: ["foes-0"] }).then((r) => [r.cells.map((c) => c.quality), r.presets]));
+      assert.deepStrictEqual(cells, [Object.keys(values), Object.fromEntries(Object.entries(values).map(([q, v]) => [q, v.values]))]);
+      assert.deepStrictEqual(await now(), ["custom", { ...values.medium.values, outline: "off" }]);
+      const wrong = await openSandbox(env, "?res=7&aa=yes&fx=rich");
+      assert.match(await wrong.page.innerText("#sbx-problems"), /res=7 must be one of: 1, 1\.5, 2[^]*aa=yes must be one of: 0, 1/);
+      assert.strictEqual(await wrong.page.evaluate(() => engine.graphics.fx), "rich");
     },
   },
   {
@@ -422,7 +505,7 @@ module.exports = [
         }
         check(!("frame" in b.cells[0].values), "frame times although the run did not wait for the display");
         const foes = a.cells.filter((cell) => /^foes/.test(cell.scene)).map((cell) => cell.objects.enemies);
-        check(foes.join() === "0,20,60,120,0,20,60,120".slice(0, foes.join().length), `foes: ${foes}`);
+        check(foes.join() === Sandbox.probe.qualities().map(() => "0,20,60,120").join(), `foes: ${foes}`);
         // The state from before is back, WebGL is untouched
         check(Sandbox.options.scene === "lineup" && engine.quality === "low" && !Sandbox.busy, "the scene from before is not back");
         check(Object.getPrototypeOf(engine.gl) === WebGLRenderingContext.prototype, "calls are still counted");
@@ -437,8 +520,8 @@ module.exports = [
       const { page } = await openSandbox(env, "?scene=lineup&quality=low", { context: SMALL });
       await press(page, "Benchmark");
       await page.evaluate(() => { Sandbox.panel.runBench("test"); });
-      await page.waitForSelector("#sbx-panel .sbx-scroll table");
-      assert.strictEqual(await page.$$eval("#sbx-panel .sbx-scroll tbody tr", (rows) => rows.length), 14);
+      await page.waitForSelector("#sbx-panel .sbx-scroll table", { timeout: 40000 });
+      assert.strictEqual(await page.$$eval("#sbx-panel .sbx-scroll tbody tr", (rows) => rows.length), ROWS);
       await press(page, "Benchmark", "Save as baseline");
       await press(page, "Benchmark", "Baseline"); // can be chosen at once
       await page.waitForSelector("#sbx-body td.same");
@@ -542,18 +625,18 @@ module.exports = [
         assert(await page.isVisible("#sbx-body button:has-text('Full run')"), `the tab is dead after ${text}`);
         assert.strictEqual(await rows(), 0);
         await reopen(good, text);
-        assert.strictEqual(await rows(), 14, `a baseline of ${text} hides the result`);
+        assert.strictEqual(await rows(), ROWS, `a baseline of ${text} hides the result`);
         assert(!await page.$("#sbx-body button:text-is('Baseline')"), "a broken baseline is offered");
         await press(page, "Benchmark", "Another result");
         await page.fill("#sbx-body textarea", text);
         await page.waitForSelector("#sbx-body .sbx-error");
-        assert.strictEqual(await rows(), 14);
+        assert.strictEqual(await rows(), ROWS);
       }
       // One from before a metric and a scene were added
       await reopen(good, JSON.stringify(older));
       await press(page, "Benchmark", "Baseline");
       const text = await page.evaluate(() => document.getElementById("sbx-body").innerText);
-      assert(await rows() === 14 && await page.$("#sbx-body td.same") && /Only in this result: .*Heavy effects.*GL calls/.test(text), text);
+      assert(await rows() === ROWS && await page.$("#sbx-body td.same") && /Only in this result: .*Heavy effects.*GL calls/.test(text), text);
     },
   },
   {

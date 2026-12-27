@@ -16,6 +16,9 @@ const MINIBOSS_DEFS = {};  // the mini-bosses again, numbered 1, 2, ... in load 
 const MAPS = {};
 const PROPS = {};
 const WEAPONS = {};
+const EFFECTS = {};
+const SHOTS = {};
+const HAZARDS = {};
 
 /* ---------- Models ----------
    A model stands on y = 0 and faces +Z. Its left hand is at +X. There are two ways to write one.
@@ -159,7 +162,8 @@ const defineHero = (def) => registerWithModel("hero", HEROES, HERO_FORMAT, def);
      lift        height above the ground, for hops and dives. 0 until update() sets it
      x, y, z     where it is; y is worked out after every update()
      hp maxHp dmg speed radius scale elite    its own values: elites and later foes are stronger than the definition
-     atkCd atkStep stateTimer    timers and counters, free to use. atkCd starts at 1.2 to 2.4 (a boss: firstAttack)
+     atkCd atkStep stateTimer    timers and counters, free to use. Nobody else counts them down: e.atkCd -= dt. It starts at 1.2 to 2.4
+                 (a boss: firstAttack)
      state       "chase" at first. runCharge() uses "windup" and "charge" with stateTimer (windupTime: how long the
                  wind-up lasts), a main boss also has "shielded" and "stunned", see holdStill()
      phase       of a main boss, 1, 2, ...
@@ -288,3 +292,139 @@ const WEAPON_FORMAT = {
   fire: FUNCTION,
 };
 const defineWeapon = (def) => register("weapon", WEAPONS, WEAPON_FORMAT, def);
+
+/* ---------- Effects ----------
+   An effect is a list of rows, and each row is one ingredient: a ball of fire, five puffs, a ring. There are two sorts.
+   playEffect("id", x, y, z, options) starts one that ends by itself, for example in fire() or update(). What the options do
+   is in render/particles.js; `size` makes all of it larger, so rows are best written for a radius of 1 metre. An effect with
+   `lasts: true` has no end. It is the light of a place, or the look of a shot or hazard, see below.
+
+   level says when a row is there: 0 always, 1 when effects are set to Rich, 2 when they are set to Max. Level 0 alone has to
+   look complete. What the hero must know belongs there: where something hits, and how far.
+
+   Colours: red, orange and yellow on the ground mean danger and nothing else. What the hero does is blue, white, violet or
+   green. Large shapes that cover something should be over within 0.3 seconds. The kinds:
+     flame   a ball of fire. color: its shell, bright: its core
+     puff    a small cloud, bright on its sunny side       chip   a splinter that turns         star   a spark with four points
+     glow    two flat discs of light                       ring   opens and gets thin           rays   turn slowly behind something
+     blast   a circle on the ground, for how far something reaches. It is as large as size says at the end
+     swirl   a turning crescent, flat                      plus   for health
+     beacon  a column of light, `long` metres high
+     trail   only for the look of a shot: a tail, `long` metres. size: half its width at both ends
+     shot    dark rim, strong colour, white core: that is how shots look that hurt the hero. It is not for anything else */
+const LEVEL = typeOf("0 (always there), 1 (Rich) or 2 (Max)", (v) => v === 0 || v === 1 || v === 2);
+const FROM_TO = typeOf("a number, or two of them [at the start, at the end]", (v) => isNumber(v) || (Array.isArray(v) && v.length === 2 && v.every(isNumber)), (v) => isNumber(v) ? [v, v] : v);
+const AROUND = typeOf("a number or a range [from, to]", (v) => isNumber(v) || RANGE.ok(v), (v) => isNumber(v) ? [v, v] : v);
+const ROW_FORMAT = {
+  kind: oneOf(...Object.keys(LAYERS)),
+  level: [LEVEL, 0],
+  color: [COLOR], bright: [COLOR], // without them: those that playEffect() gets, or that the shot has
+  opacity: [SHARE, 1],
+  light: [SHARE, 0],         // how much of it only adds light and covers nothing. Good in the dark, pale on sand
+  size: FROM_TO,             // half its width in metres
+  upTo: [POSITIVE],          // it grows with the size of the effect only up to this one. For what would hide the fight or flash
+  life: [POSITIVE],          // seconds. In something that lasts: it starts again after that. Without it: always there
+  wait: [NUMBER, 0],         // seconds until it starts
+  count: [POSITIVE, 1],      // so many of them, each a little different
+  share: [POSITIVE],         // instead of count: that share of the count in the options
+  wide: [NUMBER, 0], high: [NUMBER, 0], // they start on a circle of this radius, and so high
+  speed: [AROUND, [0, 0]], up: [AROUND, [0, 0]], // metres per second outwards and upwards
+  spread: [NUMBER, 6.2832],  // the angle that they fly into, in radians. All around if not given, else around toX, toZ
+  fall: [NUMBER, 0], drag: [NUMBER, 0], // how fast they fall, and how much the air holds them back
+  long: [NUMBER, 0],         // stretched by the way that they fly in so many seconds. beacon and trail: metres
+  spin: [NUMBER, 0],         // radians per second
+  soft: [NUMBER, 0.35],      // fades out so many metres above the ground, in place of a hard cut
+  follow: [FLAG, false],     // moves with the hero
+};
+const EFFECT_FORMAT = {
+  id: TEXT,
+  most: [POSITIVE, 12],      // so many can start in one step, the others are left out
+  /* For everything that is large and bright: "often" for weapons, "rare" for what happens now and then. It then shares a brake with
+     all other flashes, because more than three in a second can harm people. Often it will have a calm form, without white */
+  flash: [oneOf("often", "rare")],
+  lasts: [FLAG, false],
+  rows: listOf(group(ROW_FORMAT)),
+};
+function defineEffect(def) {
+  register("effect", EFFECTS, EFFECT_FORMAT, def);
+  if (Array.isArray(def.rows)) def.rows.forEach((row, i) => {
+    if (!row) return;
+    if (!def.lasts && row.life === undefined) contentProblem("effect", def, `missing field "rows[${i}].life" (without it, only an effect with "lasts: true" works)`);
+    if (row.kind === "trail" || (row.kind === "shot" && !def.lasts)) contentProblem("effect", def, `"rows[${i}].kind": a "${row.kind}" is only for the look of a shot`);
+    if (row.kind === "beacon" && !(row.long > 0)) contentProblem("effect", def, `missing field "rows[${i}].long" (how high the column of light is)`);
+  });
+}
+
+/* ---------- Shots ----------
+   Everything that flies. `look` is a list of rows as above, `model` a model, or both. A foe shoots with shoot() and its
+   friends from game/behaviors.js, a weapon with addShot().
+
+   Example: a foe that shoots green embers needs no new kind, only a colour. Dark rim and white core stay, so that it is
+   still seen as danger:
+
+        shoot(e, aim.nx, aim.nz, { kind: "ember", color: "#22c55e", from: 1.5, speed: 13, dmg: 12, life: 2.5, r: 0.6 });
+
+   Example: a new weapon in one file. Its snowball bursts into an effect of its own:
+
+        defineShot({
+          id: "snowball", hurts: "foes",
+          look: [
+            { kind: "flame", size: 0.5, color: "#60a5fa", bright: "#ffffff" },
+            { kind: "trail", size: [0.35, 0.1], long: 1.4, color: "#93c5fd", bright: "#ffffff" },
+            { kind: "star", level: 2, count: 4, life: 0.4, size: [0.16, 0.05], speed: [0.3, 1], color: "#dbeafe" },
+          ],
+          update(pr, dt) {
+            if (!flyOn(pr, dt, 1.3) && !touchesFoe(pr, 0.8)) return false; // goes on
+            playEffect("snowburst", pr.x, pr.y, pr.z, { size: pr.splash });
+            hurtFoesAround(pr.x, pr.z, pr.splash, pr.dmg, 4, pr.airborne);
+            return true; // it is gone
+          },
+        });
+        defineEffect({
+          id: "snowburst",
+          rows: [
+            { kind: "blast", size: 1, life: 0.22, color: "#60a5fa", bright: "#ffffff" }, // exactly as far as it hits
+            { kind: "puff", count: 4, size: [0.15, 0.35], life: 0.4, speed: [0.5, 1], color: "#bfdbfe", bright: "#ffffff" },
+            { kind: "star", level: 1, count: 8, size: 0.06, life: 0.4, speed: [1, 2], up: 1, fall: 3, color: "#ffffff" },
+          ],
+        });
+        defineWeapon({ id: "snow", ..., fire(w, shot) { ... addShot({ kind: "snowball", fromPlayer: true, ... }); } }); */
+const SHOT_FORMAT = {
+  id: TEXT,
+  hurts: oneOf("hero", "foes"), // "hero": it is drawn over all effects, and has to look the same at every level
+  look: [listOf(group(ROW_FORMAT)), []],
+  model: [TEXT],             // name of a model, it looks where the shot flies
+  spin: [FUNCTION],          // spin(pr) -> radians that the model has turned instead
+  size: [FUNCTION],          // size(pr) of look and model, 1 if not given
+  upTo: [POSITIVE, 99],      // its model grows with size() only up to this one: thirty large ones that spin would be a flicker
+  way: [FUNCTION],           // way(pr, to) sets to.x and to.z: where it flies, if that is not vx, vz
+  update: FUNCTION,          // update(pr, dt) runs every tick, moves it and returns true when it is gone
+};
+const defineShot = (def) => { register("shot", SHOTS, SHOT_FORMAT, def); checkDanger("shot", def, "look"); };
+
+/* ---------- Hazards ----------
+   Places on the ground that hurt somebody: addHazard({ kind: "...", x, y, z, r, life, maxLife, ... }). The mark on the
+   ground has exactly the size of what is hit. Hazards of the same mark can have other colours. */
+const HAZARD_FORMAT = {
+  id: TEXT,
+  hurts: oneOf("hero", "foes"), // "hero": lies on top of all other marks, and is the same at every level
+  mark: oneOf(...Object.keys(HAZARD_MARKS)),
+  color: [COLOR], bright: [COLOR], // of its filling and its lines
+  look: [listOf(group(ROW_FORMAT)), []], // what is in the air above it
+  falls: [POSITIVE],         // `look` comes down from so many metres, and arrives when life ends
+  update: [FUNCTION, (h) => h.life <= 0], // update(h, dt) runs every tick after h.life went down. Returns true when it is over
+};
+function defineHazard(def) {
+  register("hazard", HAZARDS, HAZARD_FORMAT, def);
+  checkDanger("hazard", def, "look");
+  const usual = def.hurts === "hero" ? DANGER : MAGIC_FIRE;
+  if (!def.color) def.color = usual.fill;
+  if (!def.bright) def.bright = usual.bright;
+  if (isColor(def.color) && isDangerColor(def.color) !== (def.hurts === "hero")) contentProblem("hazard", def, `"color" is ${describe(def.color)}. Red, orange and yellow on the ground belong to what hurts the hero, and only to that`);
+}
+const isDangerColor = ([r, g, b]) => r > g && r > b * 1.4 && b < 0.6;
+// A warning that somebody only sees with better graphics would not be fair
+function checkDanger(kind, def, list) {
+  if (def.hurts !== "hero" || !Array.isArray(def[list])) return;
+  def[list].forEach((row, i) => { if (row && row.level) contentProblem(kind, def, `"${list}[${i}].level" must be 0: what hurts the hero looks the same with all graphics settings`); });
+}

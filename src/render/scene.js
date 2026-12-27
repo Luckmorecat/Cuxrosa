@@ -10,7 +10,7 @@ const fxCanvas = document.getElementById("fx-canvas");
 const fxCtx = fxCanvas.getContext("2d");
 
 function resizeFx() {
-  const dpr = Math.min(window.devicePixelRatio || 1, engine ? engine.look.pixelRatio : 1);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // in every graphics setting, so that text stays sharp
   fxCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
   fxCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
   fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -55,9 +55,11 @@ function placeCamera() {
    tint: a factor for the colours. glow: light of its own, mostly along the edge. line: how much the outline takes of the glow */
 const STATES = {
   elite: { tint: [1.08, 0.98, 0.82], glow: [1, 0.78, 0.1], line: 1 },
-  // It is about to charge: light and red in turns, because for some players red is as dark as any other outline
-  windupLight: { tint: [1.35, 1.1, 0.95], glow: [1, 0.9, 0.7], line: 1 },
+  // It is about to charge: its outline is light and red in turns, because for some players red is as dark as any other. Its body
+  // hardly changes, or five golems would be a flash
+  windupLight: { tint: [1.28, 0.86, 0.8], glow: [1, 0.72, 0.6], line: 1 },
   windup: { tint: [1.25, 0.82, 0.78], glow: [1, 0.16, 0.08], line: 0.8 },
+  hit: { glow: [0.75, 1, 1], line: 0.5, flash: 0.2 }, // no more: a hundred foes that turn white together would harm players with epilepsy
   slowed: { tint: [0.75, 0.95, 1.25], glow: [0.2, 0.7, 1], line: 0.4 },
   lastPhase: { tint: [1, 1, 1], glow: [1, 0.3, 0.05], line: 0.7 },
   usual: { tint: [1, 1, 1], glow: [0, 0, 0], line: 0 },
@@ -67,10 +69,9 @@ const USED = [0.55, 0.55, 0.6];
 const GOLDEN = { tint: [1.2, 1.1, 0.72], glow: [1, 0.75, 0.15], line: 0.5 };
 const COLORS = {
   gem: [0.22, 0.95, 0.5], gemGlow: [0.05, 0.5, 0.2], gold: [1, 0.84, 0.18], goldGlow: [0.6, 0.4, 0],
-  heartGlow: [0.6, 0.05, 0.1], powerGlow: [0.1, 0.45, 0.7],
-  fireball: [1, 0.55, 0.14], fireGlow: [1, 0.5, 0.05], ember: [1, 0.28, 0.16], dangerGlow: [1, 0.16, 0.08], meteor: [0.95, 0.38, 0.14],
+  heartGlow: [0.6, 0.05, 0.1], powerGlow: [0.1, 0.45, 0.7], dangerGlow: [1, 0.16, 0.08],
   zone: [0.12, 0.75, 0.45], zoneBright: [0.7, 1, 0.85], altar: [0.1, 0.55, 0.9], altarBright: [0.75, 0.96, 1],
-  portal: [0.85, 0.12, 0.14], portalBright: [1, 0.72, 0.6], aura: [0.55, 0.82, 1], auraBright: [0.93, 0.98, 1],
+  portal: [0.85, 0.12, 0.14], portalBright: [1, 0.72, 0.6], aura: [0.3, 0.62, 1], auraBright: [0.93, 0.98, 1],
   border: [1, 0.36, 0.06], borderBright: [1, 0.85, 0.4], nothing: [0, 0, 0],
 };
 
@@ -86,16 +87,18 @@ function drawScene() {
   if (!isMenu) putHero(s);
   putFoes(s);
   putPickups(s.gems);
-  putProjectiles(s);
-  putParticles(s.particles);
+  putProjectiles(s, "foes");
   putEffects(s);
+  putProjectiles(s, "hero"); // last: for what hurts him there is always room, see putEffects()
   engine.send();
 
   engine.drawTerrain();
   engine.drawMarks();
   engine.drawModels();
+  engine.drawPortal();
   engine.drawSky();
-  engine.drawGlowing();
+  engine.drawEffects();
+  engine.drawWarnings();
 
   // 2D Overlay & Minimap
   renderOverlay(isMenu);
@@ -122,10 +125,16 @@ function putGroundMarks(s, isMenu) {
   for (let i = 0; i < s.shrines.length; i++) { const sh = s.shrines[i]; if (!sh.used) putRound(MARK.zone, sh.x, sh.z, sh.r, sh.progress, 1, 0, 0, C.zone, 1, C.zoneBright); }
   for (let i = 0; i < s.altars.length; i++) { const a = s.altars[i]; if (!a.done) putRound(MARK.zone, a.x, a.z, a.r, a.progress, 1, 0, 0, C.altar, 1, C.altarBright); }
   if (!s.mainBossSummoned) putRound(MARK.zone, PORTAL_X, PORTAL_Z, PORTAL_REACH, s.portalProgress, 1, 0, 0, C.portal, 1, C.portalBright);
-  else if (!s.mainBossDefeated) putRing(MARK.border, PORTAL_X, PORTAL_Z, BOSS_ARENA_R - 0.4, BOSS_ARENA_R + 2.4, C.border, 0.85, C.borderBright);
-  if (!isMenu && s.weapons.aura) putRound(MARK.aura, s.player.x, s.player.z, weaponSize(s.weapons.aura, WEAPONS.aura.range), 0, 1, 0, s.auraPulse, C.aura, 0.9, C.auraBright);
+  else if (!s.mainBossDefeated) putRing(MARK.border, PORTAL_X, PORTAL_Z, BOSS_ARENA_R - 0.4, BOSS_ARENA_R + 1.84, C.border, 0.85, C.borderBright);
+  if (!isMenu && s.weapons.aura) {
+    const { x, z } = s.player, r = weaponSize(s.weapons.aura, WEAPONS.aura.range);
+    putMark(engine.marks.halo, MARK.aura, x, z, 0, r, r, r, 0, 1, 0, s.auraPulse, C.aura, 0.9, C.auraBright);
+  }
 
-  putHazards(s.hazards); // last, so that nothing covers what hurts
+  // What helps the hero, then what hurts him: nothing may cover that
+  putHazards(s.hazards, "foes");
+  putParticles(LAYERS.blast);
+  putHazards(s.hazards, "hero");
 }
 const castsShadow = (o) => engine.distanceTo(o.x, o.y, o.z) < engine.look.shadows.thing;
 
@@ -162,8 +171,11 @@ function putPlaces(s) {
     place(a.x, a.y, a.z, 0, a.done ? 0 : fxTime * 0.6, 0, 1);
     if (a.done) drawModel(models.altar, lines, USED); else drawModel(models.altar, lines, AS_IT_IS, 0, C.altar, 0.3);
   }
-  place(PORTAL_X, terrainHeight(PORTAL_X, PORTAL_Z), PORTAL_Z, 0, PORTAL_YAW, 0, 1);
-  drawModel(models.bossPortal, lines, AS_IT_IS, 0, C.portal, s.finalSwarm ? 0.6 : 0);
+  const portalY = terrainHeight(PORTAL_X, PORTAL_Z);
+  place(PORTAL_X, portalY, PORTAL_Z, 0, PORTAL_YAW, 0, 1);
+  // In the final swarm it is the way out, so its red outline shows from everywhere
+  drawModel(models.bossPortal, s.finalSwarm ? Infinity : lines, AS_IT_IS, 0, C.portal, s.finalSwarm ? 0.6 : 0);
+  putPortalSwirl(s, PORTAL_X, portalY, PORTAL_Z);
 }
 
 function putHero(s) {
@@ -171,7 +183,8 @@ function putHero(s) {
   const hop = !looksAirborne(p) && !p.sliding ? Math.abs(Math.sin(p.walkPhase)) * 0.16 : 0;
   const blink = p.invuln > 0 && (Math.floor(p.invuln * 18) & 1) ? 0.45 : 0;
   place(p.x, p.y + hop, p.z, p.sliding ? -0.35 : 0, p.yaw, 0, wide, p.squashY, wide);
-  drawModel(models[s.hero.mesh], Infinity, AS_IT_IS, Math.min(0.85, Math.max(p.flash * 5, blink)), DARK, 0, stateOfHero(p));
+  const lines = engine.look.lines.character ? Infinity : 0;
+  drawModel(models[s.hero.mesh], lines, AS_IT_IS, Math.min(0.85, Math.max(p.flash * 5, blink)), DARK, 0, stateOfHero(p));
 }
 
 // Starts light, so that it can be seen at once, and changes there and back at most 3 times per second: more could be harmful
@@ -190,7 +203,10 @@ function putFoes(s) {
     const lines = look.line ? Infinity : character; // an outline that says something is there at any distance
     const rig = models[e.mesh], hop = Math.abs(Math.sin(e.bob)) * e.def.waddle;
     place(e.x, e.y + hop, e.z, 0, e.yaw, 0, e.scale);
-    drawModel(rig, lines, look.tint, Math.min(0.85, e.flash * 7), look.glow, look.line, stateOfFoe(e, rig));
+    // Every hit shows at the outline, only a foe that is about to charge keeps its own. Elites and the king show it not at full strength: many elites
+    // near the camera would flash four times in a second
+    const { hit } = STATES, light = hitLight(e), lit = light > 0.4 && e.state !== "windup";
+    drawModel(rig, lines, look.tint, hit.flash * bodyLight(e, light), lit ? hit.glow : look.glow, lit ? Math.max(hit.line, look.line * 0.65) : look.line, stateOfFoe(e, rig));
     if (!e.elite) continue;
     place(e.x, e.y + e.hTop + CROWN_AT + Math.sin(e.bob) * 0.06, e.z, 0, fxTime * 2, 0, 1);
     drawModel(models.crown, lines, AS_IT_IS, 0, COLORS.goldGlow, 0);
@@ -217,29 +233,14 @@ function putPickups(gems) {
   }
 }
 
-function putProjectiles(s) {
-  const lines = engine.look.lines.character, C = COLORS;
+// The solid part of what flies, fx.js has the rest. What can hurt the hero has a red outline at any distance and lies over all effects
+function putProjectiles(s, hurts) {
+  const lines = engine.look.lines.character;
   for (let i = 0; i < s.projectiles.length; i++) {
-    const pr = s.projectiles[i];
-    if (pr.kind === "fireball") {
-      place(pr.x, pr.y, pr.z, fxTime * 8, fxTime * 6, 0, 1.2);
-      drawModel(models.orb, lines, C.fireball, 0, C.fireGlow, 1);
-    } else if (pr.kind === "banana") {
-      place(pr.x, pr.y, pr.z, 0, pr.spin, 0, pr.size);
-      drawModel(models.banana, lines);
-    } else if (pr.kind === "arrow") { // what can hurt the hero has a red outline at any distance
-      place(pr.x, pr.y, pr.z, 0, Math.atan2(pr.vx, pr.vz), 0, 1);
-      drawModel(models.arrow, Infinity, AS_IT_IS, 0, C.dangerGlow, 0.8);
-    } else {
-      place(pr.x, pr.y, pr.z, 0, fxTime * 6, 0, 1.2);
-      drawModel(models.orb, Infinity, C.ember, 0, C.dangerGlow, 0.5);
-    }
-  }
-  // Rocks that fall from the sky
-  for (let i = 0; i < s.hazards.length; i++) {
-    const h = s.hazards[i];
-    if (h.kind !== "meteor" || h.delay && h.delay > 0) continue;
-    place(h.x, h.y + clamp(h.life / h.maxLife, 0, 1) * 26, h.z, fxTime * 5, fxTime * 4, 0, 1.8);
-    drawModel(models.orb, Infinity, C.meteor, 0, C.fireGlow, 0.8);
+    const pr = s.projectiles[i], shot = SHOTS[pr.kind];
+    if (!shot.model || shot.hurts !== hurts) continue;
+    const size = modelSize(pr, shot);
+    place(pr.x, pr.y, pr.z, 0, shot.spin ? shot.spin(pr) : Math.atan2(pr.vx, pr.vz), 0, size);
+    if (hurts === "hero") drawWarning(models[shot.model], AS_IT_IS, COLORS.dangerGlow, 0.8); else drawModel(models[shot.model], lines);
   }
 }

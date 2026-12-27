@@ -9,12 +9,23 @@ function findNamed(kind, def, field, id, table, what) {
   return table[id];
 }
 
+// The same while the game runs: it throws, and whoever called fire() or update() says in which definition that was.
+function findUsed(where, id, table, what) {
+  if (table[id]) return table[id];
+  const near = nearest(String(id), Object.keys(table));
+  throw new Error(`${where}: there is no ${what} ${describe(id)}` + (near ? `, did you mean "${near}"?` : ` (known: ${Object.keys(table).join(", ")})`));
+}
+
 function checkContent() {
   for (const [kind, table] of [["hero", HEROES], ["foe", FOE_DEFS], ["boss", BOSS_DEFS], ["prop", PROPS]]) {
     for (const def of Object.values(table)) findNamed(kind, def, "mesh", def.mesh, MODEL_BUILDERS, "model");
   }
   for (const hero of Object.values(HEROES)) findNamed("hero", hero, "weapon", hero.weapon, WEAPONS, "weapon");
   for (const boss of Object.values(BOSS_DEFS)) if (boss.escort) findNamed("boss", boss, "escort.foe", boss.escort.foe, FOE_DEFS, "foe");
+  for (const shot of Object.values(SHOTS)) {
+    if (shot.model) findNamed("shot", shot, "model", shot.model, MODEL_BUILDERS, "model");
+    else if (!shot.look.length) contentProblem("shot", shot, `it needs a "look" or a "model", or nobody would see it`);
+  }
   for (const map of Object.values(MAPS)) checkMap(map);
 }
 

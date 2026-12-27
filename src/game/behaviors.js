@@ -35,7 +35,7 @@ function startCharge(e, aim, charge, windup = charge.windup) {
   checkOptions("startCharge", charge, CHARGE_OPTIONS);
   e.state = "windup"; e.stateTimer = e.windupTime = windup;
   e.chargeDx = aim.nx; e.chargeDz = aim.nz;
-  G.hazards.push({
+  addHazard({
     kind: "lane", x: e.x, y: terrainHeight(e.x, e.z) + 0.1, z: e.z, ang: Math.atan2(aim.nx, aim.nz),
     len: charge.len, width: charge.width, life: windup, maxLife: windup,
   });
@@ -64,7 +64,7 @@ function runCharge(e, dt, charge, boost = 1) {
 const WAVE_OPTIONS = { r: [POSITIVE, 2], maxR: POSITIVE, speed: POSITIVE, dmg: NUMBER, life: POSITIVE, delay: [NUMBER, 0] };
 function shockwave(e, options) {
   const { r, maxR, speed, dmg, life, delay } = checkOptions("shockwave", options, WAVE_OPTIONS);
-  G.hazards.push({ kind: "shockwave", x: e.x, y: terrainHeight(e.x, e.z) + 0.15, z: e.z, r, maxR, speed, dmg, hit: false, life, delay });
+  addHazard({ kind: "shockwave", x: e.x, y: terrainHeight(e.x, e.z) + 0.15, z: e.z, r, maxR, speed, dmg, hit: false, life, delay });
 }
 
 // Rocks that hit the marked circles after `life` seconds. The first `direct` aim at the player, the others up to spread / 2 beside.
@@ -75,17 +75,22 @@ function meteors(count, options) {
   for (let i = 0; i < count; i++) {
     const x = G.player.x + (i < direct ? 0 : (Math.random() - 0.5) * spread);
     const z = G.player.z + (i < direct ? 0 : (Math.random() - 0.5) * spread);
-    G.hazards.push({ kind: "meteor", x, y: terrainHeight(x, z) + 0.12, z, r, life, maxLife: life, dmg });
+    addHazard({ kind: "meteor", x, y: terrainHeight(x, z) + 0.12, z, r, life, maxLife: life, dmg });
   }
 }
 
-// One projectile along (dirX, dirZ). from: height above the feet, life: seconds, r: size
-const SHOT_OPTIONS = { kind: oneOf("arrow", "ember"), from: NUMBER, speed: POSITIVE, dmg: NUMBER, life: POSITIVE, r: POSITIVE };
+// One projectile along (dirX, dirZ). from: height above the feet, life: seconds, r: size. color: if not the usual one
+const isFoeShot = (v) => Boolean(SHOTS[v]) && SHOTS[v].hurts === "hero";
+const FOE_SHOT = { // the shots are only known once everything is loaded
+  get name() { return oneOf(...Object.keys(SHOTS).filter(isFoeShot)).name; },
+  check(v, path, say) { if (!isFoeShot(v)) say(`"${path}" must be ${this.name}, but it is ${describe(v)}`); },
+};
+const SHOT_OPTIONS = { kind: FOE_SHOT, color: [COLOR], from: NUMBER, speed: POSITIVE, dmg: NUMBER, life: POSITIVE, r: POSITIVE };
 function shoot(e, dirX, dirZ, shot) {
   checkNumbers("shoot", { dirX, dirZ });
   checkOptions("shoot", shot, SHOT_OPTIONS);
-  G.projectiles.push({
-    kind: shot.kind, fromPlayer: false,
+  addShot({
+    kind: shot.kind, color: shot.color, fromPlayer: false,
     x: e.x, y: e.y + shot.from, z: e.z,
     vx: dirX * shot.speed, vy: 0, vz: dirZ * shot.speed,
     dmg: shot.dmg, life: shot.life, r: shot.r,

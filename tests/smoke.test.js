@@ -2,7 +2,7 @@
    threw, or asked for something outside the game folder. */
 "use strict";
 const assert = require("assert");
-const { countColours, serve } = require("./lib/game.js");
+const { countColours, chooseGraphics, serve } = require("./lib/game.js");
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
@@ -226,13 +226,12 @@ module.exports = [
       assert(seen.length >= 2, "the button changes nothing");
       assert.equal(new Set(seen.map((s) => s.label)).size, seen.length, "settings share a label: " + JSON.stringify(seen));
       assert(Math.min(...seen.map((s) => s.w)) < Math.max(...seen.map((s) => s.w)), "no setting lowers the resolution: " + JSON.stringify(seen));
-      // The buttons on the pause and start screens drive the same setting.
+      // The menu on the pause screen changes the same setting.
       await page.keyboard.press("KeyP");
       await untilMode(page, "pause");
-      const before = await text(page, "btn-pause-gfx");
-      await page.click("#btn-pause-gfx");
-      assert.notEqual(await text(page, "btn-pause-gfx"), before);
-      assert.equal(await text(page, "btn-start-gfx"), await text(page, "btn-pause-gfx"));
+      await chooseGraphics(page, "Preset", "Low");
+      assert.deepEqual([(await look()).q, await text(page, "btn-gfx")], ["low", "LOW"]);
+      for (const id of ["btn-pause-gfx", "btn-start-gfx"]) assert.equal(await text(page, id), "Graphics: Low");
     },
   },
   {

@@ -4,7 +4,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { serve } = require("./lib/game.js");
+const { serve, chooseGraphics } = require("./lib/game.js");
 const { withCopy, addTestContent } = require("./lib/copy.js");
 const { fingerprint, versionsIn } = require("./version.js");
 
@@ -59,7 +59,7 @@ module.exports = [
         assert.deepEqual(await buttons(), [true, true, true]);
         release();
         await page.waitForFunction(() => window.__GAME__ && !document.getElementById("btn-play").disabled);
-        await page.click("#btn-start-gfx");
+        await chooseGraphics(page, "Preset", "Low");
         assert.equal(await page.evaluate(() => engine.quality), "low");
       } finally { site.close(); }
     },
@@ -80,6 +80,8 @@ module.exports = [
         ["syntax error", replace("src/content/foes/goblin.js", "defineFoe({", "defineFoe({{"), /src\/content\/foes\/goblin\.js has an error/],
         ["misspelled field", replace("src/content/foes/goblin.js", "speed: 8.4", "sped: 8.4"), /src\/content\/foes\/goblin\.js: foe "goblin": unknown field "sped", did you mean "speed"/],
         ["broken model", replace("src/content/foes/archer.js", "model(mb) {", 'model(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error: undefined is not a colour/],
+        ["mistake in an effect", replace("src/content/effects.js", 'kind: "star", count: 3, size: [0.4', 'kind: "stra", count: 3, size: [0.4'), /src\/content\/effects\.js: effect "hit": "rows\[0\]\.kind" must be .* but it is "stra"/],
+        ["mistake in a shot", replace("src/content/shots.js", 'hurts: "hero", model: "arrow"', 'hurst: "hero", model: "arrow"'), /src\/content\/shots\.js: shot "arrow": unknown field "hurst", did you mean "hurts"/],
         ["function that hides one of the game", replace("src/content/foes/goblin.js", "defineFoe({", "function killEnemy() {}\ndefineFoe({"), /goblin\.js replaces the function killEnemy\(\) of src\/game\/combat\.js/],
         ["the same helper in two files", (copy) => { for (const f of ["goblin", "archer"]) copy.edit(`src/content/foes/${f}.js`, '"use strict";', '"use strict";\nfunction eye(mb) {}'); }, /archer\.js replaces the function eye\(\) of src\/content\/foes\/goblin\.js/],
       ];
@@ -260,7 +262,7 @@ module.exports = [
         "shockwave(e, { maxR: 9, speed: 9, dmg: 1, life: 1, dealy: 1 });": /shockwave\(\): unknown field "dealy", did you mean "delay"/,
         "meteors(2, { spred: 5, r: 2, life: 1, dmg: 1 });": /meteors\(\): unknown field "spred", did you mean "spread"/,
         "meteors({ spread: 5, r: 2, life: 1, dmg: 1 });": /meteors\(\): "count" must be a number/,
-        "shoot(e, aim.nx, aim.nz, { kind: 'acid', from: 1, speed: 9, dmg: 1, life: 1, r: 1 });": /shoot\(\): "kind" must be "arrow" or "ember", but it is "acid"/,
+        "shoot(e, aim.nx, aim.nz, { kind: 'acid', from: 1, speed: 9, dmg: 1, life: 1, r: 1 });": /shoot\(\): "kind" must be "arrow" or "ember".*, but it is "acid"/,
         "shootFan(e, aim, 3, { kind: 'ember', from: 1, speed: 9, dmg: 1, life: 1, r: 1 });": /shootFan\(\): "gap" must be a number/,
         "shootRing(e, 0, 3, { kind: 'ember', from: 1, dmg: 1, life: 1, r: 1 });": /shoot\(\): missing field "speed"/,
         "summonFoes(e, 'goblyn', 1, 2);": /unknown foe "goblyn" \(known: goblin/,

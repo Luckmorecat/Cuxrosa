@@ -59,8 +59,9 @@
           has("foes") && slider("Foes", 0, 200, 1, o().foes ?? regularFoes(), String, (foes) => Sandbox.set({ foes })),
           has("mix") && section("Kinds of foes", kindsOfFoes()),
           has("phase") && section("Phase", phases()),
-          has("show") && section("Show", pick({ all: "All", ...names(WEAPONS), ...Sandbox.SCENES.effects.stations }, o().show || "all",
+          has("show") && section("Show", pick({ all: "All", ...(scene.weapons && names(WEAPONS)), ...scene.stations }, o().show || "all",
             (id) => Sandbox.set({ show: id === "all" ? undefined : id }))),
+          has("show") && views(),
           Object.entries(groups).map(([title, list]) => section(title, pick(list, o().scene, (id) => {
             if (id === "model") tab = "models"; // that is where a model is chosen
             Sandbox.set({ scene: id });
@@ -134,7 +135,8 @@
           el("canvas", { id: "sbx-graph", height: 64 }),
           el("div", { id: "sbx-numbers" }),
           section("Graphics", pick(probe.qualities().map((id) => [id, probe.qualityTitle(id)]), probe.quality(),
-            (quality) => Sandbox.set({ quality }))),
+            (quality) => Sandbox.set({ quality })), graphicsOptions()),
+          views(),
           section("Draw every picture", pick(LOADS, o().load, (v) => Sandbox.set({ load: Number(v) })),
             hint("More work, to see differences on a device that reaches the limit of its display.")),
           hint(`Canvas ${width} x ${height}, window ${window.innerWidth} x ${window.innerHeight}, `
@@ -145,6 +147,17 @@
     },
     bench: { title: "Benchmark", draw: () => drawBench() },
   };
+  // Single options on top of the preset. Without the automatic one: here the canvas never changes by itself
+  function graphicsOptions() {
+    const { probe } = Sandbox, now = probe.graphicsValues(), preset = probe.presetValues(o().quality);
+    return el("div", { className: "sbx-options" }, probe.graphicsOptions().filter(({ id }) => id !== "auto").map(({ id, title, values }) => (
+      select(title, Object.fromEntries(values), String(now[id]), (text) => {
+        const [value] = values.find(([v]) => String(v) === text);
+        Sandbox.set({ [id]: value === preset[id] ? undefined : value });
+      }))));
+  }
+  const views = () => section("View", pick(Sandbox.views.TITLES, o().view, (view) => Sandbox.set({ view })),
+    o().view === "layers" && hint("Every layer of something see-through adds light, from red over orange to white. Solid things are black."));
   let chosen = ""; // in the list of "Add"
   const regularFoes = () => G.enemies.filter((e) => !e.isMainBoss && !e.isMiniBoss).length;
   function kindsOfFoes() {
@@ -295,7 +308,7 @@
       notes.push(el("p", { className: "sbx-fact" }, el("b", {}, compared.summary)));
       if (times.length) notes.push(hint(`Times are not comparable. ${times.join(". ")}.`));
       if (counts.length) notes.push(hint(`Counts are not comparable. ${counts.join(". ")}.`));
-      notes.push(...compared.missing.map((text) => hint(`${text}.`)));
+      notes.push(...[...compared.changed, ...compared.missing].map((text) => hint(`${text}.`)));
       notes.push(hint("▼ better, ▲ worse, = the same, ~ no clear difference. Below: the earlier value."));
     } else if (result.disturbed.length) notes.push(hint(`This run was disturbed, its times are not reliable: ${result.disturbed.join(", ")}.`));
     if (device.software) notes.push(hint("Drawn by software: frame times say nothing about real graphics cards. The counts are exact."));
@@ -355,6 +368,7 @@
       ["Pictures per second", fps.toFixed(0)],
       ["Frame, middle", `${(sorted[sorted.length >> 1] || 0).toFixed(1)} ms`], ["Frame, worst", `${worst.toFixed(1)} ms`],
       ["CPU step", `${average(live.steps).toFixed(2)} ms`], ["CPU render", `${average(live.renders).toFixed(2)} ms`],
+      ...(o().view === "layers" ? [["See-through layers", Sandbox.views.measureLayers().average.toFixed(2)]] : []),
       ...(c ? [["Draw calls", c.draws], ["GL calls", c.calls], ["Triangles", c.tris], ["Upload per frame", `${c.uploadBytes} B`]] : []),
       ...Object.entries(Sandbox.probe.engineStats()),
       ...Object.entries(Sandbox.probe.objects()).filter(([, n]) => n),

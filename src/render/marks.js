@@ -8,7 +8,7 @@
 
    What the numbers of an instance mean here:
      x, z, yaw, kind     half width (ring: inner radius), half length (outer radius), progress, life
-     seed, strength (fire: how much larger than its circle it is), lean, height (the last two only for devices that cannot bend marks: how the ground lies there)
+     seed, strength (fire: how much larger than its circle it is. blast: 1 if it must not flash), lean, height (the last two only for devices that cannot bend marks: how the ground lies there)
      tint: main colour, flash: opacity, glow: colour of the bright lines */
 const MARK = { zone: 1, aura: 2, shockwave: 3, meteor: 4, fire: 5, blast: 6, lane: 7, border: 8 };
 const markNumbers = new Float32Array(12);
@@ -53,25 +53,37 @@ function putRing(kind, x, z, inside, outside, color, opacity, bright) {
   }
 }
 
+// It opens fast and slows down. At the end it is as large as `r`
+function putBlast(x, z, r, left, calm, color, opacity, bright) {
+  putRound(MARK.blast, x, z, r, 1 - left, left, 0, calm, color, opacity, bright);
+}
+
+// Usual colours of what hurts the hero, and of the fire that he makes himself
 const DANGER = { fill: [1, 0.16, 0.1], bright: [1, 0.86, 0.6] };
-const WAVE = { fill: [1, 0.3, 0.05], bright: [1, 0.8, 0.16] };
-const MAGIC_FIRE = { fill: [0.58, 0.26, 1], bright: [0.97, 0.88, 1] }; // of the hero
+const MAGIC_FIRE = { fill: [0.55, 0.24, 1], bright: [1, 0.97, 0.86] };
 
 const FLAMES = 1.25; // the longest flames leave the circle of a burning patch by that much, others stay inside
 
-const HELPS_HERO = ["firepatch", "blast"]; // they only hurt foes
-function putHazards(list) {
-  for (let i = 0; i < list.length; i++) if (HELPS_HERO.includes(list[i].kind)) putHazard(list[i]);
-  for (let i = 0; i < list.length; i++) if (!HELPS_HERO.includes(list[i].kind)) putHazard(list[i]);
-}
-function putHazard(h) {
-  if (h.delay && h.delay > 0) return;
-  const left = h.maxLife ? clamp(h.life / h.maxLife, 0, 1) : 1;
-  if (h.kind === "shockwave") putRing(MARK.shockwave, h.x, h.z, h.r - WAVE_REACH, h.r + WAVE_REACH, WAVE.fill, 1, WAVE.bright);
-  else if (h.kind === "lane") {
+/* Marks of hazards, by name. (h, left, color, bright): the hazard, and how much of its time is left, from 1 to 0. Which hazard
+   has which mark is in its definition, see defineHazard() in game/definitions.js. */
+const HAZARD_MARKS = {
+  shockwave: (h, left, color, bright) => putRing(MARK.shockwave, h.x, h.z, h.r - WAVE_REACH, h.r + WAVE_REACH, color, 1, bright),
+  lane(h, left, color, bright) {
     const half = h.len / 2;
-    putMark(engine.marks.lane, MARK.lane, h.x + Math.sin(h.ang) * half, h.z + Math.cos(h.ang) * half, h.ang, h.width / 2, half, half + h.width, 1 - left, left, 0, 0, DANGER.fill, 1, DANGER.bright);
-  } else if (h.kind === "meteor") putRound(MARK.meteor, h.x, h.z, h.r, 1 - left, left, 0, 0, DANGER.fill, 1, DANGER.bright);
-  else if (h.kind === "blast") putRound(MARK.blast, h.x, h.z, h.r, 1 - left, left, 0, 0, MAGIC_FIRE.fill, 1, MAGIC_FIRE.bright);
-  else if (h.kind === "firepatch") putMark(engine.marks.patch, MARK.fire, h.x, h.z, 0, h.r * FLAMES, h.r * FLAMES, h.r * FLAMES, 1 - left, left, (h.x * 0.37 + h.z * 0.71) % 1, FLAMES, MAGIC_FIRE.fill, 1, MAGIC_FIRE.bright);
+    putMark(engine.marks.lane, MARK.lane, h.x + Math.sin(h.ang) * half, h.z + Math.cos(h.ang) * half, h.ang, h.width / 2, half, half + h.width, 1 - left, left, 0, 0, color, 1, bright);
+  },
+  meteor: (h, left, color, bright) => putRound(MARK.meteor, h.x, h.z, h.r, 1 - left, left, 0, 0, color, 1, bright),
+  blast: (h, left, color, bright) => putBlast(h.x, h.z, h.r - Math.min(h.r * 0.2, 0.9) * left * left, left, calmOf(h, h.r), color, 1, bright),
+  fire(h, left, color, bright) {
+    const r = h.r * FLAMES;
+    putMark(engine.marks.patch, MARK.fire, h.x, h.z, 0, r, r, r, 1 - left, left, (h.x * 0.37 + h.z * 0.71) % 1, FLAMES, color, 1, bright);
+  },
+};
+
+function putHazards(list, hurts) {
+  for (let i = 0; i < list.length; i++) {
+    const h = list[i], def = HAZARDS[h.kind];
+    if (def.hurts !== hurts || h.delay > 0) continue;
+    HAZARD_MARKS[def.mark](h, h.maxLife ? clamp(h.life / h.maxLife, 0, 1) : 1, def.color, def.bright);
+  }
 }

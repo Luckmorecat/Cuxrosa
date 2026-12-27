@@ -10,7 +10,7 @@ defineWeapon({
     const baseAng = target ? Math.atan2(target.x - p.x, target.z - p.z) : p.yaw;
     for (let i = 0; i < count; i++) {
       const a = baseAng + (i - (count - 1) * 0.5) * 0.36;
-      G.projectiles.push({
+      addShot({
         kind: "banana", fromPlayer: true,
         x: p.x, y: p.y + 1.3, z: p.z,
         dirX: Math.sin(a), dirZ: Math.cos(a), speed: this.speed,
@@ -21,6 +21,46 @@ defineWeapon({
     sfx.slash();
   },
 });
+
+{
+  const OUT = 0.55; // seconds until it turns around
+
+  defineShot({
+    id: "banana", hurts: "foes", model: "banana", spin: (pr) => pr.spin, size: (pr) => pr.size, upTo: 1.2, // the ring shows how far it hits
+    look: [
+      { kind: "trail", size: [0.55, 0.1], long: 1.9, color: "#ffd21f", bright: "#fffbe0", opacity: 0.9 },
+      { kind: "swirl", size: 1, color: "#fcd34d", bright: "#ffffff", spin: 15, opacity: 0.75, light: 0.2 },
+    ],
+    way(pr, to) { // away from the hero, then back to him
+      if (pr.age < OUT) { to.x = pr.dirX * pr.speed; to.z = pr.dirZ * pr.speed; return; }
+      to.x = G.player.x - pr.x; to.z = G.player.z - pr.z;
+    },
+    update(pr, dt) {
+      const p = G.player;
+      pr.age += dt;
+      pr.spin += dt * 15;
+      if (pr.age < OUT) {
+        pr.x += pr.dirX * pr.speed * dt;
+        pr.z += pr.dirZ * pr.speed * dt;
+      } else {
+        const bx = p.x - pr.x, bz = p.z - pr.z;
+        const bd = Math.hypot(bx, bz) || 1;
+        pr.x += (bx / bd) * pr.speed * 1.25 * dt;
+        pr.z += (bz / bd) * pr.speed * 1.25 * dt;
+        if (bd < 1.8) return true;
+      }
+      pr.y = terrainHeight(pr.x, pr.z) + 1.25;
+      for (let j = 0; j < G.enemies.length; j++) {
+        const e = G.enemies[j];
+        if (!e.dead && !pr.hitSet.has(e) && Math.hypot(e.x - pr.x, e.z - pr.z) < e.radius + pr.size) {
+          pr.hitSet.add(e);
+          damageEnemy(e, pr.dmg, pr.dirX, pr.dirZ, 6, pr.airborne);
+        }
+      }
+      return pr.age > pr.maxAge;
+    },
+  });
+}
 
 defineModel("banana", (mb) => {
   mb.addBox(0, 0, -0.45, 0.25, 0.12, 0.9, "#facc15", 0, 0.4, 0);

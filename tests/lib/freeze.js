@@ -1,6 +1,6 @@
 /* In-page, runs BEFORE any game script: makes chance and time controllable.
-   Two random streams: `sim` for gameplay, `fx` for purely visual randomness (see COSMETIC in
-   harness.js), so that changing a particle effect cannot shift every later gameplay roll.
+   Math.random is for the rules only. What is only visual takes fxRandom() of the game, so that a change of
+   an effect cannot shift every later gameplay roll.
    src/sandbox/determinism.js has the same generator for the sandbox. Change both together. */
 (() => {
   const mulberry32 = (a) => () => {
@@ -13,15 +13,13 @@
     now: 1000,        // virtual performance.now(), only the harness advances it
     raf: [],          // callbacks the game asked for; run them with T.pump()
     simDraws: 0,      // how many gameplay random numbers were consumed
-    inFx: 0,          // > 0 while a cosmetic function is running
     forced: [],       // values to hand out before the seeded stream continues
     realRaf: window.requestAnimationFrame.bind(window),
   };
-  let sim, fx;
-  T.seed = (n) => { sim = mulberry32(n); fx = mulberry32(n ^ 0x5bd1e995); T.simDraws = 0; T.forced.length = 0; };
+  let sim;
+  T.seed = (n) => { sim = mulberry32(n); T.simDraws = 0; T.forced.length = 0; };
   T.seed(1);
   Math.random = () => {
-    if (T.inFx) return fx();
     T.simDraws++;
     return T.forced.length ? T.forced.shift() : sim();
   };

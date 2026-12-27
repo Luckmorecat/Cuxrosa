@@ -3,7 +3,7 @@
 Nothing here is loaded by the game. The tests need Node and Playwright with Chromium; the game needs neither.
 
 ```
-node tests/run.js                     all tests, about a minute
+node tests/run.js                     all tests, two to four minutes
 node tests/run.js trace:              only names containing "trace:" (several filters are allowed, --list shows all names)
 node tests/run.js --game ../copy      test another copy of the game (its folder, or an html page; or set CUXROSA_GAME)
 node tests/shots.js out/              save pictures of staged scenes
@@ -25,7 +25,7 @@ the readable values are stored as well. `golden/` has up to three files per trac
 | file | holds | expected to change when |
 |---|---|---|
 | `*.sim.json` | player, foes, projectiles, hazards, pickups, stats, timers, random calls | gameplay changes |
-| `*.fx.json` | particles, damage numbers, sounds, shake, foe size and mesh | effects, sounds or models change |
+| `*.fx.json` | which effects start, damage numbers, sounds, shake, foe size and mesh | effects, sounds or models change |
 | `*.ui.json` | HUD texts, banners, upgrade cards, end summary | texts or balance change |
 
 When a trace fails, find the exact tick and field by comparing with a good copy of the game:
@@ -38,8 +38,7 @@ node tests/run.js trace:foes --ref ../good
 If the change is intended, `node tests/run.js trace:foes --update` rewrites the files and prints the first difference of
 each. `--kind fx` limits checking and updating to one kind, which leaves the other files as proof. A refactor updates nothing.
 
-- Randomness that is only visual must not shift gameplay rolls: put new effect functions that call `Math.random` in
-  `COSMETIC` in `lib/harness.js`, they then draw from a separate stream.
+- Randomness that is only visual must not shift gameplay rolls: effects use `fxRandom()` instead of `Math.random()`.
 - New weapons, foes, relics, tomes and blessings (`src/content`) are picked up from the game's tables. They change what
   can be rolled, so they need an update. Mini-bosses are numbered in the order of `src/manifest.js`.
 - The numbers depend on the browser's maths. If only a new Chromium makes all traces fail, confirm that with an old
@@ -56,8 +55,8 @@ fails: delete the `xfail` entry and the test guards the fix.
 that jumps do not smear, that short key presses and look input count, and that the short stop at a big hit is rare and changes
 nothing else. `time:everything-drawn-is-smooth` notes which numbers of `G` the renderer reads. It fails when one of them moves in
 steps of 1/60 s, or when a list of `G` never shows up in its scenes: then add it to `SMOOTH` (`src/render/smooth.js`), to
-the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` holds `settings:*` (kept, damaged or blocked storage), `graphics:*` (the browser takes the
-graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
+the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` holds `settings:*` (kept, damaged or blocked
+storage), `graphics:*` (the browser takes the graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
 hidden or loses the focus). `rule:*` are decisions about the rules.
 
 ## Loading and content (`load:*`, `content:*`)
@@ -74,6 +73,7 @@ without leaving out what is not in sight, before and after the graphics were los
 `render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
 `render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground, in every light and setting;
 `SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.
+
 `render:zones-are-where-they-work` walks to the edge of each ring and looks whether the rules draw the line there, too.
 `render:wind-up-for-every-eye` looks at foes that are about to charge as somebody would who cannot tell red from green, and
 makes sure that nothing flashes more than three times per second. `render:states-can-be-seen` has a line for everything that
@@ -82,6 +82,45 @@ tells the player something: add yours when you add a new state.
 - `env.open({ smooth: true })` switches smooth edges on. All other tests run without, because the simulated graphics card
   takes four times as long with them.
 - The browser may throw a drawn picture away as soon as a script ends. Read pixels in the same task as `renderScene()`.
+
+## Effects (`effects:*`)
+
+Each effect has to be seen at every level. What hurts the hero has to look the same at all of them, with and without outlines, and
+nothing of the hero may hide it: his effects are played on top of danger marks and shots, and their edges are measured; the
+blade hides at most a quarter of a warning. Further: an effect is as large as it hits, a long fight with 110 foes makes nothing
+anew, the rules do not notice the level, and the average pixel is not covered by more see-through layers than planned. `SHOW=1`
+prints the numbers. The view "See-through layers" of the sandbox shows where they come from.
+
+**Flashes.** More than three flashes in a second over a large part of the screen can harm people with epilepsy, and the strongest
+heroes hit fifty times in a second. `lib/flashes.js` counts them close to the rule of WCAG 2.3.1, in fights with typical and with
+the strongest builds, and with all upgrades in one weapon. `effects:calm*` are samples. After a change of anything large or bright,
+or of a weapon, run all of it:
+
+```
+node tests/flashes.js                          every build, place, format and level, about 15 minutes
+node tests/flashes.js strongest day portrait   only these
+node tests/flashes.js --runs 3,5               whole runs that a bot plays. They find what nobody has thought of
+```
+
+What helps: `flash` in `defineEffect()`, mid-tones in place of white, large areas that appear and go over several pictures. It is
+no certified test, and it leaves out the texts above the picture.
+
+Only what is missing in the second picture is counted, see `added()`: put your own function there if you draw something new that is
+large or moves fast. The solid shots of the hero were forgotten once, and thirty large bananas flashed 15 times in a second.
+
+## Graphics settings (`options:*`)
+
+- `options:same-rules-*` plays recorded runs in the other presets and with an option that changes every 3 seconds, with pictures
+  in between. The `*.sim.json` files of the high preset have to come out.
+- `options:each-changes-its-part` has a table: what the renderer is told about each option, and in which of three small scenes
+  the picture changes. A new option or value needs a line there; the test says so.
+- `options:danger-looks-the-same` compares how many pixels each danger mark and shot changes, in every combination of the
+  options. `SHOW=1` prints the numbers of these tests.
+- `options:first-launch` and `options:auto-devices` use made-up devices. Add yours when one chooses badly.
+
+`env.open()` starts as somebody who has chosen High, because the simulated graphics card would get Low; `{ graphics: "medium" }`
+or `{ graphics: null }` (the first launch) are other starts. Automatic resolution is off, `{ auto: true }` switches it on.
+`chooseGraphics(page, "Outlines", "Off")` uses the menu like a player.
 
 ## Sandbox (`sandbox:*`)
 
@@ -100,34 +139,35 @@ node tests/shots.js after/
 diff -rq before after
 ```
 
-`--quality low` takes them in another graphics setting; a filter after the folder limits the scenes. The scenes are those of the
+`--quality low` (or `medium`) takes them in another graphics preset; a filter after the folder limits the scenes. The scenes are those of the
 sandbox (`src/sandbox/scenes.js`); one with `noPicture` is left out here.
 
 ## Benchmark
 
 ```
-node tests/bench.js --compare ../good          this copy of the game against another one, about 2.5 minutes
-node tests/bench.js --out before.json          keep a result, about a minute
+node tests/bench.js --compare ../good          this copy of the game against another one, about 4 minutes
+node tests/bench.js --out before.json          keep a result, about 2 minutes
 node tests/bench.js --compare before.json      against a kept result
 node tests/bench.js --budget --short           fail if a picture takes more than planned
 ```
 
 This is the benchmark of the sandbox (`src/sandbox/benchmark.js`) without a window. `--quality`, `--scenes` and `--pages` limit
-or repeat it. `--budget` looks at draw calls, triangles and uploads.
+or repeat it. `--budget` looks at draw calls, triangles and uploads, for each of the three presets.
 
 - **Counts** (draw calls, all WebGL calls, triangles, bytes) are exact: the same game always gives the same numbers.
 - **Processor times** depend on the moment, too: the same game measured twice differs by 5 to 10%, sometimes by 20%. Nothing else
   may run on the computer. Compared with a folder, both copies are measured in turns, which leaves about 4%, at most 11%. A
   difference is marked from 8% (folder) or 18% (kept result) on, later if the two results are noisy; `~` means no clear
   difference. The last line has the middle change over all scenes, which shows a general slowdown best.
-- An older result may lack a scene or a number. The rest is compared, and the table says what is missing.
+- An older result may lack a scene, a number or a preset. The rest is compared, and the table says what is missing. If a preset has
+  other options now, it is not compared; if only its canvas has another size, just the times are not.
 - **Frame times** are not shown, because the graphics card is simulated by software. For those, run the benchmark in the
   sandbox on a real device, copy the JSON and compare it there.
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `sandbox.test.js`,
-`compare.test.js`, `time.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `version.js`. In the page: `lib/freeze.js`
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `effects.test.js`, `graphics.test.js`,
+`sandbox.test.js`, `compare.test.js`, `time.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
-`lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
+`lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`), `lib/flashes.js` (counts flashes). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
 game that a test may break), `lib/results.js` (the maths of the benchmark).

@@ -14,13 +14,12 @@
 // test time:everything-drawn-is-smooth notices when it is missing.
 const SMOOTH = Object.entries({
   enemies: ["yaw", "bob", "stateTimer"],
-  projectiles: ["spin"],
+  projectiles: ["spin", "age"],
   gems: ["bob"],
   chests: ["bob"],
   hazards: ["r", "life"],
   slashes: ["life"],
   bolts: ["life"],
-  particles: ["rx", "ry", "life"],
   floats: ["life"],
 });
 const SMOOTH_PLAYER = ["yaw", "walkPhase", "squashY"];

@@ -81,6 +81,10 @@ label.sbx-btn { display: inline-flex; align-items: center; }
 .sbx-slider output { text-align: right; font-variant-numeric: tabular-nums; }
 .sbx-field { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .sbx-field span { width: 44px; color: var(--quiet); }
+.sbx-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 12px; margin-top: 10px; }
+.sbx-options .sbx-field { display: block; margin: 0; }
+.sbx-options span { display: block; width: auto; margin-bottom: 3px; }
+.sbx-options select { width: 100%; }
 #sandbox select, #sandbox input[type="number"], #sandbox textarea { flex: 1; min-width: 0; min-height: 34px; padding: 5px 8px; border: 1px solid var(--edge); border-radius: 8px; background: #0b121b; }
 #sandbox textarea { width: 100%; margin: 6px 0; font-family: monospace; }
 @media (pointer: coarse) { #sandbox :is(select, input, textarea) { font-size: 16px; } } /* iPhones zoom into smaller ones */

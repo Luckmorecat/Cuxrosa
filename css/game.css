@@ -727,6 +727,92 @@ canvas#gl-canvas, canvas#fx-canvas {
 .upg-desc { font-size: 12px; color: #e2e8f0; line-height: 1.35; }
 .upg-key { font-size: 10px; color: #94a3b8; margin-top: auto; padding-top: 4px; }
 
+/* Graphics settings: on the right, on upright screens at the bottom. The picture moves into the part that stays free and is
+   neither dark nor blurred, so that every change can be judged. Nothing else is shown meanwhile */
+body { --menu-w: min(430px, 54vw); --menu-h: 58vh; }
+body.graphics-open #screen-graphics { display: block; padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.graphics-open #screen-start, body.graphics-open #screen-pause, body.graphics-open #hud, body.graphics-open #btn-interact,
+body.graphics-open #announce-banner, body.graphics-open #relic-toast { display: none; }
+body.graphics-open #gl-canvas, body.graphics-open #fx-canvas { transform: translateX(calc(var(--menu-w) / -2)); }
+#graphics-panel {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: var(--menu-w);
+  display: flex;
+  flex-direction: column;
+  padding: calc(12px + var(--safe-t)) 0 var(--safe-b);
+  background: #0c121a;
+  border-left: 2px solid rgba(255,255,255,0.22);
+}
+.graphics-head {
+  display: flex;
+  flex-wrap: wrap; /* some players have much larger text */
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(16px + var(--safe-r)) 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.graphics-head .upgrade-heading { margin: 0; }
+.graphics-head .primary-btn { width: auto; min-height: 44px; padding: 8px 22px; font-size: 15px; box-shadow: 0 3px 0 #b45309; }
+#graphics-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 4px calc(16px + var(--safe-r)) 8px 16px;
+}
+.gfx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.10);
+}
+.gfx-row:last-child { border-bottom: 0; }
+.gfx-title { font-size: 14px; font-weight: 800; }
+.gfx-help { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 1.35; color: var(--ink-dim); }
+.gfx-picks { display: flex; flex-wrap: wrap; max-width: 100%; border: 1px solid rgba(255,255,255,0.24); border-radius: 10px; background: rgba(255,255,255,0.08); }
+.gfx-picks label { position: relative; flex: 1; cursor: pointer; touch-action: manipulation; }
+.gfx-picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.gfx-picks span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.gfx-picks label:hover span { background: rgba(255,255,255,0.10); }
+.gfx-picks input:checked + span { background: var(--gold); color: #111827; }
+.gfx-picks input:disabled + span { opacity: 0.4; background: none; }
+#gfx-preset .gfx-title, #gfx-preset .gfx-picks { flex: 1 0 100%; }
+#graphics-tip { margin: 0; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.10); color: #fde68a; }
+@media (pointer: coarse) {
+  .gfx-picks span { min-height: 44px; }
+}
+@media (orientation: portrait) {
+  body.graphics-open #gl-canvas, body.graphics-open #fx-canvas { transform: translateY(calc(var(--menu-h) / -2)); }
+  #graphics-panel {
+    top: auto; left: 0;
+    width: auto; height: var(--menu-h);
+    padding-top: 10px;
+    border: 0;
+    border-top: 2px solid rgba(255,255,255,0.22);
+    border-radius: 16px 16px 0 0;
+  }
+}
+/* For the keyboard: where am I? */
+button:focus-visible, .gfx-picks input:focus-visible + span { outline: 3px solid #7dd3fc; outline-offset: 2px; }
+
 /* End run stats */
 .stats-grid {
   display: grid;
@@ -771,6 +857,7 @@ canvas#gl-canvas, canvas#fx-canvas {
 }
 @media (max-width: 420px) {
   .start-title { font-size: 26px; }
+  .sec-btn { padding: 9px 6px; }
 }
 @media (max-height: 460px) {
   .card-panel { padding: 12px 14px; }
@@ -779,7 +866,17 @@ canvas#gl-canvas, canvas#fx-canvas {
   #minimap { width: 78px; height: 78px; }
   #boss-bar-wrap { top: calc(58px + var(--safe-t)); }
   #upgrade-grid { grid-template-columns: repeat(3, 1fr); }
+  #graphics-panel { padding-top: 8px; }
+  .graphics-head { padding-bottom: 10px; }
 }
 .util-btn svg, .kill-txt svg { display: block; }
 .kill-txt { display: inline-flex; align-items: center; gap: 3px; }
 .util-btn { display: inline-flex; align-items: center; justify-content: center; height: 26px; }
+/* Large enough for a finger in the middle of a fight. The part that can be tapped is larger than what is seen */
+@media (pointer: coarse) {
+  .util-btn { position: relative; height: 36px; min-width: 40px; }
+  .util-btn::after { content: ""; position: absolute; inset: -4px -2px -6px; }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  #boss-bar-wrap { top: calc(161px + var(--safe-t)); } /* below the buttons */
+}

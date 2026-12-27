@@ -15,16 +15,12 @@ const Sandbox = {};
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  /* Two random streams: one for the rules, one for what is only visual. Drawing more or fewer particles must not change what
-     the foes do. tests/lib/freeze.js has the same for the tests, it has to be there before the game. Change both together. */
-  let rules, visuals, visual = 0;
-  Sandbox.seed = (n) => { rules = mulberry32(n); visuals = mulberry32(n ^ 0x5bd1e995); };
+  /* Chance for the rules. What is only visual has its own, fxRandom(): more or fewer sparks must not change what the foes do.
+     tests/lib/freeze.js has the same for the tests, it has to be there before the game. Change both together. */
+  let rules;
+  Sandbox.seed = (n) => { rules = mulberry32(n); };
   Sandbox.seed(1);
-  Math.random = () => visual ? visuals() : rules();
-  Sandbox.asVisual = (fn) => function (...args) {
-    visual++;
-    try { return fn.apply(this, args); } finally { visual--; }
-  };
+  Math.random = () => rules();
 
   // The clock that the game reads. It only moves when the sandbox moves it; realNow() is the true time.
   Sandbox.realNow = performance.now.bind(performance);

@@ -135,7 +135,7 @@
     const qualities = o.qualities && o.qualities.length ? o.qualities : Sandbox.probe.qualities();
     const scenes = BENCH_SCENES.filter((s) => !o.scenes || !o.scenes.length || o.scenes.includes(s.id));
     const load = o.load || 1, next = o.free ? nextTurn : nextPicture;
-    const before = { ...Sandbox.options }, quality = Sandbox.probe.quality(), { muted } = sfx;
+    const before = { ...Sandbox.options }, { muted } = sfx;
     const cells = qualities.flatMap((q) => scenes.map((entry) => ({ q, entry, visits: [] })));
     const total = cells.length * length.rounds;
     const progress = (done, text) => { if (o.onProgress) o.onProgress(done, total, text, [...disturbed]); };
@@ -170,6 +170,7 @@
         format: Sandbox.FORMAT, v: Sandbox.VERSION, date: new Date().toISOString(), game: GAME_VERSION.replace("?v=", ""),
         length: o.length || "full", load, pace: o.free ? "free" : "display", disturbed: [...disturbed],
         foes: Object.keys(FOE_DEFS), // the scenes show all of them
+        presets: Object.fromEntries(qualities.map((q) => [q, Sandbox.probe.presetValues(q)])), // a later version may change what they are
         device: {
           gpu: Sandbox.probe.gpuName(), software: Sandbox.probe.isSoftware(), browser: navigator.userAgent,
           cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0,
@@ -192,7 +193,7 @@
       disturbed = null;
       for (const [where, event, listener] of watched) where.removeEventListener(event, listener, true);
       Sandbox.busy = null; wake = null;
-      Sandbox.probe.setQuality(quality);
+      Sandbox.probe.setGraphics(before);
       Sandbox.stage(before);
       sfx.muted = muted;
     }

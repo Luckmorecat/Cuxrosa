@@ -251,17 +251,14 @@ const AS_IT_IS = [1, 1, 1], DARK = [0, 0, 0];
    tint: 0 to 2 per colour, 1 = as it is. flash: how white it is. glow: light of its own, lineGlow: how much the outline takes of
    it. state: from stateOfFoe() or stateOfHero(), without it the model stands still. */
 function drawModel(rig, lines, tint = AS_IT_IS, flash = 0, glow = DARK, lineGlow = 0, state = null) {
-  if (!modelInSight(rig)) return;
-  const { parts } = rig, pass = engine.distanceTo(target.x, target.y + rig.middle, target.z) < lines ? LINED : PLAIN;
+  if (modelInSight(rig)) putParts(rig, engine.distanceTo(target.x, target.y + rig.middle, target.z) < lines ? LINED : PLAIN, tint, flash, glow, lineGlow, state);
+}
+// The same for what can hit the hero: an outline at any distance, and no effect covers it
+function drawWarning(rig, tint, glow, lineGlow) { if (modelInSight(rig)) putParts(rig, WARNING, tint, 0, glow, lineGlow, null); }
+function putParts(rig, pass, tint, flash, glow, lineGlow, state) {
+  const { parts } = rig;
   const color = packBytes(tint[0] / 2, tint[1] / 2, tint[2] / 2, flash), shine = packBytes(glow[0], glow[1], glow[2], lineGlow);
   runPose(rig, state);
   arrange(rig);
   for (let i = 0; i < parts.length; i++) if (!parts[i].hidden) engine.put(parts[i].mesh, pass, parts[i].drawn, color, shine);
-}
-// See-through, drawn after everything solid. adds: how much it only adds light. dense: 1 at its edge, 0 in the middle, 0.5 everywhere
-function drawGlow(rig, tint, opacity, adds, dense) {
-  if (!modelInSight(rig)) return;
-  const { parts } = rig, color = packBytes(tint[0] / 2, tint[1] / 2, tint[2] / 2, opacity), mode = packBytes(adds, dense, 0, 0);
-  arrange(rig);
-  for (let i = 0; i < parts.length; i++) engine.put(parts[i].mesh, GLOWING, parts[i].drawn, color, mode);
 }

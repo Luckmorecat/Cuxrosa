@@ -7,6 +7,7 @@
      title, group   for the list in the sandbox; without a title it is only there for shots.js
      stage(o)       arranges the state. o: choices of the user, see `options`
      options        which choices the scene understands: foes, mix, phase, shield, show
+     stations       for `show`: { id: title }
      live(t)        called before every tick, t: seconds since the start. Keeps effects going that would end
      focus          { x, y, z } that the camera of the sandbox turns around. Without it, and while playing, that is the hero
      room           { half, height }: how much should be in the picture. Moves the camera of the sandbox away on a narrow screen
@@ -83,9 +84,9 @@ function makeScenes(begin) {
   // Something that a foe shoots. It does no harm
   const shot = (kind, x, z, o) => G.projectiles.push({ kind, fromPlayer: false, ...at(x, z), vx: 0, vy: 0, vz: 0, dmg: 0, ...o });
 
-  /* ---------- Effects gallery ----------
+  /* ---------- Effects galleries ----------
      Stations on a grid, each repeats one effect or shows one thing. `every`: seconds between two plays. `big`: stands behind
-     the grid, because it needs more room. */
+     the grid, because it needs more room. `half`, `height`: what it needs when it is shown alone. */
   const GAP = 8;
   const STATIONS = {
     lane: {
@@ -94,31 +95,29 @@ function makeScenes(begin) {
     },
     shockwave: { title: "Shockwave", every: 1.5, play: (x, z) => hazard("shockwave", x, z, { r: 0.6, maxR: 4.4, speed: 3.4, life: 1.6 }) },
     meteor: { title: "Meteor", every: 1.4, play: (x, z) => hazard("meteor", x, z, { r: 3.6, life: 1.25, maxLife: 1.25 }) },
-    blast: { title: "Blast", every: 0.8, play: (x, z) => hazard("blast", x, z, { r: 3.6, life: 0.22, maxLife: 0.22 }) },
+    blast: {
+      title: "Fireball hits", every: 1.2, play(x, z) {
+        hazard("blast", x, z, { r: 3.6, life: 0.22, maxLife: 0.22 });
+        playEffect("explosion", x, ground(x, z) + 1.3, z, { size: 3.6 });
+      },
+    },
     firepatch: {
       title: "Burning patch", every: 1.6,
       play: (x, z) => hazard("firepatch", x, z, { r: 2, life: 1.4, maxLife: 1.4, tick: 9 }),
     },
     arrow: { title: "Arrow", every: 0.6, play: (x, z) => shot("arrow", x - 4, z, { vx: 14, life: 0.55, r: 0.5 }) },
     ember: { title: "Ember", every: 0.7, play: (x, z) => shot("ember", x - 4, z, { vx: 12, life: 0.65, r: 0.65 }) },
-    burst: {
-      title: "Foe defeated", every: 1.1,
-      play: (x, z) => spawnParticles(x, ground(x, z) + 1, z, Object.values(FOE_DEFS)[0].color, 5, 9, 0.55, 0.26),
-    },
-    shatter: {
-      title: "Shield breaks", every: 1.5,
-      play: (x, z) => spawnParticles(x, ground(x, z) + 3, z, [0.22, 0.74, 0.97], 22, 18, 0.65, 0.42),
-    },
     shrine: { title: "Shrine", place: (x, z) => G.shrines.push({ ...at(x, z), progress: 0, used: false, r: 3.6 }) },
     altar: { title: "Altar", place: (x, z) => G.altars.push({ ...at(x, z), progress: 0, done: false, r: 3 }) },
     chest: { title: "Golden chest", place: (x, z) => G.chests.push({ ...at(x, z), free: true, opened: false, ry: 0, bob: 0 }) },
     elite: { title: "Elite crown", place: (x, z) => foe(Object.keys(FOE_DEFS)[0], x, z, true) },
     shield: {
-      title: "Shield dome", place(x, z) {
+      title: "Shield dome", height: 9, every: 1.6, play: (x, z) => hitShield({ x, z }, x + Math.sin(G.elapsed * 1.3), z + Math.cos(G.elapsed * 1.3)), place(x, z) {
         const { x: px, z: pz } = P(); // summoning it moves the player into its arena
         boss(summonMainBoss, x, z).shielded = true;
         G.mainBossSummoned = false; // daylight
         put(P(), px, pz);
+        raiseShield();
       },
     },
     pickups: {
@@ -130,25 +129,37 @@ function makeScenes(begin) {
       },
     },
     // The portal belongs to the map. A copy of the map lasts until the next scene
-    portal: { title: "Boss portal", big: true, place: (x, z) => useMap({ ...MAP, portal: { ...MAP.portal, x, z } }) },
+    portal: { title: "Boss portal", big: true, half: 8, height: 15, place: (x, z) => useMap({ ...MAP, portal: { ...MAP.portal, x, z } }) },
   };
+  // One station for everything that playEffect() can start: [size, metres above the ground], if not 1 and 0.1
+  const AS_IN_THE_GAME = {
+    hit: [1, 1.2], crit: [1, 1.2], explosion: [3.6, 1.3], zap: [3], impact: [3.6], poof: [1, 0.7], downfall: [2.4, 2.4], blessing: [3.4],
+    treasure: [1, 1], shatter: [2.4, 2.6], nuke: [3.6], burst: [1, 1], airJump: [1, 1.2],
+  };
+  const SHORT = Object.fromEntries(Object.values(EFFECTS).filter((effect) => !effect.lasts).map(({ id, rows }) => {
+    const words = id.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase()), [size, high = 0.1] = AS_IN_THE_GAME[id] || [1];
+    return [id, {
+      title: words[0].toUpperCase() + words.slice(1), every: Math.max(...rows.map((row) => row.wait + row.life)) + 0.6,
+      play: (x, z) => playEffect(id, x, ground(x, z) + high, z, { size, toX: 1, count: 12, color: toRgb(Object.values(FOE_DEFS)[0].color) }),
+    }];
+  }));
   const DUMMIES = [[-3.6, 3.4], [0, 5], [3.6, 3.4]];
   // The hero and his targets stand in front, everything else in rows behind them.
-  function gallery(show) {
+  function gallery(stations, show, withWeapons) {
     empty(1, { map: "studio" }); // flat ground
-    const only = STATIONS[show] ? show : show === "weapons" || WEAPONS[show] ? "weapons" : "";
-    const columns = window.innerWidth < window.innerHeight ? 3 : 5, ids = Object.keys(STATIONS).filter((id) => !STATIONS[id].big);
-    const behind = Math.ceil(ids.length / columns), rows = behind + 1.5, spots = {}; // 1.5: for the big ones
-    if (!only || only === "weapons") {
+    const single = STATIONS[show] || SHORT[show], only = single ? show : show === "weapons" || WEAPONS[show] ? "weapons" : "";
+    const columns = window.innerWidth < window.innerHeight ? 3 : 5, ids = Object.keys(stations).filter((id) => !stations[id].big), big = Object.keys(stations).length - ids.length;
+    const behind = Math.ceil(ids.length / columns), rows = behind + big * 1.5, spots = {};
+    if (only === "weapons" || withWeapons && !only) {
       spots.weapons = { title: "", x: 0, z: 0 };
       for (const [x, z] of DUMMIES) foe(Object.keys(FOE_DEFS)[0], x, z, false, Math.PI);
     } else put(P(), 0, 50); // behind the camera, but not too far: foes that are more than 64 away move next to him
-    if (STATIONS[only]) spots[only] = { ...STATIONS[only], x: 0, z: 0 };
+    if (single) spots[only] = { ...single, x: 0, z: 0 };
     if (!only) {
       ids.forEach((id, i) => {
-        spots[id] = { ...STATIONS[id], x: (i % columns - (columns - 1) / 2) * GAP, z: -GAP * (1.2 + Math.floor(i / columns)) };
+        spots[id] = { ...stations[id], x: (i % columns - (columns - 1) / 2) * GAP, z: -GAP * (1.2 + Math.floor(i / columns)) };
       });
-      for (const id in STATIONS) if (STATIONS[id].big) spots[id] = { ...STATIONS[id], x: 0, z: -GAP * (1.7 + behind) };
+      for (const id in stations) if (stations[id].big) spots[id] = { ...stations[id], x: 0, z: -GAP * (1.7 + behind) };
     }
     for (const s of Object.values(spots)) if (s.place) s.place(s.x, s.z);
     P().yaw = 0;
@@ -156,10 +167,11 @@ function makeScenes(begin) {
     if (!only) {
       return { spots, focus: { x: 0, y: 0, z: -GAP * rows / 2 }, room: { half: columns * GAP / 2, height: (rows + 1) * GAP * 0.86 } };
     }
-    const [half, height] = { shield: [6.5, 9], portal: [8, 15] }[only] || [6.5, 6];
+    const { half = 6.5, height = 6 } = single || {};
     return { spots, focus: { x: 0, y: height > 6 ? height * 0.4 : 1.5, z: 0 }, room: { half, height } };
   }
 
+  const titles = (stations) => Object.fromEntries(Object.entries(stations).map(([id, s]) => [id, s.title]));
   const SCENES = {
     /* ---------- Models ---------- */
     "lineup": {
@@ -214,8 +226,8 @@ function makeScenes(begin) {
 
     /* ---------- Effects ---------- */
     "effects": {
-      title: "Effects gallery", group: "Effects", noPicture: true, options: ["show"], freeze: true, spots: {},
-      stage({ show } = {}) { Object.assign(this, gallery(show), { played: {}, only: WEAPONS[show] ? show : "" }); },
+      title: "Effects gallery", group: "Effects", noPicture: true, options: ["show"], freeze: true, spots: {}, stations: titles(STATIONS), weapons: true,
+      stage({ show } = {}) { Object.assign(this, gallery(STATIONS, show, true), { played: {}, only: WEAPONS[show] ? show : "" }); },
       live(t) {
         for (const id in this.spots) {
           const s = this.spots[id];
@@ -231,6 +243,11 @@ function makeScenes(begin) {
         G.weapons[id].cdTimer = 0.3;
         this.spots.weapons.title = WEAPONS[id].name;
       },
+    },
+    "effects-short": {
+      title: "Short effects", group: "Effects", noPicture: true, options: ["show"], freeze: true, spots: {}, stations: titles(SHORT),
+      stage({ show } = {}) { Object.assign(this, gallery(SHORT, show, false), { played: {}, only: WEAPONS[show] ? show : "" }); },
+      live(t) { SCENES.effects.live.call(this, t); },
     },
     "effects-heavy": {
       title: "Everything at once", group: "Effects", noPicture: true, options: ["foes", "mix"], hud: true, steps: 20,
@@ -270,11 +287,11 @@ function makeScenes(begin) {
         });
         G.hazards.push({ kind: "blast", x: 11, y: ground(11, -8) + 0.2, z: -8, r: 4.2, life: 0.22, maxLife: 0.22 });
         G.hazards.push({ kind: "firepatch", x: -6, y: ground(-6, 3) + 0.08, z: 3, r: 2, life: 1.1, maxLife: 1.4, tick: 1 });
-        spawnParticles(-9, y + 1, -4, [0.99, 0.92, 0.35], 12, 8, 0.4, 0.25);
-        spawnParticles(11, y + 1, -8, [0.98, 0.52, 0.12], 16, 10, 0.4, 0.3);
+        G.bolts.forEach((b) => playEffect("zap", b.x, b.y, b.z, { size: 3 }));
+        playEffect("explosion", 11, y + 1.3, -8, { size: 4.2 });
         camera(19, 0.5);
       },
-      steps: 5, // let the particles spread
+      steps: 5, // let the sparks spread
     },
     "effects-foes": {
       title: "Effects of foes", group: "Snapshots", still: true,
@@ -395,6 +412,7 @@ function makeScenes(begin) {
         bossArena(7, 9, 13);
         weapon("firestaff"); weapon("aura");
         __GAME__.damageBossToPhase(2);
+        passEffects(1); // the shield is up by now
         G.altars[0].progress = 0.6;
         camera(24, 0.23);
       },
@@ -432,6 +450,5 @@ function makeScenes(begin) {
   };
   // The order of the lists in the sandbox
   makeScenes.GROUPS = ["Play", "Fights", "Characters", "Effects", "World", "Snapshots"];
-  SCENES.effects.stations = Object.fromEntries(Object.entries(STATIONS).map(([id, s]) => [id, s.title]));
   return SCENES;
 }

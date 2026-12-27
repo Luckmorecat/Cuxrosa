@@ -15,7 +15,7 @@ function updateShrines(s, dt) {
         sh.used = true;
         sh.progress = 1;
         sfx.shrine();
-        spawnParticles(sh.x, sh.y + 2.5, sh.z, [0.2, 0.9, 0.6], 16, 10, 0.6, 0.3);
+        playEffect("blessing", sh.x, sh.y, sh.z, { color: COLORS.zone, size: sh.r });
         openUpgradeModal("shrine");
         return true;
       }
@@ -40,7 +40,7 @@ function updateAltars(s, dt) {
         a.done = true;
         a.progress = 1;
         sfx.shrine();
-        spawnParticles(a.x, a.y + 3, a.z, [0.22, 0.74, 0.97], 14, 12, 0.55, 0.32);
+        playEffect("blessing", a.x, a.y, a.z, { color: COLORS.altar, size: a.r });
       }
     }
   }

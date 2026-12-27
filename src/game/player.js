@@ -34,6 +34,7 @@ function movePlayer(s, dt) {
     p.slideDx = dx / dl;
     p.slideDz = dz / dl;
     sfx.slide();
+    playEffect("dust", p.x, p.y, p.z);
   }
 
   const groundY = terrainHeight(p.x, p.z);
@@ -52,7 +53,7 @@ function movePlayer(s, dt) {
     const downhillKeep = p.grounded && slopeSteep > 0.22 && (nrm[0]*p.slideDx + nrm[2]*p.slideDz) > 0.14;
     if (s.stats.slideFire && Math.random() < dt * 14) {
       s.slideFireTimer -= dt;
-      s.hazards.push({ kind: "firepatch", x: p.x, y: groundY + 0.08, z: p.z, r: 2.0, life: 1.4, maxLife: 1.4, tick: 0.25 });
+      addHazard({ kind: "firepatch", x: p.x, y: groundY + 0.08, z: p.z, r: 2.0, life: 1.4, maxLife: 1.4, tick: 0.25 });
     }
     if (p.slideTime <= 0 && !(wantSlide && downhillKeep)) p.sliding = false;
   } else {
@@ -80,7 +81,7 @@ function movePlayer(s, dt) {
       p.grounded = false;
       p.coyote = 0;
       if (firstJump) p.jumpsLeft = Math.max(0, s.stats.maxJumps - 1);
-      else { p.jumpsLeft--; spawnParticles(p.x, p.y + 0.1, p.z, [0.95, 0.97, 1], 5, 5, 0.3, 0.2); }
+      else { p.jumpsLeft--; playEffect("airJump", p.x, p.y + 0.1, p.z); }
       p.sliding = false;
       p.squashY = 1.24;
       inputState.jumpQueue = 0;
@@ -126,7 +127,7 @@ function movePlayer(s, dt) {
   // Grounding
   const newGY = terrainHeight(p.x, p.z);
   if (p.y <= newGY) {
-    if (!p.grounded && p.vy < -10) p.squashY = 0.78;
+    if (!p.grounded && p.vy < -10) { p.squashY = 0.78; playEffect("dust", p.x, newGY, p.z); }
     p.y = newGY;
     p.vy = 0;
     p.grounded = true;

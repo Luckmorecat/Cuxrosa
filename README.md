@@ -28,7 +28,8 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **Slope Sliding & Multi-Jump**: Downhill acceleration, bunny-hop momentum preservation, and airborne damage bonuses.
   - **Power-Ups & Final Swarm**: Magnet, Overcharge (2× attack speed), Mega Nuke, Roast Meat, and the endless Final Swarm when the 5:00 timer hits `0:00`.
   - **Cartoon Look**: Bands of light, dark outlines, soft shadows, stylised ground and clouds in pure WebGL. Light and colours change with the final swarm and the boss fight.
-  - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 50 draw calls. The `HI`/`LO` graphics toggle adjusts resolution, smooth edges, fine details and the outlines and shadows of scenery; how far you see, foes and everything that warns of danger are the same in both. Procedural Web Audio SFX and a camera-aligned circular minimap.
+  - **Low-End Friendly**: Low-poly models and instanced drawing: a crowd of 100 foes takes about 50 draw calls. Procedural Web Audio SFX and a camera-aligned circular minimap.
+  - **Graphics Settings**: Low, Medium and High, or your own mix of resolution, smooth edges, shading, outlines, shadows and effects, with the running game next to the menu. The first choice fits the device, and the resolution drops by itself while the game stutters. How far you see, foes and everything that warns of danger are the same in every setting.
   - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
   - **Considerate**: Remembers graphics, sound and camera mode in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
 
@@ -37,6 +38,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 - **Mobile / Touch**:
   - Left floating / smart-anchor virtual joystick: Move (camera-relative; anchors near the resting ring or follows your thumb)
   - `AUTO` / `FREE` camera button (top right): Toggle steering-follow camera (**AUTO** by default on touch devices) vs. manual camera orbit
+  - `LOW` / `MED` / `HIGH` button next to it: The graphics presets, and `OWN` for your own mix. All options: `Graphics` on the start and the pause screen
   - `JUMP`: Multi-jump (pips show remaining jumps)
   - `SLIDE`: Dash / slope-slide downhill
   - Drag open right side: Orbit camera manually
@@ -54,24 +56,28 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 `sandbox.html` opens the game with a panel for trying things out. Open the file, or, on a phone and once it is published,
 [https://luckmorecat.github.io/Cuxrosa/sandbox.html](https://luckmorecat.github.io/Cuxrosa/sandbox.html).
 
-- **Scenes**: crowds of 0 to 200 foes, every phase of the boss fight, the final swarm, a gallery of all effects, the map.
+- **Scenes**: crowds of 0 to 200 foes, every phase of the boss fight, the final swarm, two galleries with all effects, the map.
+  **View** shows basic, rich and max effects beside each other, or how many see-through layers lie on top of each other.
 - **Models**: every hero, foe, boss, prop and pickup on a turntable, in its poses, as a whole or part by part, with its size
   and triangles.
 - **Run**: pause, single steps, slow motion, foes that stand still, a hero who cannot be hurt, any foe or boss on demand,
   another hero, map or seed, and a jump to any moment of a run.
-- **Stats**: frame times, processor time, draw calls, triangles, everything that is alive.
-- **Benchmark**: the same seven scenes in every graphics setting, several times, in about a minute (or 25 seconds). It compares
+- **Stats**: frame times, processor time, draw calls, triangles, everything that is alive, and every single graphics option.
+- **Benchmark**: the same seven scenes in every graphics preset, several times, in about 75 seconds (or 30). It compares
   the result with an earlier one and marks what is clearly better or worse. Times are marked only when both runs had the same
   conditions: device, window, display, length, and nobody touched or turned the device or left the page. Draw calls and
-  triangles are exact and can be compared between devices, too, if the window has the same size.
+  triangles are exact and can be compared between devices, too, if the window has the same size. A preset that has other
+  settings now than in the earlier result is left out, and the text says what is different.
 
-New heroes, foes, bosses, maps, props and weapons appear in it by themselves. On a phone, close the panel with ✕; the little
+New heroes, foes, bosses, maps, props, weapons and effects appear in it by themselves. On a phone, close the panel with ✕; the little
 button with the pictures per second brings it back. The address always describes what is on screen, so it can be copied,
 reloaded and sent:
 
 ```
 sandbox.html?scene=crowd&foes=60&quality=high      sandbox.html?model=goblin&pose=windup&elite=1
-sandbox.html?scene=boss&phase=2&shield=1&ui=0      sandbox.html?bench=short
+sandbox.html?scene=boss&phase=2&shield=1&ui=0      sandbox.html?scene=effects&show=firestaff&view=levels
+sandbox.html?scene=final-swarm&view=layers         sandbox.html?bench=short
+sandbox.html?scene=boss-swarm&quality=low&shade=full&outline=off
 ```
 
 All options are listed at the top of `src/sandbox/main.js`. `node tests/bench.js` runs the benchmark from the command line.
@@ -82,10 +88,10 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 
 | folder | holds |
 |---|---|
-| `src/content` | heroes, foes, bosses, maps, props, weapons, upgrades, models |
+| `src/content` | heroes, foes, bosses, maps, props, weapons, shots, hazards, effects, upgrades, models |
 | `src/game` | rules: state, stats, combat, spawning, the step of 1/60 s |
-| `src/render`, `src/audio` | WebGL engine and shaders, models, ground, light, marks on the ground, effects, motion between two steps, 2D overlay, minimap, sounds |
-| `src/ui` | HUD, screens, settings, input, what interrupts a run |
+| `src/render`, `src/audio` | WebGL engine and shaders, graphics options and presets (`looks.js`), automatic resolution, models, ground, light, marks on the ground, effects, motion between two steps, 2D overlay, minimap, sounds |
+| `src/ui` | HUD, screens, settings and their menu, input, what interrupts a run |
 | `src/core` | maths, the clock, checks of the content definitions |
 | `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
 
@@ -98,6 +104,12 @@ screen and in the console with file, id and field.
 A model is a function that adds a few boxes and balls; outline, shading and a swaying walk come by themselves. For legs that
 walk and arms that swing it can have parts and a function that moves them, see "Models" in `src/game/definitions.js` and
 `src/content/foes/goblin.js`. A map brings its own ground, light, sky and fog.
+
+An effect is a list of rows, one for each flame, ring or handful of sparks, with a level from which it is there: 0 always, 1 Rich,
+2 Max. Large and bright ones say `flash`: more than three flashes in a second can harm people, so they share a brake. Shots and hazards are one definition each, with their rule and their look. A foe can shoot in a colour of its own,
+and a weapon with new shots and effects fits into one file: see the examples at "Effects" and "Shots" in
+`src/game/definitions.js`. What hurts the hero looks the same at every level, and red, orange and yellow on the ground always mean
+danger.
 
 A new foe or boss appears once a map lists it. `__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with
 other content than the default.

@@ -32,8 +32,6 @@ defineModel("bossPortal", (mb) => {
   mb.addBox( 0.42, 8.65, 1.08, 0.36, 0.32, 0.1, "#ef4444");
   mb.addPyramid(-1.35, 9.2, 0.2, 0.32, 1.5, 4, "#94a3b8", 0, 0, 0.85);
   mb.addPyramid( 1.35, 9.2, 0.2, 0.32, 1.5, 4, "#94a3b8", 0, 0, -0.85);
-  // Swirling core slab
-  mb.addBox(0, 3.6, 0, 4.7, 5.5, 0.36, "#dc2626");
 });
 
 defineModel("altar", (mb) => {

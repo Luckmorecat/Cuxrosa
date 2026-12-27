@@ -37,7 +37,7 @@ async function open(env, options = frozen) {
   });
   return game;
 }
-const QUALITIES = ["high", "low"], SCENES = ["crowd", "boss-swarm", "effects-heavy", "effects-foes", "valley", "slope", "pickups"];
+const QUALITIES = ["high", "medium", "low"], SCENES = ["crowd", "boss-swarm", "effects-heavy", "effects-foes", "valley", "slope", "pickups"];
 
 module.exports = [
   {
@@ -225,9 +225,15 @@ module.exports = [
             for (const [name, change] of Object.entries({ "winding up, light": { state: "windup" }, "winding up, red": { state: "windup", stateTimer: 0.55 }, elite: { elite: true }, slowed: { slowTimer: 1 } })) list.push([`${q}: ${id}, ${name}`, around(before, picture(change), ...at)]);
             // The bar of an elite begins above its crown
             list.push([`${q}: ${id}, bar and crown`, ABOVE_CROWN > CROWN_AT + 0.06 + models.crown.max[1] ? 1 : 0]);
-            // White, all over
+            // Lighter, but not white: a hundred foes that are hit together must not be a flash. Its outline shows the hit
             const hit = picture({ flash: 0.12 }), c = projectToScreen(at[0], at[1], at[2], engine.vp, w, h), k = ((h - 1 - Math.round(c.y)) * w + Math.round(c.x)) * 4;
-            list.push([`${q}: ${id}, hit`, around(before, hit, ...at)], [`${q}: ${id}, white when hit`, light(hit, k) > 540 && light(hit, k) > light(before, k) ? 1 : 0]);
+            list.push([`${q}: ${id}, hit`, around(before, hit, ...at)], [`${q}: ${id}, lighter when hit`, light(hit, k) > light(before, k) + 20 && light(hit, k) < light(before, k) + 0.3 * 765 ? 1 : 0]);
+            // Elites and slowed foes show a hit, too, though they have a line of their own
+            for (const [name, look] of Object.entries({ elite: { elite: true }, "slowed foe": { slowTimer: 1 } })) {
+              const own = picture(look);
+              hitsSeen.set(e, fxTime); bodiesAt = -9; // between the moments in which bodies get lighter: only its outline can show it
+              list.push([`${q}: ${id}, ${name} is hit`, around(own, picture({ ...look, flash: 0.12 }), ...at)]);
+            }
           }
           // Shots, high above their shadow
           G.enemies = [];
@@ -246,7 +252,8 @@ module.exports = [
         return list;
       }, QUALITIES);
       if (process.env.SHOW) console.log(out.join("\n"));
-      for (const [what, share] of out) assert(share > 0.12, `${what}: only ${(share * 100).toFixed(1)}% of the picture there show it`);
+      // A slowed foe is blue and gets a light blue outline: less to see than with all others, but without it there is nothing at all
+      for (const [what, share] of out) assert(share > (what.endsWith("slowed foe is hit") ? 0.08 : 0.12), `${what}: only ${(share * 100).toFixed(1)}% of the picture there show it`);
     },
   },
   {
@@ -363,11 +370,11 @@ module.exports = [
         result.flames = [0, 1, 2].map((k) => k ? Math.max(...flames.map((f) => f[k])) : flames.reduce((sum, f) => sum + f[0], 0) / flames.length);
         summonMainBoss();
         G.enemies = [];
-        // The hero is stopped just before the bright line, which is 0.14 of the way from the inside of the ring to its outside
+        // The hero is stopped just before the bright line, which is 0.175 of the way from the inside of the ring to its outside
         G.altars = [];
         const [ring] = marks(MARK.border);
         stand(PORTAL_X, PORTAL_Z + 60);
-        result.border = ring.inside + 0.14 * (ring.outside - ring.inside) - Math.hypot(G.player.x - ring.x, G.player.z - ring.z);
+        result.border = ring.inside + 0.175 * (ring.outside - ring.inside) - Math.hypot(G.player.x - ring.x, G.player.z - ring.z);
         return result;
       });
       for (const zone of ["shrine", "portal", "altar"]) assert.deepEqual(out[zone], [true, false], `${zone}: works 5 cm inside and outside of its edge`);
@@ -443,8 +450,9 @@ module.exports = [
             const s = projectToScreen(x, groundAt(x, z), z, engine.vp, 640, 360), k = ((359 - Math.round(s.y)) * 640 + Math.round(s.x)) * 4;
             if (Math.hypot(x - PORTAL_X, z - PORTAL_Z) > 12) ground.push([px[k], px[k + 1], px[k + 2]]);
           }
-          // A foe walks away: its outline has to be nearly gone before it ends
-          const lines = [];
+          // A foe walks away: its outline has to be nearly gone before it ends. The hero has one, too, and would be counted
+          const lines = [], hero = putHero;
+          putHero = () => {};
           for (let d = 18; d < 50; d += 0.25) { // plus 16 to the camera
             G.enemies = [];
             spawnFoe("golem", 0, 40 - d);
@@ -457,6 +465,7 @@ module.exports = [
             for (let i = 0; i < on.length; i++) ink += Math.abs(on[i] - off[i]);
             lines.push([d + 16, ink]);
           }
+          putHero = hero;
           // But one that says something is there at any distance
           const says = { elite: { elite: true }, "wind-up": { state: "windup", windupTime: 0.7, stateTimer: 0.7 }, last: { state: "windup", windupTime: 0.7, stateTimer: 0.45 } }, far = {};
           for (const [name, change] of Object.entries(says)) {
@@ -474,14 +483,16 @@ module.exports = [
         }
         return { result, fog: MAP.fog };
       }, QUALITIES);
-      const { high, low } = out.result, fog = [out.fog[0], Math.fround(1 / (out.fog[1] - out.fog[0]))];
-      for (const list of [high.fog, low.fog]) { assert(list.length >= 4); for (const f of list) assert.deepEqual(f, fog); }
-      assert(high.ground.length > 40);
-      high.ground.forEach((c, i) => assert(c.every((v, k) => Math.abs(v - low.ground[i][k]) <= 2), `the ground far away: ${c} and ${low.ground[i]}`));
-      assert(Math.abs(high.last - low.last) < 0.3 && high.last > 45, `outlines end at ${high.last} and ${low.last} m`);
-      if (process.env.SHOW) console.log(high.far, low.far);
-      for (const { far } of [high, low]) for (const what in far) assert(far[what] > 20, `the outline of a foe far away, ${what}: ${far[what]} pixels`);
-      for (const { near, end } of [high, low]) assert(end < near * 0.1, `an outline still has ${(end / near * 100).toFixed(0)}% of its strength 3 m before it ends`);
+      const { high } = out.result, fog = [out.fog[0], Math.fround(1 / (out.fog[1] - out.fog[0]))];
+      assert(high.ground.length > 40 && high.last > 45);
+      for (const [q, seen] of Object.entries(out.result)) {
+        if (process.env.SHOW) console.log(q, seen.far, seen.near, seen.end, seen.last);
+        assert(seen.fog.length >= 4); for (const f of seen.fog) assert.deepEqual(f, fog, q);
+        high.ground.forEach((c, i) => assert(c.every((v, k) => Math.abs(v - seen.ground[i][k]) <= 2), `the ground far away: ${c} and ${seen.ground[i]} (${q})`));
+        assert(Math.abs(high.last - seen.last) < 0.3, `outlines end at ${high.last} and ${seen.last} m (${q})`);
+        for (const what in seen.far) assert(seen.far[what] > 20, `the outline of a foe far away, ${what}: ${seen.far[what]} pixels (${q})`);
+        assert(seen.near > 0 && seen.end < seen.near * 0.1, `an outline still has ${(seen.end / seen.near * 100).toFixed(0)}% of its strength 3 m before it ends (${q})`);
+      }
     },
   },
   {
@@ -848,9 +859,9 @@ module.exports = [
         assert(edge > (where.includes("/flat/") ? 15 : 35), `${where}: 5% of its edge have a contrast of only ${edge.toFixed(1)}`);
       }
       // The same size in every setting
-      for (const a of out.filter((x) => x.where.startsWith("high/"))) {
-        const b = out.find((x) => x.where === a.where.replace("high", "low"));
-        assert(Math.abs(a.covered / b.covered - 1) < 0.04, `${a.where}: covers ${a.covered} pixels, with low graphics ${b.covered}`);
+      for (const a of out.filter((x) => x.where.startsWith("high/"))) for (const q of QUALITIES) {
+        const b = out.find((x) => x.where === a.where.replace("high", q));
+        assert(Math.abs(a.covered / b.covered - 1) < 0.04, `${a.where}: covers ${a.covered} pixels, with ${q} graphics ${b.covered}`);
       }
     },
   },
@@ -940,7 +951,7 @@ module.exports = [
       const out = await page.evaluate(() => {
         stage("crowd");
         const canvas = engine.canvas, { gl } = engine, { getContext } = HTMLCanvasElement.prototype, seen = {};
-        const state = () => [engine.canvas === canvas, document.getElementById("gl-canvas") === engine.canvas, glCanvas === engine.canvas, gl.isContextLost(), colours(shot()) > 150, engine.look === LOOKS[engine.quality]];
+        const state = () => [engine.canvas === canvas, document.getElementById("gl-canvas") === engine.canvas, glCanvas === engine.canvas, gl.isContextLost(), colours(shot()) > 150, engine.look.lines.thing > 0 === (engine.quality === "high")];
         const high = engine.drawCalls = (shot(), engine.drawCalls);
         HTMLCanvasElement.prototype.getContext = function (type, ...more) { return /webgl/.test(type) ? null : getContext.call(this, type, ...more); };
         __GAME__.setQuality("low");
@@ -1051,8 +1062,9 @@ module.exports = [
         const px = shot();
         return [engine.stats.instances, colours(px) > 150, (shot(), engine.stats.instances)];
       });
-      assert.deepEqual(out, [2048, true, 2048]);
+      assert.deepEqual(out, [1920, true, 1920], "128 of 2048 places are for what hurts the hero, see effects:too-much-at-once");
       assert.equal(warnings.length, 1);
     },
   },
 ];
+module.exports.open = open; // for graphics.test.js and effects.test.js

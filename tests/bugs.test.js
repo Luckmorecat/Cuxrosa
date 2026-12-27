@@ -2,7 +2,7 @@
    show. When the bug is fixed the runner says so: delete the xfail entry, and the test guards the fix. */
 "use strict";
 const assert = require("assert");
-const { countColours } = require("./lib/game.js");
+const { countColours, chooseGraphics } = require("./lib/game.js");
 
 const frozen = { frozen: true };
 const slots = (page) => page.evaluate(() => document.getElementById("ui-slots").textContent);
@@ -123,12 +123,13 @@ module.exports = [
       }
     },
   },
-  ...["high", "low"].map((quality) => ({
+  ...["high", "medium", "low", "custom"].map((quality) => ({
     name: `rule:foe-caps-${quality}`, // what a device can draw must not decide how hard the game is
     async run(env) {
       const { page } = await env.open(frozen);
       const most = (elapsed) => page.evaluate(([q, el]) => {
-        __GAME__.setQuality(q);
+        if (q === "custom") useGraphics({ ...QUALITIES.low.values, shade: "full", fx: "max", outline: "off" }); else __GAME__.setQuality(q);
+        if (engine.quality !== q) throw new Error("another setting: " + engine.quality);
         __T.begin(5);
         G.weapons = {}; G.elapsed = el; G.timeLeft = 300 - el; G.mini1Spawned = G.mini2Spawned = true; G.swarmWave = 2;
         let n = 0;
@@ -173,7 +174,7 @@ module.exports = [
     async run(env) {
       const { page } = await env.open();
       const labels = () => page.evaluate(() => ["btn-start-gfx", "btn-gfx", "btn-start-sfx"].map((id) => document.getElementById(id).textContent).join(" | ") + " | " + engine.quality + " | muted " + sfx.muted);
-      await page.click("#btn-start-gfx");
+      await chooseGraphics(page, "Preset", "Low");
       await page.click("#btn-start-sfx");
       const chosen = await labels();
       await page.reload();

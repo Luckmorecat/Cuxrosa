@@ -6,29 +6,17 @@
    "this mesh, here, with this colour". send() sorts them by mesh and hands them over in one go; then every mesh is drawn once,
    with all its instances. So a crowd of 100 foes takes as many calls as a crowd of 5.
 
-   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawSky()  drawGlowing() */
+   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawPortal()  drawSky()  drawEffects()
+   drawWarnings() */
 
-const LINES_END = 55; // metres away, there dark outlines have faded
-/* What the graphics settings change. Fog, foes and everything that warns of danger are the same in all of them.
-     lines, shadows   for characters (with shots and pickups) and for things that stand around: up to that many metres away.
-                      Outlines that say something, like that of an elite, are there at any distance, see drawModel() */
-const LOOKS = {
-  high: {
-    antialias: true, pixelRatio: 1.5, defines: ["FANCY", "GRADE", "CLOUDS"],
-    lines: { character: LINES_END, thing: LINES_END }, shadows: { character: Infinity, thing: 60 },
-  },
-  low: {
-    antialias: false, pixelRatio: 1, defines: [],
-    lines: { character: LINES_END, thing: 0 }, shadows: { character: Infinity, thing: 0 },
-  },
-};
 const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres, and pixels of the page
 const LINES_FADE = [LINES_END - 14, LINES_END - 2];   // in between they fade. Done a little early, because large models reach nearer than their middle
 const FIELD_OF_VIEW = 58 * Math.PI / 180, NEAREST = 0.5, FURTHEST = 220;
 
-// How an instance is drawn: a model with or without its outline, or see-through
-const LINED = 0, PLAIN = 1, GLOWING = 2, PASSES = 3;
+// How an instance is drawn: with or without its outline, or with it and after all effects, so that none of them hides it
+const LINED = 0, PLAIN = 1, WARNING = 2, PASSES = 3;
 const MOST_INSTANCES = 2048, INSTANCE_WORDS = 14, INSTANCE_BYTES = INSTANCE_WORDS * 4;
+const KEPT_FREE = 128;    // of them, for what hurts the hero: it is put last, see putEffects()
 const ARCS = 96, ARC = 2 * Math.PI / ARCS;
 const PORTION = 64;       // instances are sent in multiples of that
 const STREAM_BUFFERS = 3; // in turns: writing to one that a picture still needs would make the browser wait
@@ -42,6 +30,10 @@ const UNIFORMS = {
   uLine: { when: "frame", set: (gl, at, e) => gl.uniform4f(at, LINE.width, LINE.least * e.pixelRatio, LINE.most * e.pixelRatio, e.pixel) },
   uInk: { when: "once", set: (gl, at) => gl.uniform2f(at, LINES_FADE[0], 1 / (LINES_FADE[1] - LINES_FADE[0])) },
   uPixel: { when: "frame", set: (gl, at, e) => gl.uniform1f(at, e.pixel) },
+  uPagePixel: { when: "frame", set: (gl, at, e) => gl.uniform1f(at, e.pixel * e.pixelRatio) },
+  // Right and up as the camera sees it
+  uRight: { when: "frame", set: (gl, at, { view: v }) => gl.uniform3f(at, v[0], v[4], v[8]) },
+  uUp: { when: "frame", set: (gl, at, { view: v }) => gl.uniform3f(at, v[1], v[5], v[9]) },
   // The direction that a pixel of the sky looks into is uRayZ + x * uRayX + y * uRayY. The sandbox shifts the lens, that is what p[8] and p[9] are for
   uRayX: { when: "frame", set: (gl, at, { view: v, proj: p }) => gl.uniform3f(at, v[0] / p[0], v[4] / p[0], v[8] / p[0]) },
   uRayY: { when: "frame", set: (gl, at, { view: v, proj: p }) => gl.uniform3f(at, v[1] / p[5], v[5] / p[5], v[9] / p[5]) },
@@ -96,16 +88,19 @@ class Engine {
   constructor(canvas, watchCanvas = () => {}) {
     this.canvas = canvas;
     this.watchCanvas = watchCanvas;
-    this.gl = null;     // from the first setQuality() on
+    this.gl = null;     // from the first setGraphics() on
     this.lost = false;  // the browser has taken the graphics away, see ui/interruptions.js
-    this.quality = "";
-    this.look = null;   // entry of LOOKS
+    this.graphics = null; // the value of every option in GRAPHICS, see looks.js
+    this.quality = "";  // the preset that this is, or "custom"
+    this.look = null;   // what it means, from lookOf()
     this.smooth = false; // did the context ask for smooth edges?
+    this.refused = null; // these edges are wanted, but the browser gives no context for them
     // For tests: without them the renderer does what it does on devices that cannot do it, or draws what is out of sight
     this.use = { instancing: true, heightTexture: true, culling: true };
 
     this.viewW = this.viewH = 1;
-    this.pixelRatio = 1;
+    this.pixelRatio = 1; // pixels of the canvas per pixel of the page
+    this.scale = 1;      // of width and height, see auto-resolution.js
     this.proj = new Float32Array(16);
     this.view = new Float32Array(16);
     this.vp = new Float32Array(16);
@@ -136,13 +131,19 @@ class Engine {
   }
 
   /* ---------- Settings, canvas, context ---------- */
-  setQuality(id) {
-    this.quality = id;
-    this.look = LOOKS[id];
-    // While the graphics are away nothing can be made. They come back with the edges that they had
-    if (!this.lost) {
-      const fits = this.gl && this.smooth === this.look.antialias;
-      if (fits || !this.open()) this.makePrograms();
+  setGraphics(values) {
+    this.graphics = values;
+    this.quality = qualityOf(values);
+    this.look = lookOf(values);
+    if (this.lost) this.resize(); else this.useLook(); // while the graphics are away nothing can be made
+  }
+  // Also after the graphics were lost: they come back with the edges that they had
+  useLook() {
+    const { antialias } = this.look, right = this.gl && antialias === this.smooth;
+    // Once refused, every other change would ask again in vain
+    if (right || this.refused === antialias || !this.open()) {
+      this.refused = right ? null : antialias;
+      this.makePrograms();
     }
     this.resize();
   }
@@ -180,14 +181,18 @@ class Engine {
     return true;
   }
   resize() {
+    const { canvas, look } = this;
     this.viewW = window.innerWidth;
     this.viewH = window.innerHeight;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.look.pixelRatio);
-    this.canvas.width = Math.max(1, Math.floor(this.viewW * this.pixelRatio));
-    this.canvas.height = Math.max(1, Math.floor(this.viewH * this.pixelRatio));
-    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    const most = Math.sqrt(look.mostPixels / Math.max(1, this.viewW * this.viewH));
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, look.pixelRatio, most) * this.scale;
+    const [width, height] = [this.viewW, this.viewH].map((size) => Math.max(1, Math.floor(size * this.pixelRatio)));
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } // each time it gets new memory
+    this.gl.viewport(0, 0, width, height);
     for (const id in this.programs) this.programs[id].light = -1; // uGrade and uHalf
   }
+
+  setScale(scale) { this.scale = scale; this.resize(); }
 
   // Makes everything that lives on the graphics card. Runs again for a new canvas and after the graphics were lost.
   setup() {
@@ -248,8 +253,8 @@ class Engine {
     });
     attributes.forEach((attribute, slot) => { if (attribute) gl.bindAttribLocation(program, slot, attribute); });
     gl.linkProgram(program);
-    // Asking only once saves waiting for every single shader
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`The program "${name}" does not work: ${[gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join(" ")}`);
+    // Asking only once saves waiting for every single shader. While the graphics are lost nothing works, and that is no mistake: all is made anew when they come back
+    if (!gl.isContextLost() && !gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`The program "${name}" does not work: ${[gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join(" ")}`);
     for (const shader of shaders) gl.deleteShader(shader); // the program keeps what it needs
 
     const uniforms = { once: [], map: [], light: [], frame: [] }, places = {};
@@ -334,7 +339,8 @@ class Engine {
     this.heightTexture = this.makeTexture(0, this.ground.size + 1, heightPixels(this.ground), gl.NEAREST, gl.CLAMP_TO_EDGE);
   }
 
-  // The flat grids for marks on the ground, and the triangle for the sky. They are the first meshes, before those of the models.
+  /* The flat grids for marks on the ground, the shapes for effects (see effect-shaders.js) and the triangle for the sky. They are
+     the first meshes, before those of the models. */
   makeMarks() {
     const corners = [], indices = [];
     const grid = (nx, ny, corner) => {
@@ -344,13 +350,26 @@ class Engine {
       return this.addMesh(first, indices.length - first);
     };
     const patch = (nx, ny) => grid(nx, ny, (u, v) => [u * 2 - 1, v * 2 - 1, 0, 0]);
+    // Round, because the corners of a square would cost a fifth more. A little too large, so that the circle fits into its straight edges
+    const disc = (n, rings, hole = 0) => grid(n, rings, (u, v) => { const a = u * 2 * Math.PI, r = lerp(hole, 1, v) / Math.cos(Math.PI / n); return [Math.sin(a) * r, Math.cos(a) * r, 0, 0]; });
     this.marks = {
-      shadow: patch(4, 4), patch: patch(10, 10), lane: patch(3, 16),
+      shadow: disc(12, 2), patch: disc(28, 5), halo: disc(32, 3, 0.5), lane: patch(3, 16),
       ring: grid(96, 1, (u, v) => [Math.sin(u * 2 * Math.PI), Math.cos(u * 2 * Math.PI), v, 1]),
       arc: grid(2, 1, (u, v) => [Math.sin((u - 0.5) * ARC), Math.cos((u - 0.5) * ARC), v, 1]), // a piece of a ring, see putRing()
     };
-    const { shadow, patch: large, lane, ring, arc } = this.marks;
-    this.markOrder = [{ program: "shadow", mesh: shadow }, ...[large, ring, arc, lane].map((mesh) => ({ program: "mark", mesh }))];
+    const { shadow, patch: large, halo, lane, ring, arc } = this.marks;
+    this.markOrder = [{ program: "shadow", mesh: shadow }, ...[halo, large, ring, arc, lane].map((mesh) => ({ program: "mark", mesh }))];
+    const shapes = this.shapes = {
+      portal: patch(1, 1),
+      dome: grid(24, 14, (u, v) => { const a = -u * 2 * Math.PI, b = (v - 0.5) * Math.PI; return [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a), 0]; }),
+      strip: grid(1, 12, (u, v) => [u * 2 - 1, v, 0, 0]),
+      slash: grid(30, 1, (u, v) => [u, v, 0, 0]),
+      sprite: disc(8, 1),
+    };
+    const order = (...names) => names.map((program) => ({ program, mesh: shapes[program] }));
+    this.portalOrder = order("portal");
+    this.domeOrder = order("dome");
+    this.effectOrder = order("strip", "slash", "sprite");
     this.skyFrom = corners.length / 4;
     corners.push(-1, -1, 0, 0, 3, -1, 0, 0, -1, 3, 0, 0);
     this.modelsFrom = this.meshes.length;
@@ -363,6 +382,7 @@ class Engine {
     this.frame++;
     this.updatePrograms();
     this.drawCalls = this.instances = this.stats.outOfSight = 0;
+    this.room = MOST_INSTANCES - KEPT_FREE;
     mat4Perspective(proj, FIELD_OF_VIEW, this.viewW / Math.max(1, this.viewH), NEAREST, FURTHEST);
     mat4LookAt(this.view, x, y, z, atX, atY, atZ);
     mat4Mul(vp, proj, this.view);
@@ -392,12 +412,12 @@ class Engine {
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
-  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: LINED, PLAIN or GLOWING. color and shine: iTint and iGlow of
-     the shaders, from packBytes(). What the numbers mean is up to the shader, see drawModel(), drawGlow() and putMark(). */
+  /* One more copy of a mesh. rows: its matrix, 3 rows of 4. pass: LINED, PLAIN or WARNING. color and shine: iTint and iGlow of
+     the shaders, from packBytes(). What the numbers mean is up to the shader, see drawModel(), putMark() and fx.js. */
   put(mesh, pass, rows, color, shine) {
     const i = this.instances;
-    if (i === MOST_INSTANCES) {
-      if (!this.warned) console.warn(`More than ${MOST_INSTANCES} things in one picture, the last ones are left out`);
+    if (i >= this.room) {
+      if (!this.warned) console.warn(`More than ${this.room} things in one picture, the last ones are left out`);
       this.warned = true;
       return;
     }
@@ -478,32 +498,46 @@ class Engine {
 
   // Right after the ground and before everything else, so that nobody who stands on a mark is tinted by it.
   drawMarks() {
-    const { gl, batchSize, batchFrom } = this;
-    this.useMarkLayout();
-    this.useStream();
+    const { gl } = this;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     // Flat marks would sink into the hills. Rather seen through a hill than not at all
     if (!this.canBend) gl.disable(gl.DEPTH_TEST);
-    for (let i = 0; i < this.markOrder.length; i++) {
-      const { program, mesh } = this.markOrder[i], batch = mesh.id * PASSES + PLAIN, count = batchSize[batch];
-      if (!count) continue;
-      this.useProgram(program);
-      this.useBatch(batchFrom[batch]);
-      this.drawInstances(mesh, batchFrom[batch], count);
-    }
+    this.drawShapes(this.markOrder);
     if (!this.canBend) gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
+  // Everything of these shapes that is in the picture, one after the other
+  drawShapes(order) {
+    const { batchSize, batchFrom } = this;
+    let started = false;
+    for (let i = 0; i < order.length; i++) {
+      const { program, mesh } = order[i], batch = mesh.id * PASSES + PLAIN, count = batchSize[batch];
+      if (!count) continue;
+      if (!started) { this.useMarkLayout(); this.useStream(); started = true; }
+      this.useProgram(program);
+      this.useBatch(batchFrom[batch]);
+      this.drawInstances(mesh, batchFrom[batch], count);
+    }
+  }
 
-  drawModels() {
-    const { gl, batchSize, batchFrom, meshes } = this, hull = this.useProgram("model").places.uHull;
-    this.useModelLayout(this.modelBuffers);
-    this.useStream();
+  drawModels() { this.drawMeshes(LINED, PLAIN); }
+  /* What can hit the hero comes last. It lies as deep in the picture as before, so foes and hills still hide it, but no flame
+     and no flash of the hero does. */
+  drawWarnings() { this.drawMeshes(WARNING, WARNING); }
+  // The meshes of models from two passes that follow each other, the first with outlines
+  drawMeshes(linedPass, lastPass) {
+    const { gl, batchSize, batchFrom, meshes } = this;
+    let hull = null;
     for (let id = this.modelsFrom; id < meshes.length; id++) {
-      const batch = id * PASSES, lined = batchSize[batch + LINED], all = lined + batchSize[batch + PLAIN];
+      const batch = id * PASSES + linedPass, lined = batchSize[batch], all = linedPass === lastPass ? lined : lined + batchSize[id * PASSES + lastPass];
       if (!all) continue;
+      if (!hull) {
+        hull = this.useProgram("model").places.uHull;
+        this.useModelLayout(this.modelBuffers);
+        this.useStream();
+      }
       const mesh = meshes[id], from = batchFrom[batch];
       this.useBatch(from);
       this.drawInstances(mesh, from, all);
@@ -529,25 +563,24 @@ class Engine {
     this.drawCalls++;
   }
 
-  // Meshes that shine through, in the order of their models. More programs for effects can follow here.
-  drawGlowing() {
-    const { gl, batchSize, batchFrom, meshes } = this;
-    let started = false;
-    for (let id = this.modelsFrom; id < meshes.length; id++) {
-      const batch = id * PASSES + GLOWING, count = batchSize[batch];
-      if (!count) continue;
-      if (!started) {
-        started = true;
-        this.useProgram("glow");
-        this.useModelLayout(this.modelBuffers);
-        this.useStream();
-        gl.enable(gl.BLEND);
-        gl.depthMask(false);
-      }
-      this.useBatch(batchFrom[batch]);
-      this.drawInstances(meshes[id], batchFrom[batch], count);
-    }
-    if (!started) return;
+  // The swirl in the gate is solid and seen from both sides
+  drawPortal() {
+    const { gl } = this;
+    gl.disable(gl.CULL_FACE);
+    this.drawShapes(this.portalOrder);
+    gl.enable(gl.CULL_FACE);
+  }
+
+  /* Effects in the air, over everything solid. A dome only shows its near half, everything else can be seen from both sides: the
+     shapes face the camera, or are flat. */
+  drawEffects() {
+    const { gl } = this;
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    this.drawShapes(this.domeOrder);
+    gl.disable(gl.CULL_FACE);
+    this.drawShapes(this.effectOrder);
+    gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }

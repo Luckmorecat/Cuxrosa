@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Saves pictures of staged scenes (lib/scenes.js) for people to compare; nothing is judged automatically.
-   Usage: node tests/shots.js <output folder> [filter...] [--game path] [--quality high|low] [--list]
+   Usage: node tests/shots.js <output folder> [filter...] [--game path] [--quality low|medium|high] [--list]
    The same game gives byte-identical files, so `diff -rq before after` lists the scenes that changed. */
 "use strict";
 const fs = require("fs");
@@ -20,7 +20,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
     else plain.push(argv[i]);
   }
   const [out, ...filters] = plain;
-  if (!out && !opt.list) { console.error("Usage: node tests/shots.js <output folder> [filter...] [--game path] [--quality high|low] [--list]"); process.exit(2); }
+  if (!out && !opt.list) { console.error("Usage: node tests/shots.js <output folder> [filter...] [--game path] [--quality low|medium|high] [--list]"); process.exit(2); }
 
   const game = resolveGame(opt.game);
   const browser = await launch();

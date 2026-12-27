@@ -89,6 +89,7 @@ function enterBossShieldPhase(boss, count) {
     const { x, z } = altarPlace(MAP.portal, i, count);
     G.altars.push({ x, y: terrainHeight(x, z), z, progress: 0, done: false, r: 4.5 });
   }
+  raiseShield();
   sfx.bossRoar();
   shakeAmt = 0.85;
   hitPause(LONG_STOP, true); // his death needs none, it ends the run
@@ -105,7 +106,7 @@ function finishBossAltars() {
   G.altars = [];
   sfx.shieldBreak();
   shakeAmt = 0.9;
-  spawnParticles(boss.x, boss.y + 3.5, boss.z, [0.22, 0.74, 0.97], 22, 18, 0.65, 0.42);
+  playEffect("shatter", boss.x, boss.y + boss.def.shield.y, boss.z, { size: boss.def.shield.r });
   showBanner("💥 SHIELD SHATTERED! ATTACK NOW!", "shrine", 2.2);
 }
 

@@ -42,6 +42,7 @@ function madeUpRun(seed, o = {}) {
   });
   return {
     format: FORMAT, v: VERSION, date: "2026-01-02T03:04:05.000Z", game: "0", length: "full", load: 1, pace: "display", disturbed: [], foes: ["a", "b"],
+    presets: { high: { res: 2, aa: true, shade: "full" } },
     device: { gpu: "Some card", software: false, browser: "Chrome/1", cores: 8, window: [1280, 720], pixelRatio: 1, clockStep: clock, display },
     cells,
   };
@@ -148,6 +149,40 @@ module.exports = [
       }
       // Seen only once: nothing is known about the noise
       assert.strictEqual(total(marks(madeUpRun(2, { render: 6, visits: 1 }), old, ["render"])), 0);
+    },
+  },
+  {
+    name: "compare:other-presets", // a graphics setting that is not what it was before: only that one is left out, and the text says why
+    run() {
+      const both = (seed, o) => { // with a second setting
+        const r = madeUpRun(seed, o);
+        r.cells = r.cells.flatMap((cell) => [cell, { ...copy(cell), quality: "low", canvas: [640, 360] }]);
+        r.presets.low = { res: 1, aa: false, shade: "simple" };
+        for (const cell of r.cells) cell.counts.draws.max += seed; // so that a comparison would show
+        return r;
+      };
+      const old = both(1), now = (change) => { const r = both(2, { render: 6, gpu: 12 }); change(r); return r; };
+      const seen = (r, before = old) => {
+        const { rows, changed } = compare(r, before), of = (q, id) => rows.some((row) => row.cell.quality === q && row.metrics[id].verdict);
+        assert(changed.every((text) => benchText(r, before).includes(text)));
+        return [changed, of("high", "render"), of("high", "draws"), of("low", "render"), of("low", "draws")];
+      };
+      assert.deepStrictEqual(seen(now(() => {})), [[], true, true, true, true]);
+      assert.deepStrictEqual(seen(now((r) => { r.presets.high.shade = "simple"; })),
+        [["Graphics high: nothing is comparable, shade full before, simple now"], false, false, true, true]);
+      assert.deepStrictEqual(seen(now((r) => { delete r.presets.high.aa; })),
+        [["Graphics high: nothing is comparable, aa true before, unknown now"], false, false, true, true]);
+      // Another resolution costs time and nothing else. It counts what the canvas is, for a small display may not notice
+      assert.deepStrictEqual(seen(now((r) => { r.presets.high.res = 3; })), [[], true, true, true, true]);
+      assert.deepStrictEqual(seen(now((r) => { for (const c of r.cells) if (c.quality === "high") c.canvas = [1920, 1080]; })),
+        [["Graphics high: times are not comparable, canvas 1280 x 720 before, 1920 x 1080 now"], false, true, true, true]);
+      // Results from before the presets were noted
+      const older = copy(old);
+      delete older.presets;
+      assert.deepStrictEqual(seen(now(() => {}), readResult(older)), [[], true, true, true, true]);
+      // A setting that the earlier version did not have
+      older.cells = older.cells.filter((cell) => cell.quality === "low");
+      assert.deepStrictEqual(compare(now(() => {}), readResult(older)).missing, ["Only in this result: Graphics high"]);
     },
   },
   {

@@ -35,6 +35,17 @@ function withLimit(promise) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
+/* A page does not wait until its pictures are drawn. What is left over goes on after the page is closed, and the next page of
+   this browser cannot even load meanwhile. Reading one pixel waits for all of it. */
+function finishDrawing(page) {
+  const read = page.evaluate(() => {
+    const gl = typeof engine !== "undefined" && engine && engine.gl;
+    if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }).catch(() => {}); // the page may be gone, or broken on purpose
+  let timer;
+  return Promise.race([read, new Promise((resolve) => { timer = setTimeout(resolve, LIMIT_MS); })]).finally(() => clearTimeout(timer));
+}
+
 // Runs one test in `browser`. Returns what to print and how to count it.
 async function runTest(test, browser, game) {
   const pages = [];
@@ -50,7 +61,10 @@ async function runTest(test, browser, game) {
   const errors = pages.flatMap((p) => p.errors).slice(0, 5).join("\n"); // before closing, which cuts off requests
   if (errors && error) error.message += "\nthe page also reported:\n" + errors;
   else if (errors) error = new Error("the page reported errors:\n" + errors);
-  for (const p of pages) await p.close().catch(() => {});
+  for (const p of pages) {
+    await finishDrawing(p.page);
+    await p.close().catch(() => {});
+  }
 
   const indent = (s) => String(s).split("\n").map((l) => "        " + l).join("\n");
   if (test.xfail) {
@@ -92,6 +106,8 @@ async function runAll(tests, { jobs, game }, done) {
     ...require("./smoke.test.js"),
     ...require("./content.test.js"),
     ...require("./render.test.js"),
+    ...require("./graphics.test.js"),
+    ...require("./effects.test.js"),
     ...require("./compare.test.js"),
     ...require("./sandbox.test.js"),
     ...require("./time.test.js"),

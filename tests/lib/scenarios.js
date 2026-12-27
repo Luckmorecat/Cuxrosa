@@ -314,7 +314,7 @@
     T.part("final-swarm-cap", { seed: 961, secs: 24, every: 6, setup: () => { G.weapons = {}; G.elapsed = 299; G.timeLeft = 1; }, input: (t) => { keepAlive(); circle(t); } });
   };
 
-  /* ---------- Limits on particles and damage numbers ---------- */
+  /* ---------- Limits on effects and damage numbers ---------- */
   T.traces["effect-caps"] = () => {
     T.part("overflow", {
       seed: 965, secs: 2, every: 1,

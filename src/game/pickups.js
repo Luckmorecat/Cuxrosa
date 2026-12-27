@@ -56,10 +56,11 @@ function openChest(c) {
     G.chestOpened++;
   }
   c.opened = true;
-  spawnParticles(c.x, c.y + 1.0, c.z, [0.99, 0.85, 0.2], 14, 9, 0.55, 0.28);
+  playEffect("treasure", c.x, c.y + 1, c.z);
   grantRelic(c.free);
 }
 
+const NUKE_REACH = 38;
 function updateGems(dt) {
   const p = G.player;
   const pullR = G.magnetTimer > 0 ? 150 : G.stats.pickupRadius;
@@ -93,6 +94,7 @@ function updateGems(dt) {
           G.pendingLevelUps++;
           recomputeStats(G);
           sfx.levelup();
+          playEffect("levelUp", p.x, p.y, p.z);
           addFloat(p.x, p.y + 3.0, p.z, "LEVEL UP!", "#4ade80", true);
         }
       } else if (g.kind === "gold") {
@@ -103,20 +105,24 @@ function updateGems(dt) {
         const heal = g.kind === "pow_meat" ? 40 : g.val;
         p.hp = Math.min(G.stats.maxHp, p.hp + heal);
         sfx.shrine();
+        playEffect("heal", p.x, p.y, p.z);
         addFloat(p.x, p.y + 2.5, p.z, "+" + heal + " HP", "#4ade80", true);
       } else if (g.kind === "pow_magnet") {
         G.magnetTimer = 6;
+        playEffect("powerUp", p.x, p.y, p.z);
         showBanner("🧲 MAGNET ACTIVE!", "shrine", 1.8);
       } else if (g.kind === "pow_overcharge") {
         G.overchargeTimer = 8;
+        playEffect("powerUp", p.x, p.y, p.z);
         showBanner("⚡ OVERCHARGE (2× ATK SPEED)!", "shrine", 1.8);
       } else if (g.kind === "pow_nuke") {
         shakeAmt = 0.85;
         sfx.bossRoar();
         showBanner("💥 MEGA BONK NUKE!", "danger", 1.8);
+        playEffect("nuke", p.x, p.y, p.z, { size: NUKE_REACH });
         for (let j = 0; j < G.enemies.length; j++) {
           const e = G.enemies[j];
-          if (!e.dead && !e.isMiniBoss && !e.isMainBoss && Math.hypot(e.x - p.x, e.z - p.z) < 38) {
+          if (!e.dead && !e.isMiniBoss && !e.isMainBoss && Math.hypot(e.x - p.x, e.z - p.z) < NUKE_REACH) {
             killEnemy(e);
           }
         }

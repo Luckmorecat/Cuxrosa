@@ -45,11 +45,15 @@ async function launch() {
    url      open this address instead of the file, for example the file with something after it
    smooth   with smooth edges, if the graphics setting has them. Four times as slow in software, so only for pictures
    context  extra Playwright context options (viewport, hasTouch...)
+   graphics the preset that the player has chosen before. null: none, as on the first launch. The simulated graphics card
+            would get Low then
+   auto     with automatic resolution. All other tests need the same size all the time, however slow the computer is
    `errors` collects console errors, exceptions, failed and off-site requests. */
-async function openGame(browser, gameFile, { frozen = false, smooth = false, url, context: ctxOpts = {} } = {}) {
+async function openGame(browser, gameFile, { frozen = false, smooth = false, graphics = "high", auto = false, url, context: ctxOpts = {} } = {}) {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(30000); // the processors may be busy with the tests beside this one
   const address = url || pathToFileURL(gameFile).href;
   const errors = [];
   page.on("pageerror", (e) => errors.push("exception: " + e.message));
@@ -64,6 +68,17 @@ async function openGame(browser, gameFile, { frozen = false, smooth = false, url
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function (type, options) { return getContext.call(this, type, options && { ...options, antialias: false }); };
   });
+  // Only until the test chooses something. Not written into the storage: if a page looks into it that early, Chromium now and
+  // then forgets at the next reload what was written later
+  if (graphics) await page.addInitScript((preset) => {
+    const { getItem } = Storage.prototype;
+    Storage.prototype.getItem = function (key) { return getItem.call(this, key) ?? (key === "cuxrosa.gfx" ? JSON.stringify({ v: 1, preset }) : null); };
+  }, graphics);
+  if (!auto) await page.addInitScript(() => window.addEventListener("load", () => {
+    if (typeof autoResolution === "undefined") return; // an older version, or the game did not load
+    autoResolution.allowed = false;
+    autoResolution.restart();
+  }));
   await page.goto(address);
   if (frozen) {
     // The scenes always come from this repository, also when another copy of the game is tested
@@ -71,6 +86,13 @@ async function openGame(browser, gameFile, { frozen = false, smooth = false, url
     if (errors.length) { await context.close(); throw new Error("the game did not load cleanly:\n" + errors.join("\n")); }
   }
   return { page, context, errors, close: () => context.close() };
+}
+
+// Chooses in the menu of the graphics, as a player does: from the start or the pause screen, and closes it again
+async function chooseGraphics(page, option, value) {
+  await page.locator("#btn-start-gfx, #btn-pause-gfx").locator("visible=true").click();
+  await page.getByRole("radiogroup", { name: option }).getByRole("radio", { name: value, exact: true }).click();
+  await page.click("#btn-graphics-done");
 }
 
 // Draws one frame and counts its different colours. A blank or broken scene has only a handful, a good one 1000+.
@@ -103,4 +125,4 @@ async function serve(gameFile, headers = {}) {
   return { url: `http://127.0.0.1:${server.address().port}/Cuxrosa/`, close: () => server.close() };
 }
 
-module.exports = { resolveGame, launch, openGame, countColours, serve };
+module.exports = { resolveGame, launch, openGame, chooseGraphics, countColours, serve };

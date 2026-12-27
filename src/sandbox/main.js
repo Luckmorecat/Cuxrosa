@@ -7,7 +7,7 @@
 {
   const SCENES = makeScenes(begin);
   SCENES.model = { title: "Model viewer", group: "Characters", options: ["model"] }; // see studio.js
-  const { viewer, probe, realNow } = Sandbox;
+  const { viewer, probe, views, realNow } = Sandbox;
 
   /* ---------- Options ----------
      Every option can be given in the address: #sandbox?scene=crowd&foes=60. `restage`: a change starts the scene again.
@@ -20,15 +20,23 @@
   });
   const oneOf = (list) => ({ read: (v) => { need(list().includes(v), `one of: ${list().join(", ")}`); return v; }, write: String });
   const ids = (table) => () => Object.keys(table);
+  // One of the values of a graphics option. In the address on and off are 1 and 0, as everywhere
+  function valueOf(values) {
+    const write = (v) => String(typeof v === "boolean" ? Number(v) : v), texts = values.map(write);
+    return { read: (v) => values[texts.indexOf(oneOf(() => texts).read(v))], write };
+  }
   const OPTIONS = {
     scene: { ...oneOf(() => Object.keys(SCENES).filter((id) => SCENES[id].title)), restage: true },
+    // The graphics: a preset, and single options that differ from it, for example quality=high&res=1&aa=0
     quality: { ...oneOf(() => probe.qualities()), keep: true },
+    ...Object.fromEntries(probe.graphicsOptions().map(({ id, values }) => [id, { ...valueOf(values.map(([v]) => v)), keep: true }])),
+    view: { ...oneOf(() => Object.keys(views.TITLES)), keep: true }, // see views.js
     // Choices of a scene
     foes: { ...number(0, 200), restage: true },
     mix: { read: (v) => v.split(",").map((id) => oneOf(ids(FOE_DEFS)).read(id)), write: (v) => v.join(","), restage: true }, // foe ids
     phase: { ...number(1, 9), restage: true },
     shield: { ...flag(), restage: true },
-    show: { ...oneOf(() => ["weapons", ...Object.keys(WEAPONS), ...Object.keys(SCENES.effects.stations)]), restage: true },
+    show: { ...oneOf(() => ["weapons", ...Object.keys(WEAPONS), ...Object.keys(SCENES.effects.stations), ...Object.keys(SCENES["effects-short"].stations)]), restage: true },
     // The run
     hero: { ...oneOf(ids(HEROES)), restage: true, keep: true },
     map: { ...oneOf(ids(MAPS)), restage: true, keep: true },
@@ -62,7 +70,7 @@
   function sceneDefaults(id) {
     const s = SCENES[id], choices = s.options || [];
     return {
-      scene: id, quality: probe.quality(),
+      scene: id, quality: probe.quality(), view: "normal",
       foes: undefined, mix: undefined, phase: 1, shield: false, show: undefined,
       hero: undefined, map: undefined, seed: undefined, time: 0,
       pause: Boolean(s.still), speed: 1, freeze: Boolean(s.freeze), god: !s.play,
@@ -122,7 +130,9 @@
 
   // How far away the camera has to be to see that much beside the panel
   function distanceFor({ half, height }) {
-    const cover = Sandbox.panel.cover(), w = window.innerWidth - cover.right, h = window.innerHeight - cover.bottom;
+    const cover = Sandbox.panel.cover();
+    let w = window.innerWidth - cover.right, h = window.innerHeight - cover.bottom;
+    if (o.view === "levels") { if (w > h) w /= 3; else h /= 3; }
     return clamp(Math.max(height / 2 * window.innerHeight / h, half * window.innerHeight / w) / HALF_VIEW * 1.12 + half * 0.5, 2, 80);
   }
 
@@ -166,7 +176,7 @@
   }
   // Options that work without starting again
   function applyLive() {
-    probe.setQuality(o.quality);
+    probe.setGraphics(o);
     if (sfx.muted === o.sound) toggleMute();
     viewer.dress(o.ground, o.sky);
     document.body.classList.toggle("sbx-hud", o.hud || o.play);
@@ -176,6 +186,7 @@
   /* Changes options from the panel: set({ foes: 60 }). A new scene keeps only the options marked `keep`. */
   function set(changes) {
     const known = Object.fromEntries(Object.entries(changes).filter(([k]) => OPTIONS[k]));
+    if (known.quality) for (const { id } of probe.graphicsOptions()) known[id] = changes[id]; // a preset sets all of them
     if (known.scene && known.scene !== o.scene) {
       const kept = Object.fromEntries(Object.entries(o).filter(([k]) => OPTIONS[k].keep));
       stage({ ...kept, ...known });
@@ -184,6 +195,7 @@
       stage({ ...o, ...(other && { dist: undefined }), ...known });
     } else {
       Object.assign(o, known);
+      if (known.view && SCENES[o.scene].room) camDist = distanceFor(SCENES[o.scene].room);
       if (known.dist !== undefined) camDist = known.dist;
       if (known.play !== undefined) { SETTINGS.autoCam.use(known.play && defaultAutoCam); if (known.play) { o.hud = true; focus = null; } }
       applyLive();
@@ -236,7 +248,7 @@
     const counts = o.ui && ++frames % 20 === 0 ? probe.count(renderScene) : (renderScene(), null);
     const c = realNow();
     for (let i = 1; i < o.load; i++) { probe.waitForGpu(); renderScene(); }
-    drawLabels();
+    if (o.view !== "levels") drawLabels();
     Sandbox.panel.frame({ gap, step: b - a, render: c - b, counts });
     return moved;
   }
@@ -245,10 +257,11 @@
   function drawLabels() {
     const project = (x, y, z) => projectToScreen(x, y, z, engine.vp, window.innerWidth, window.innerHeight);
     if (o.scene === "model") { if (o.ruler) viewer.drawRuler(fxCtx, project); return; }
-    if (o.scene !== "effects") return;
+    const { spots } = SCENES[o.scene];
+    if (!spots) return;
     const narrow = window.innerWidth < window.innerHeight; // the names stand close together there, one word in a line
     fxCtx.font = `800 ${narrow ? 11 : 12}px system-ui,sans-serif`; fxCtx.textAlign = "center"; fxCtx.textBaseline = "middle";
-    for (const s of Object.values(SCENES.effects.spots)) {
+    for (const s of Object.values(spots)) {
       const z = s.z + (s.big ? 7.6 : s.x === 0 && s.z === 0 ? 5.6 : 4.6), p = project(s.x, terrainHeight(s.x, z) + 0.2, z);
       if (!p.inFront || !s.title) continue;
       const lines = narrow ? s.title.split(" ") : [s.title], w = Math.max(...lines.map((text) => fxCtx.measureText(text).width)) + 10;
@@ -257,6 +270,14 @@
       fxCtx.fillStyle = "#fff";
       lines.forEach((text, i) => fxCtx.fillText(text, p.x, p.y + 1 + i * 13));
     }
+  }
+
+  // The same in one of several pictures
+  function labelPart(i, x, y, w, h) {
+    fxCtx.save();
+    fxCtx.beginPath(); fxCtx.rect(x, y, w, h); fxCtx.clip();
+    drawLabels();
+    fxCtx.restore();
   }
 
   /* ---------- Camera ---------- */
@@ -279,7 +300,8 @@
      Relies on the game calling mat4Perspective() for the main camera only. */
   function makeRoom(projection) {
     if (Sandbox.busy || appMode === "start") return;
-    const cover = Sandbox.panel.cover();
+    const cover = Sandbox.panel.cover(), { shift } = views;
+    if (shift) { projection[8] -= shift.x; projection[9] -= shift.y; return; }
     projection[8] += cover.right / window.innerWidth;
     projection[9] -= cover.bottom / window.innerHeight;
   }
@@ -329,14 +351,23 @@
 
   /* ---------- Changes to the game ---------- */
   function changeGame() {
-    const { wrap, asVisual } = Sandbox;
+    const { wrap } = Sandbox;
     window.frame = () => {}; // sandboxFrame() starts with the first scene, see open()
-    for (const name of ["spawnParticles", "renderScene"]) wrap(name, asVisual);
     wrap("stepGameplay", (game) => (dt) => {
       if (SCENES[o.scene].live) SCENES[o.scene].live(live);
       live += dt;
       game(dt);
     });
+    wrap("drawScene", (game) => () => {
+      const view = views.showing || (Sandbox.busy ? "normal" : o.view);
+      if (view === "layers") views.drawLayers(game); else if (view === "levels") views.drawLevels(game, labelPart); else game();
+    });
+    wrap("playEffect", (game) => (...args) => { // all of it has to be there for the third of the pictures
+      const { look } = engine;
+      if (o.view === "levels") engine.look = { ...look, effects: 2 };
+      try { game(...args); } finally { engine.look = look; }
+    });
+    wrap("renderOverlay", (game) => (isMenu) => { if (o.view !== "levels" || Sandbox.busy) game(isMenu); });
     wrap("hitPause", (game) => (...args) => { if (!Sandbox.busy) game(...args); }); // every picture of the benchmark takes a step
     wrap("placeCamera", (game) => () => { if (focus) placeSandboxCamera(); else game(); });
     wrap("mat4Perspective", (game) => (out, ...args) => { game(out, ...args); makeRoom(out); return out; });
@@ -358,11 +389,12 @@
     wrap("setModeUI", (game) => (mode) => { if (mode === "pause" && !o.play) set({ pause: !o.pause }); else game(mode); });
     wrap("pauseRun", (game) => () => { if (o.play) game(); }); // scenes go on in the background
     // The HUD and the pause screen have buttons for graphics and sound, too
-    document.addEventListener("click", (e) => {
-      // Not e.target.closest(): the sound button has already replaced its picture, which was the target
-      const inside = e.composedPath().some((el) => el.matches && el.matches(".util-row, #screen-pause"));
-      if (inside) set({ quality: probe.quality(), sound: !sfx.muted });
-    });
+    // Not e.target.closest(): the sound button has already replaced its picture, which was the target
+    const follow = (where) => (e) => {
+      if (e.composedPath().some((el) => el.matches && el.matches(where))) set({ ...probe.graphics(o.quality), sound: !sfx.muted });
+    };
+    document.addEventListener("click", follow(".util-row, #screen-pause"));
+    document.addEventListener("change", follow("#screen-graphics"));
   }
 
   /* ---------- Buttons ---------- */

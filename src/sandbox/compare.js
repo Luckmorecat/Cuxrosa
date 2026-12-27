@@ -50,6 +50,7 @@
   const number = (x, other) => Number.isFinite(x) ? x : other;
   const numbers = (x) => Array.isArray(x) ? x.filter(Number.isFinite) : [];
   const text = (x, other = "") => typeof x === "string" ? x : other;
+  const plain = (x) => Object.fromEntries(Object.entries(object(x)).filter(([, v]) => ["string", "boolean"].includes(typeof v) || Number.isFinite(v)));
   function readCell(raw) {
     const values = {}, counts = {};
     for (const id of ids) {
@@ -72,6 +73,7 @@
     return {
       ...raw, cells, date: Number.isNaN(Date.parse(text(raw.date))) ? "" : raw.date, game: text(raw.game, "unknown"),
       length: text(raw.length), pace: text(raw.pace), load: number(raw.load, 1), foes: list(raw.foes), disturbed: list(raw.disturbed),
+      presets: Object.fromEntries(Object.entries(object(raw.presets)).map(([q, values]) => [q, plain(values)])), // {} in results from before it was noted
       device: {
         ...device, gpu: text(device.gpu, "unknown"), software: device.software === true, browser: text(device.browser, ""),
         cores: number(device.cores, 0), window: numbers(device.window),
@@ -105,6 +107,21 @@
     const [a, b] = [old.device.display, now.device.display];
     if (Math.abs(a - b) > 0.1 * Math.max(a, b)) times.push(`Display: ${hertz(a)} before, ${hertz(b)} now`);
     return { times: [...times, ...counts], counts };
+  }
+
+  /* A graphics setting that is no longer what it was, although the rest can be compared. Its canvas counts, not the options
+     that decide about its size. Returns { quality: { times: [reasons], counts: [reasons] } } */
+  function changedSettings(now, old) {
+    const out = {}, screen = (r) => [...r.device.window, r.device.pixelRatio].join();
+    for (const cell of now.cells) {
+      const { quality } = cell, past = old.cells.find((c) => c.quality === quality && c.scene === cell.scene);
+      if (!past || out[quality]) continue;
+      const [a, b] = [old, now].map((r) => (r.presets || {})[quality]), size = [past, cell].map((c) => (c.canvas || []).join(" x ") || "unknown");
+      const other = a && b ? Object.keys({ ...a, ...b }).filter((id) => !["res", "auto"].includes(id) && a[id] !== b[id]) : [];
+      const counts = other.map((id) => `${id} ${a[id] ?? "unknown"} before, ${b[id] ?? "unknown"} now`);
+      out[quality] = { counts, times: [...counts, ...(size[0] === size[1] || screen(now) !== screen(old) ? [] : [`canvas ${size[0]} before, ${size[1]} now`])] };
+    }
+    return out;
   }
 
   const shareOf = (now, old) => now.session && now.session === old.session ? SHARE_IN_TURNS : SHARE;
@@ -143,36 +160,42 @@
 
   /* Puts two results side by side. Returns
        rows: [{ cell, past, metrics: { frame: { text, before, change, verdict } } }]
-       obstacles: see above     missing: what only one of the two has     summary: the outcome in a few sentences */
+       obstacles: see above     changed: texts about graphics settings that are something else now
+       missing: what only one of the two has     summary: the outcome in a few sentences */
   function compare(now, old) {
-    const why = old ? obstacles(now, old) : { times: [], counts: [] };
+    const why = old ? obstacles(now, old) : { times: [], counts: [] }, settings = old ? changedSettings(now, old) : {};
     const rows = now.cells.map((cell) => {
       const past = old && old.cells.find((c) => c.quality === cell.quality && c.scene === cell.scene), metrics = {};
+      const same = settings[cell.quality] || { times: [], counts: [] };
       for (const id of ids) {
-        const b = valueOf(cell, id), a = past && valueOf(past, id), fair = !why[METRICS[id].count ? "counts" : "times"].length;
+        const b = valueOf(cell, id), a = past && valueOf(past, id), kind = METRICS[id].count ? "counts" : "times", fair = !why[kind].length && !same[kind].length;
         metrics[id] = {
           text: show(id, b), before: past ? show(id, a) : "", change: change(id, a, b),
           verdict: past && fair ? verdict(id, now, cell, old, past) : "",
         };
       }
-      return { cell, past, metrics };
+      return { cell, past, metrics, fair: !same.times.length };
     });
-    return { rows, obstacles: why, missing: old ? missing(now, old) : [], summary: old ? summary(rows, why, now, old) : "" };
+    const changed = Object.entries(settings).filter(([, { times }]) => times.length)
+      .map(([quality, { times, counts }]) => `Graphics ${quality}: ${counts.length ? "nothing is" : "times are not"} comparable, ${times.join(", ")}`);
+    return { rows, obstacles: why, changed, missing: old ? missing(now, old) : [], summary: old ? summary(rows, why, now, old) : "" };
   }
   function missing(now, old) {
     const out = [], has = (r) => ids.filter((id) => r.cells.some((cell) => valueOf(cell, id) !== undefined));
-    const names = (r) => new Map(r.cells.map((cell) => [`${cell.quality}/${cell.scene}`, `${cell.title} (${cell.quality})`]));
+    // A graphics setting that the other one does not have at all is told once
+    const names = (r, other) => new Map(r.cells.map((cell) => other.cells.some((c) => c.quality === cell.quality)
+      ? [`${cell.quality}/${cell.scene}`, `${cell.title} (${cell.quality})`] : [cell.quality, `Graphics ${cell.quality}`]));
     const only = (a, b) => [...a].filter(([id]) => !b.has(id)).map(([, name]) => name);
     const report = (list, where) => { if (list.length) out.push(`Only in ${where}: ${list.join(", ")}`); };
     const [inNow, inOld] = [now, old].map((r) => new Map(has(r).map((id) => [id, METRICS[id].title])));
-    report([...only(names(now), names(old)), ...only(inNow, inOld)], "this result");
-    report([...only(names(old), names(now)), ...only(inOld, inNow)], "the earlier one");
+    report([...only(names(now, old), names(old, now)), ...only(inNow, inOld)], "this result");
+    report([...only(names(old, now), names(now, old)), ...only(inOld, inNow)], "the earlier one");
     return out;
   }
   // The middle change of every time. Most of the noise of the single scenes cancels out in it
   function overall(rows, now, old) {
     return shownIn(now).filter((m) => m.unit === "ms" && !m.shown).map(({ id, title, least }) => {
-      const both = rows.filter(({ cell, past }) => past && valueOf(cell, id) > 0 && valueOf(past, id) > 0);
+      const both = rows.filter(({ cell, past, fair }) => past && fair && valueOf(cell, id) > 0 && valueOf(past, id) > 0);
       if (both.length < 5) return "";
       const by = Sandbox.median(both.map(({ cell, past }) => valueOf(cell, id) / valueOf(past, id))) - 1;
       const noises = both.map(({ cell, past }) => (
@@ -207,7 +230,7 @@
   // A table in plain text: for the command line and for copying
   const MARK = { better: "better", worse: "WORSE", same: "=", unclear: "~", "": "" };
   function toText(now, old) {
-    const { rows, obstacles: why, missing: gone, summary: outcome } = compare(now, old), metrics = shownIn(now), lines = [];
+    const { rows, obstacles: why, changed, missing: gone, summary: outcome } = compare(now, old), metrics = shownIn(now), lines = [];
     for (const quality of new Set(now.cells.map((cell) => cell.quality))) {
       const list = rows.filter((r) => r.cell.quality === quality);
       const table = [["", ...metrics.map((m) => m.title + (m.unit && !m.count ? ` ${m.unit}` : ""))]];
@@ -226,6 +249,7 @@
     if (old) {
       if (why.times.length) lines.push("Times are not comparable:", ...why.times.map((w) => "  " + w), "");
       if (why.counts.length) lines.push("Counts are not comparable:", ...why.counts.map((w) => "  " + w), "");
+      if (changed.length) lines.push(...changed, "");
       lines.push(...gone, `Compared with the earlier result (~ no clear difference): ${outcome}`, "");
     }
     return lines.join("\n");

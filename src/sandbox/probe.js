@@ -75,12 +75,28 @@
     canvas: () => ({ width: engine.canvas.width, height: engine.canvas.height, pixelRatio: window.devicePixelRatio || 1 }),
     // Numbers that the renderer keeps itself, if it has engine.stats
     engineStats: () => Object.fromEntries(Object.entries(engine.stats || {}).filter(([, v]) => typeof v === "number")),
-    // How many foes, projectiles, particles... there are
-    objects: () => Object.fromEntries(Object.entries(G).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length])),
+    // How many foes, projectiles, sparks... there are
+    objects: () => ({ ...Object.fromEntries(Object.entries(G).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length])), sparks: countParticles() }),
     qualities: () => Object.keys(QUALITIES),
-    qualityTitle: (id) => QUALITIES[id].label,
+    qualityTitle: (id) => (QUALITIES[id] || CUSTOM).label,
     quality: () => engine.quality,
-    setQuality: (id) => { if (id !== engine.quality) useQuality(id); },
+    setQuality: (id) => Sandbox.probe.setGraphics({ quality: id }),
+    // The value of every option in a preset, and in use
+    presetValues: (id) => QUALITIES[id].values,
+    graphicsValues: () => engine.graphics,
+    // [{ id, title, values: [[value, title]] }]
+    graphicsOptions: () => Object.entries(GRAPHICS).map(([id, { title, values }]) => ({ id, title, values })),
+    // wanted: { quality: a preset, and single options that differ from it, for example shadow: "characters" }
+    setGraphics(wanted) {
+      const values = { ...QUALITIES[wanted.quality].values };
+      for (const id in values) if (wanted[id] !== undefined) values[id] = wanted[id];
+      if (Object.keys(values).some((id) => values[id] !== engine.graphics[id])) useGraphics(values);
+    },
+    // What is in use, in the same form. base: the preset to start from if it is a mix
+    graphics(base) {
+      const quality = QUALITIES[engine.quality] ? engine.quality : base, { values } = QUALITIES[quality], now = engine.graphics;
+      return { quality, ...Object.fromEntries(Object.keys(values).map((id) => [id, now[id] === values[id] ? undefined : now[id]])) };
+    },
     // Size, triangles and names of the parts of a model as it is defined, without outline, shadow and other additions
     model: (name) => ({ tris: models[name].tris, min: models[name].min, max: models[name].max, parts: models[name].parts.map((p) => p.name) }),
   };
