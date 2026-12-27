@@ -105,6 +105,7 @@ async function runAll(tests, { jobs, game }, done) {
     ...(await require("./traces.test.js").list({ game, ref, opt })),
     ...require("./smoke.test.js"),
     ...require("./content.test.js"),
+    ...require("./guide.test.js"),
     ...require("./render.test.js"),
     ...require("./models.test.js"),
     ...require("./graphics.test.js"),

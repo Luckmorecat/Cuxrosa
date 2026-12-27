@@ -69,15 +69,22 @@ which the simulated one lacks. `recorder:graphics-settings` lets the automatic r
 
 `load:*` breaks copies of the game (missing file, syntax error, forgotten comma in the manifest...) and checks what the page
 says. `load:version` fails when `css/` or `src/` changed but the version in `index.html` did not; `node tests/version.js` updates
-it. `content:*` checks the messages about wrong definitions, that a foe with an error leaves the run intact, and that a hero, a
-foe and a map (`lib/test-content.js`) need one new file and one line in the manifest.
+it. `load:every-file-is-listed` finds files that nobody added to the manifest. `content:*` checks the messages about wrong
+definitions, that a foe with an error leaves the run intact, and that a hero, foes, bosses and a map (`lib/test-content.js`) need one
+new file and one line in the manifest.
+
+`guide:*` takes the examples out of `docs/adding-content.md`, puts them into a copy of the game and plays them: a run with that hero on
+that map, up to the victory over that boss. They also have to pass the tests for models, for warnings on the ground and for
+see-through layers, and every address of the sandbox in the guide has to open. So change the guide when one of these fails, and not
+only the test.
+`lib/test-content.js` has what the examples leave out.
 
 ## Renderer (`render:*`)
 
 These compare pictures inside the page: without instancing and without the height texture (what rare devices lack), with and
 without leaving out what is not in sight, before and after the graphics were lost, after a change of the graphics setting.
 `render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
-`render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground, in every light and setting;
+`render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground of each map, in every light and setting;
 `SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.
 `render:foes-at-the-camera` puts a golem on a danger lane right in front of the camera and measures how much of the lane, and of
 arrows and embers behind him, one sees through him, and that his outline still says what he is about to do.
@@ -99,10 +106,10 @@ Most of these measure every hero, foe and boss that is defined, so they need no 
 an attack that is no charge are listed in `models:wind-ups`, `models:bosses-announce` only knows what the wave of the king and the
 boar looks like, and `models:smooth-hero` and `models:hero-falls` play the first hero.
 
-`models:limits` counts triangles and parts. `models:closed` draws each model from all sides in several poses and looks for the
+`models:limits` counts triangles and parts, and compares them with `MODEL_LIMITS` in `definitions.js`. `models:closed` draws each model from all sides in several poses and looks for the
 back of a triangle, which would be a hole. `models:silhouettes` compares the black shapes at a height of 48 pixels.
-`models:stand-out-from-the-ground` measures how much characters, pickups and shots differ from grass and stone in the light of
-day, final swarm and boss fight, as people see colours (CIE L\*a\*b\*, 1976): 25 is easy to see, the old goblin had 11 to 22.
+`models:stand-out-from-the-ground` measures how much characters, pickups and shots differ from the ground of each map in the light of
+day, final swarm and boss fight, with the foes of that map, as people see colours (CIE L\*a\*b\*, 1976): 25 is easy to see, the old goblin had 11 to 22.
 `models:wind-ups` compares the shape before an attack with that of a walk. `models:bars-and-crowns` measures the real height,
 `models:smooth-hero` how far each part of the hero moves between two pictures while he does everything that he can.
 `models:come-and-go`, `models:bosses-rise` and `models:hero-falls` check that growing foes, opening chests, bosses out of the
@@ -128,6 +135,7 @@ or of a weapon, run all of it:
 ```
 node tests/flashes.js                          every build, place, format and level, about 15 minutes
 node tests/flashes.js strongest day portrait   only these
+node tests/flashes.js "mostly hex"             a new weapon with this id, about a minute. effects:calm-one-weapon takes a sample
 node tests/flashes.js --runs 3,5               whole runs that a bot plays. They find what nobody has thought of
 ```
 
@@ -195,9 +203,9 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads, for each of
 
 ## Files
 
-`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `models.test.js`, `effects.test.js`,
+`run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `guide.test.js`, `render.test.js`, `models.test.js`, `effects.test.js`,
 `graphics.test.js`, `sandbox.test.js`, `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`,
 `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`), `lib/flashes.js` (counts flashes). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
-game that a test may break), `lib/results.js` (the maths of the benchmark).
+game that a test may break), `lib/test-content.js` (content that only tests load), `lib/results.js` (the maths of the benchmark).

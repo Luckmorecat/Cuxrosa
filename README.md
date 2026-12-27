@@ -108,16 +108,15 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 | `src/core` | maths, the clock, checks of the content definitions |
 | `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
 
-To add a hero, foe, boss, map or prop, create one file below `src/content` with a `define...()` call and add one line to
-`src/manifest.js`. A file may define several things. Start it with `"use strict"` and wrap its own constants and functions in
-`{ }`, because all files share one scope. The formats are described in `src/game/definitions.js`, building blocks for foe
-behaviour are in `src/game/behaviors.js`, shapes for models in `src/render/mesh-builder.js`. Mistakes are reported on the
-screen and in the console with file, id and field.
+**To add a hero, foe, boss, map, prop, weapon or effect**, create one file below `src/content` with a `define...()` call and add one
+line to `src/manifest.js`. [docs/adding-content.md](docs/adding-content.md) shows how, with a complete example of each kind. The formats
+are described in `src/game/definitions.js`, building blocks for foe behaviour are in `src/game/behaviors.js`, shapes for models in
+`src/render/mesh-builder.js`. Mistakes are reported on the screen and in the console with file, id and field.
 
 A model is a function that adds a few boxes and balls; outline, shading, a swaying walk and the place of its health bar come by
 themselves. For legs that walk and arms that swing it can have parts and a function that moves them, see "Models" in
-`src/game/definitions.js` and `src/content/foes/goblin.js`. A regular foe has at most 700 triangles and 10 parts, because there can
-be a hundred of them; the model viewer of the sandbox shows both. `node tests/run.js models:` measures every new character:
+`src/game/definitions.js` and `src/content/foes/goblin.js`. There is a limit
+for triangles and parts, because there can be a hundred foes; the model viewer of the sandbox says when a model is above it. `node tests/run.js models:` measures every new character:
 whether it is closed, can be told from the others and from the ground, and shows its attacks. A map brings its own ground, light, sky and fog.
 
 An effect is a list of rows, one for each flame, ring or handful of sparks, with a level from which it is there: 0 always, 1 Rich,
@@ -126,8 +125,8 @@ and a weapon with new shots and effects fits into one file: see the examples at 
 `src/game/definitions.js`. What hurts the hero looks the same at every level, and red, orange and yellow on the ground always mean
 danger.
 
-A new foe or boss appears once a map lists it. `__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with
-other content than the default.
+A new foe or boss appears once a map lists it. The start screen has no choice of hero and map yet:
+`__GAME__.start({ hero: "id", map: "id" })` in the console starts a run with others than the default.
 
 After changing anything in `css` or `src`, run `node tests/version.js`. It writes a new version into `index.html`, so that
 browsers do not mix the new files with older ones that they have kept. Tests: see `tests/README.md`.
