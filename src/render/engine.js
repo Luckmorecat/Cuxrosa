@@ -82,6 +82,12 @@ function packBytes(r, g, b, a) {
   return byte(r) | byte(g) << 8 | byte(b) << 16 | byte(a) << 24;
 }
 
+// The name of the graphics card. Chrome and Safari hide it at first. Firefox does not, and warns about the extension
+function gpuNameOf(gl) {
+  const name = String(gl.getParameter(gl.RENDERER)), info = name === "WebKit WebGL" && gl.getExtension("WEBGL_debug_renderer_info");
+  return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : name;
+}
+
 class Engine {
   /* watchCanvas(canvas) is called for every canvas that is used: smooth edges can only be chosen when a canvas is new, so a
      change of the settings may put another one in its place. */
@@ -284,6 +290,7 @@ class Engine {
     if (p.frame !== this.frame) { p.frame = this.frame; this.setUniforms(p.uniforms.frame); }
     return p;
   }
+  gpuName() { return gpuNameOf(this.gl); }
   setUniforms(list) { for (let i = 0; i < list.length; i++) list[i].set(this.gl, list[i].at, this); }
 
   /* ---------- Meshes ---------- */

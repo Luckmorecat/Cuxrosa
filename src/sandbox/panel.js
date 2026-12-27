@@ -180,15 +180,7 @@
   }
 
   async function copy(text, from) {
-    let done = true;
-    try { await navigator.clipboard.writeText(text); } catch (_) { // not allowed, for example for a page from a file
-      const area = el("textarea", { value: text, className: "sbx-copy" });
-      root.append(area);
-      area.select();
-      done = document.execCommand("copy");
-      area.remove();
-    }
-    const label = from.textContent;
+    const done = await copyText(text), label = from.textContent;
     from.textContent = done ? "Copied" : "Copying is not allowed here";
     setTimeout(() => { from.textContent = label; }, 1200);
   }

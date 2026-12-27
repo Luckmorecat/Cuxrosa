@@ -54,12 +54,7 @@ function suitableQuality() {
   if (!gl) return "low"; // the engine will tell the player
   try {
     const fine = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); // null if the context is lost already
-    let card = String(gl.getParameter(gl.RENDERER));
-    if (card === "WebKit WebGL") { // Chrome and Safari hide the name there. Firefox does not, and warns about the extension
-      const info = gl.getExtension("WEBGL_debug_renderer_info");
-      if (info) card = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-    }
-    if (/swiftshader|llvmpipe|software|basic render/i.test(card) || !fine || !fine.precision || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) return "low";
+    if (/swiftshader|llvmpipe|software|basic render/i.test(gpuNameOf(gl)) || !fine || !fine.precision || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) return "low";
   } finally {
     const away = gl.getExtension("WEBGL_lose_context"); // browsers allow only some contexts, and phones have little memory
     if (away) away.loseContext();

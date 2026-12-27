@@ -59,6 +59,12 @@ the scene, or to the exceptions at the top of `time.test.js`. `robust.test.js` h
 storage), `graphics:*` (the browser takes the graphics away), `errors:*` (a mistake in the code must not freeze the picture without a message) and `pause:*` (the page is
 hidden or loses the focus). `rule:*` are decisions about the rules.
 
+## Recorder (`recorder:*`)
+
+Plays pictures with known times and costs and looks for them in the report, also with a made-up timer for the graphics card,
+which the simulated one lacks. `recorder:graphics-settings` lets the automatic resolution change the size in between.
+`recorder:on-a-phone` goes the way of a player, from the pause screen to the copied text.
+
 ## Loading and content (`load:*`, `content:*`)
 
 `load:*` breaks copies of the game (missing file, syntax error, forgotten comma in the manifest...) and checks what the page
@@ -167,7 +173,7 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads, for each of
 ## Files
 
 `run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `render.test.js`, `effects.test.js`, `graphics.test.js`,
-`sandbox.test.js`, `compare.test.js`, `time.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
+`sandbox.test.js`, `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`, `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`), `lib/flashes.js` (counts flashes). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the
 game that a test may break), `lib/results.js` (the maths of the benchmark).

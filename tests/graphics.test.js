@@ -537,7 +537,7 @@ module.exports = [
       for (let i = 0; i < 4; i++) { await press(page.locator("#btn-gfx")); seen.push(await page.innerText("#btn-gfx")); }
       assert.deepEqual(seen, ["LOW", "MED", "HIGH", "OWN"]);
       const button = await page.locator("#btn-gfx").boundingBox();
-      if (phone) assert(button.width >= 40 && button.height >= 36, JSON.stringify(button));
+      if (phone) assert(button.width >= (width < 340 ? 34 : 40) && button.height >= 36, JSON.stringify(button)); // see smoke:hud-buttons-have-room
       assert.equal(await page.evaluate(() => G === run && appMode), "play");
     },
   })),
@@ -587,6 +587,35 @@ module.exports = [
       await keyboard.press("Escape");
       await keyboard.press("Escape");
       await page.waitForFunction((t) => appMode === "play" && G.elapsed > t, t);
+    },
+  },
+
+  {
+    name: "options:menu-full-screen",
+    async run(env) {
+      const { page } = await env.open();
+      const { keyboard } = page;
+      const full = (on) => page.waitForFunction((x) => Boolean(document.fullscreenElement) === x && $("btn-pause-full").textContent.endsWith(x ? "On" : "Off"), on, { timeout: 5000 });
+      const state = () => page.evaluate(() => [graphicsMenuIsOpen(), appMode, document.activeElement.name || document.activeElement.id]);
+      await page.click("#btn-play");
+      await page.waitForFunction(() => G.elapsed > 0.1);
+      await keyboard.press("Escape");
+      await page.click("#btn-pause-gfx");
+      // The key works here, too, and the menu stays with its focus
+      for (const on of [true, false, true]) { await keyboard.press("KeyF"); await full(on); assert.deepEqual(await state(), [true, "pause", "gfx-preset"]); }
+      await keyboard.press("ArrowLeft");
+      assert.equal((await inUse(page)).quality, "medium");
+      // Where the browser gives Esc to the page, it closes the menu and nothing else
+      await keyboard.press("Escape");
+      assert.deepEqual(await state(), [false, "pause", "btn-pause-gfx"]);
+      await full(true);
+      // Mostly it keeps the key for itself and only leaves full screen
+      await keyboard.press("Enter");
+      await page.evaluate(() => document.exitFullscreen());
+      await full(false);
+      assert.deepEqual(await state(), [true, "pause", "gfx-preset"]);
+      await keyboard.press("Escape");
+      assert.deepEqual(await state(), [false, "pause", "btn-pause-gfx"]);
     },
   },
 

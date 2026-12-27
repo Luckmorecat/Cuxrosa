@@ -22,6 +22,7 @@ function inputWasRead() {
 }
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
   if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
     if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
     return;
@@ -71,10 +72,9 @@ function joyMetrics() {
   return { halfR: w * 0.5, maxR: w * 0.39 };
 }
 
+// The middle of the resting ring. Measured, because the CSS also keeps it clear of a camera cutout, for example in full screen
 function joyHomeCenter(halfR) {
-  const marginL = window.innerWidth <= 640 ? 22 : 28;
-  const marginB = window.innerWidth <= 640 ? 24 : 26;
-  return { cx: marginL + halfR, cy: window.innerHeight - marginB - halfR };
+  return { cx: joyBase.offsetLeft + halfR, cy: joyBase.offsetTop + halfR };
 }
 
 function clampJoyCenter(cx, cy, halfR) {
@@ -249,6 +249,24 @@ window.addEventListener("pointerdown", (e) => {
   }
 }, { capture: true });
 
+// When the bars of the browser come or go, for example with full screen, the page moves below fingers that lie still. The next
+// move of each only tells where it is now: the stick keeps its angle and the camera does not jump.
+const shifted = new Set(); // pointer ids
+window.addEventListener("resize", () => {
+  for (const id of [joyPtrId, camPtrId]) if (id !== null) shifted.add(id);
+});
+function followShift(e) {
+  if (!shifted.delete(e.pointerId)) return;
+  if (e.pointerId === joyPtrId) {
+    joyCx += e.clientX - joyLastX;
+    joyCy += e.clientY - joyLastY;
+    positionJoyBase(joyCx, joyCy, joyMetrics().halfR);
+  } else if (e.pointerId === camPtrId) {
+    camLastX = e.clientX;
+    camLastY = e.clientY;
+  }
+}
+
 window.addEventListener("pointermove", (e) => {
   if (appMode !== "play") return;
   // Mouse-only stuck-button guard (NEVER apply e.buttons check to touch/pen on Android WebView)
@@ -290,6 +308,7 @@ window.addEventListener("pointermove", (e) => {
       }
     }
   }
+  followShift(e);
   if (e.pointerId === joyPtrId) {
     joyMove(e.clientX, e.clientY);
   } else if (e.pointerId === camPtrId) {
@@ -304,6 +323,7 @@ window.addEventListener("pointermove", (e) => {
 
 function handlePointerEnd(e) {
   const isCancel = e.type === "pointercancel";
+  shifted.delete(e.pointerId); // a mouse keeps its id
   const now = performance.now();
   if (e.pointerId === joyPtrId) {
     let deltaTag = "";
@@ -344,6 +364,8 @@ $("btn-interact").addEventListener("click", () => {
 });
 
 // UI Buttons
+// Those of the HUD do not take the keyboard when they are clicked. Otherwise Space would press them again on the next screen
+document.querySelector(".util-row").addEventListener("mousedown", (e) => e.preventDefault());
 $("btn-play").addEventListener("click", restartRun);
 $("btn-play-again").addEventListener("click", restartRun);
 $("btn-restart-pause").addEventListener("click", restartRun);
@@ -363,3 +385,4 @@ $("btn-graphics-done").addEventListener("click", closeGraphicsMenu);
 $("btn-sfx").addEventListener("click", toggleMute);
 $("btn-start-sfx").addEventListener("click", toggleMute);
 $("btn-pause-sfx").addEventListener("click", toggleMute);
+for (const id of ["btn-full", "btn-start-full", "btn-pause-full"]) $(id).addEventListener("click", toggleFullScreen);

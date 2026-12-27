@@ -43,6 +43,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `SLIDE`: Dash / slope-slide downhill
   - Drag open right side: Orbit camera manually
   - Contextual button appears near Chests or the Boss Skull Portal
+  - Full screen button (top right, start and pause screens): not on iPhones, whose browsers do not allow it
 - **Desktop**:
   - `WASD` / Arrow Keys: Move
   - `Space`: Jump (double/multi-jump)
@@ -50,6 +51,18 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - Drag right side or `Q` / `E`: Orbit camera
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
+  - `F`: Full screen (`Esc` leaves it and pauses)
+
+## Recording the speed of a run
+
+If the game is slower than the display of a device, it can record why. Pause a run, press **Record Speed**, let the thin line at the
+top of the screen finish, and play on; the FPS counter is red meanwhile. For a comparison, play a minute with `HIGH` and a minute
+with `LOW`, or with mixes of your own: the report keeps all of them apart, and also every size of the picture that the automatic
+resolution has chosen. Then pause and press **Copy Recording** (it is also on the screen at the end of a run). The report is plain
+text: how evenly the pictures came, how much time the rules, the HUD, the 3D picture, the 2D layer, the browser and, if it tells,
+the graphics card took, how fast the display is when nothing is drawn, whether late pictures are scattered or come in stretches,
+whether that has to do with touching the screen, and the longest gaps. It names the browser, the graphics chip, the size of the
+window and the graphics options. Nothing is sent anywhere. See `src/ui/recorder.js`.
 
 ## Sandbox and benchmark
 
@@ -91,7 +104,7 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 | `src/content` | heroes, foes, bosses, maps, props, weapons, shots, hazards, effects, upgrades, models |
 | `src/game` | rules: state, stats, combat, spawning, the step of 1/60 s |
 | `src/render`, `src/audio` | WebGL engine and shaders, graphics options and presets (`looks.js`), automatic resolution, models, ground, light, marks on the ground, effects, motion between two steps, 2D overlay, minimap, sounds |
-| `src/ui` | HUD, screens, settings and their menu, input, what interrupts a run |
+| `src/ui` | HUD, screens, settings and the menu for the graphics, full screen, input, what interrupts a run, the recorder for the speed |
 | `src/core` | maths, the clock, checks of the content definitions |
 | `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
 

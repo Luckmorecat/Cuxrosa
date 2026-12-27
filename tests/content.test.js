@@ -56,7 +56,7 @@ module.exports = [
         await page.reload({ waitUntil: "commit" });
         await page.waitForFunction(() => window.loadGame && document.getElementById("btn-start-sfx"));
         const buttons = () => page.evaluate(() => [...document.querySelectorAll("#screen-start button")].map((b) => (b.click(), b.disabled)));
-        assert.deepEqual(await buttons(), [true, true, true]);
+        assert.deepEqual(await buttons(), [true, true, true, true]);
         release();
         await page.waitForFunction(() => window.__GAME__ && !document.getElementById("btn-play").disabled);
         await chooseGraphics(page, "Preset", "Low");

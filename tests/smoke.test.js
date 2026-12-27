@@ -33,10 +33,14 @@ async function fingers(page) {
       const from = down.get(id);
       for (let k = 1; k <= 5; k++) { down.set(id, { id, x: from.x + (x - from.x) * k / 5, y: from.y + (y - from.y) * k / 5 }); await send("touchMove"); }
     },
+    async shift(dy) { for (const p of down.values()) p.y += dy; await send("touchMove"); }, // all fingers at once, as when the page moves below them
     async lift(id) { const point = down.get(id); down.delete(id); await send("touchEnd", [point]); }, // names the finger that leaves
   };
 }
 const centre = async (page, sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+// How many of the places that offer full screen can be seen, on whatever screen they are
+const fullScreenPlaces = (page) => page.evaluate(() => [...document.querySelectorAll(".full-only")].filter((el) => getComputedStyle(el).display !== "none").length);
 
 module.exports = [
   {
@@ -249,6 +253,212 @@ module.exports = [
       await page.setViewportSize({ width: 700, height: 500 });
       await page.waitForFunction(() => engine.canvas.width === 700 && document.getElementById("fx-canvas").width === 700, null, { timeout: 5000 });
       await assertDrawn(page, "after resizing");
+    },
+  },
+  {
+    name: "smoke:full-screen",
+    async run(env) {
+      const { page } = await env.open();
+      const until = async (on, how) => {
+        await page.waitForFunction((x) => Boolean(document.fullscreenElement) === x, on, { timeout: 5000 }).catch(() => assert.fail(`${how}: full screen is not ${on ? "on" : "off"}`));
+        await page.waitForFunction((x) => ["btn-start-full", "btn-pause-full"].every((id) => $(id).textContent === `Full Screen: ${x ? "On" : "Off"}`), on, { timeout: 5000 });
+        const [picture, wanted] = await page.evaluate((x) => {
+          const el = document.createElement("div");
+          el.innerHTML = x ? SVG_FULL_LEAVE : SVG_FULL_ENTER;
+          return [$("btn-full").innerHTML, el.innerHTML];
+        }, on);
+        assert.equal(picture, wanted, `${how}: wrong picture on the button`);
+      };
+      await page.click("#btn-start-full"); await until(true, "start screen");
+      await page.keyboard.press("KeyF"); await until(false, "key on the start screen");
+      await page.click("#btn-play"); await untilMode(page, "play");
+      // The buttons and the key of the game do not stop the run, neither on the way in nor out
+      await page.click("#btn-full"); await until(true, "HUD");
+      await page.click("#btn-full"); await until(false, "HUD again");
+      await page.keyboard.press("KeyF"); await until(true, "key");
+      await page.keyboard.press("KeyF"); await until(false, "key again");
+      assert.equal(await mode(page), "play", "the run was paused");
+      // Only the key by itself, and once per press
+      await page.keyboard.press("Control+KeyF"); await page.keyboard.press("Meta+KeyF"); await page.keyboard.press("Alt+KeyF");
+      await page.waitForTimeout(150);
+      await until(false, "Ctrl+F");
+      await page.keyboard.down("KeyF"); await until(true, "holding F");
+      await page.keyboard.down("KeyF"); // the keyboard repeats it
+      await page.waitForTimeout(150);
+      await until(true, "still holding F");
+      await page.keyboard.up("KeyF");
+      // Esc leaves full screen without a word to the page; tests cannot press it that way
+      await page.evaluate(() => document.exitFullscreen()); await until(false, "Esc");
+      assert.equal(await mode(page), "pause", "the run goes on after Esc");
+      await page.click("#btn-pause-full"); await until(true, "pause screen");
+      assert.equal(await activeScreens(page), "screen-pause");
+      await page.click("#btn-resume"); await untilMode(page, "play");
+      await assertDrawn(page, "full screen");
+    },
+  },
+  {
+    name: "smoke:hud-buttons-have-room", // five of them, next to the slots and the boss bar
+    async run(env) {
+      for (const size of ["320x568", "344x882", "360x740", "390x844", "568x320", "667x375", "844x390", "1280x720"]) {
+        const [width, height] = size.split("x").map(Number), phone = width < 1000;
+        const { page, close } = await env.open({ frozen: true, context: { viewport: { width, height }, isMobile: phone, hasTouch: phone } });
+        await page.addStyleTag({ content: "* { transition: none !important; animation: none !important; }" });
+        const look = (text) => page.evaluate((text) => {
+          if (text) $("btn-gfx").textContent = text;
+          const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+          const apart = ([a, b, c, d], [e, f, g, h]) => c <= e || g <= a || d <= f || h <= b;
+          const buttons = [...document.querySelectorAll(".util-btn")].filter((el) => el.offsetWidth), places = buttons.map(box);
+          const others = [...document.querySelectorAll(".slot-badge, .stat-row, .mini-stats, #timer-box, #wave-label, #boss-bar-wrap, #minimap, #fps-tag")];
+          return {
+            count: places.length, narrow: Math.min(...places.map(([a, , c]) => c - a)), small: Math.min(...places.map(([a, b, c, d]) => Math.min(c - a, d - b))),
+            outside: places.filter(([a, b, c, d]) => a < 0 || b < 0 || c > innerWidth || d > innerHeight).length,
+            covered: others.filter((el) => places.some((p) => !apart(p, box(el)))).map((el) => `${el.id || el.className} ${box(el)}`),
+            missed: buttons.filter((el, i) => document.elementFromPoint((places[i][0] + places[i][2]) / 2, (places[i][1] + places[i][3]) / 2).closest("button") !== el).map((el) => el.id),
+            cut: buttons.filter((el, i) => { const r = document.createRange(); r.selectNodeContents(el); const [a, , c] = box(r); return a <= places[i][0] || c >= places[i][2]; }).map((el) => el.id),
+          };
+        }, text);
+        await page.evaluate(() => {
+          __GAME__.start();
+          choose("autoCam", true);
+          for (const id of Object.keys(WEAPONS).slice(0, 4)) G.weapons[id] = { lvl: 8 };
+          for (const id of Object.keys(TOMES).slice(0, 4)) G.tomes[id] = 8;
+          G.overchargeTimer = G.magnetTimer = 10; G.finalSwarm = true; G.gold = G.kills = 888;
+          __GAME__.summonMainBoss();
+          updateSlotsUI(); updateHUD(120);
+        });
+        for (const text of ["LOW", "MED", "HIGH", "OWN"]) {
+          const { narrow, small, ...rest } = await look(text);
+          assert.deepEqual(rest, { count: 5, outside: 0, covered: [], missed: [], cut: [] }, `${size}, ${text}: ${JSON.stringify(rest)}`);
+          assert(small >= 26, `${size}: a button of ${small} px`);
+        }
+        const boss = await page.locator("#boss-bar-wrap").boundingBox();
+        assert(boss.y + boss.height < height * 0.4, `${size}: the boss bar lies over the fight`);
+        if (phone) { // iPhones have only four, those can be as wide as a finger needs them on every phone
+          await page.evaluate(() => { $("btn-full").hidden = true; });
+          const { narrow, covered } = await look("HIGH");
+          assert.deepEqual([narrow, covered], [40, []], `${size}, without full screen: ${narrow}, ${covered}`);
+          await page.evaluate(() => { $("btn-full").hidden = false; });
+        }
+        // With text twice as large the parts of the HUD may lie on top of each other, but every button can be seen and tapped
+        await page.evaluate(() => {
+          $("btn-gfx").textContent = "HIGH";
+          const all = [...document.querySelectorAll("#hud *")], sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
+          all.forEach((el, i) => { el.style.fontSize = sizes[i] * 2 + "px"; });
+        });
+        const { count, outside, missed, cut } = await look();
+        assert.deepEqual({ count, outside, missed, cut }, { count: 5, outside: 0, missed: [], cut: [] }, `${size}, large text: ${JSON.stringify({ outside, missed, cut })}`);
+        await close();
+      }
+    },
+  },
+  {
+    name: "smoke:space-after-hud-buttons", // it must not press the button again that was clicked last
+    async run(env) {
+      const { page } = await env.open();
+      const look = () => page.evaluate(() => (window.look = () => [Boolean(document.fullscreenElement), sfx.muted, engine.quality, autoCam].join())());
+      await page.click("#btn-play"); await untilMode(page, "play");
+      for (const id of ["btn-full", "btn-sfx", "btn-gfx", "btn-cam"]) {
+        const before = await look();
+        await page.click("#" + id);
+        await page.waitForFunction((x) => window.look() !== x, before, { timeout: 5000 });
+        const chosen = await look();
+        await page.evaluate(() => __GAME__.triggerLevelUp());
+        await page.keyboard.press("Space"); await page.waitForTimeout(100);
+        assert.equal(await look(), chosen, `Space on the upgrade screen presses ${id}`);
+        await page.evaluate(() => pickUpgrade(0, true));
+      }
+    },
+  },
+  {
+    name: "smoke:joystick-beside-a-cutout", // where the CSS moves the ring, for example in full screen
+    async run(env) {
+      for (const viewport of [{ width: 390, height: 844 }, { width: 800, height: 360 }]) {
+        const { page } = await env.open({ context: { ...PHONE, viewport } });
+        await quietRun(page);
+        for (const [left, bottom] of [[0, 0], [44, 21]]) {
+          await page.evaluate(([l, b]) => { document.documentElement.style.setProperty("--safe-l", l + "px"); document.documentElement.style.setProperty("--safe-b", b + "px"); }, [left, bottom]);
+          const f = await fingers(page), [x, y] = await centre(page, "#joy-base"), where = `${viewport.width} wide, cutout ${left}, ${bottom}`;
+          await f.press(1, x, y);
+          assert.deepEqual(await page.evaluate(() => [inputState.joyX, inputState.joyY]), [0, 0], `${where}: a thumb on the middle of the ring moves the hero`);
+          await f.drag(1, x + 40, y);
+          await page.waitForFunction(() => inputState.joyX > 0.9, null, { timeout: 5000 }).catch(() => assert.fail(`${where}: the stick does not follow`));
+          await f.lift(1);
+        }
+      }
+    },
+  },
+  {
+    name: "smoke:page-moves-below-the-fingers", // because the bars of the browser come or go with full screen
+    async run(env) {
+      const { page } = await env.open({ context: PHONE });
+      await quietRun(page);
+      await page.evaluate(() => { autoCam = false; });
+      const f = await fingers(page), [x, y] = await centre(page, "#joy-base"), { width, height } = PHONE.viewport;
+      const held = () => page.evaluate(() => [inputState.joyX, inputState.joyY, camYaw, camPitch].map((v) => Number(v.toFixed(3))));
+      await f.press(1, x, y); await f.press(2, 300, 300);
+      const still = await held();
+      for (const bars of [80, 0]) { // the same places on the glass, but the page begins higher up, and then lower again
+        await page.setViewportSize({ width, height: height + bars });
+        await page.waitForFunction((h) => window.innerHeight === h && shifted.size === 2, height + bars, { timeout: 5000 });
+        await f.shift(bars || -80);
+        await page.waitForFunction((at) => joyLastY === at[0] && camLastY === at[1], [y + bars, 300 + bars], { timeout: 5000 });
+        assert.deepEqual(await held(), still, `bars of ${bars}: fingers that lie still walk or look around`);
+      }
+      // Both go on from there
+      await f.drag(1, x + 40, y); await f.drag(2, 240, 300);
+      await page.waitForFunction((yaw) => inputState.joyX > 0.9 && camYaw > yaw + 0.2, still[2], { timeout: 5000 });
+    },
+  },
+  // iPhones do not have it, frames may not use it
+  ...["missing", "forbidden"].map((how) => ({
+    name: "smoke:full-screen-" + how,
+    async run(env) {
+      const { page } = await env.open();
+      assert(await fullScreenPlaces(page) >= 4, "it is not offered where it is allowed");
+      await page.addInitScript((missing) => {
+        for (const name of ["fullscreenEnabled", "webkitFullscreenEnabled"]) {
+          if (missing) delete Document.prototype[name]; else Object.defineProperty(Document.prototype, name, { get: () => false });
+        }
+        Element.prototype.requestFullscreen = Element.prototype.webkitRequestFullscreen = () => { throw new Error("asked for it anyway"); };
+      }, how === "missing");
+      await page.reload();
+      assert.equal(await fullScreenPlaces(page), 0, "it is offered all the same");
+      await page.keyboard.press("KeyF");
+      await page.click("#btn-play"); await untilMode(page, "play");
+      await page.keyboard.press("KeyF");
+      assert.equal(await mode(page), "play");
+    },
+  })),
+  {
+    name: "smoke:full-screen-refused", // at the last moment. The runner fails the test if nobody catches that
+    async run(env) {
+      const { page } = await env.open();
+      await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError("no")); });
+      await page.click("#btn-start-full");
+      await page.waitForTimeout(100);
+      assert.equal(await text(page, "btn-start-full"), "Full Screen: Off");
+    },
+  },
+  {
+    name: "smoke:full-screen-old-safari", // before 16.4: only names of its own, and no promise
+    async run(env) {
+      const { page } = await env.open();
+      await page.addInitScript(() => {
+        const { requestFullscreen } = Element.prototype, { exitFullscreen } = Document.prototype;
+        const element = Object.getOwnPropertyDescriptor(Document.prototype, "fullscreenElement");
+        for (const name of ["fullscreenEnabled", "fullscreenElement", "exitFullscreen"]) delete Document.prototype[name];
+        delete Element.prototype.requestFullscreen;
+        Object.defineProperty(Document.prototype, "webkitFullscreenElement", element);
+        Element.prototype.webkitRequestFullscreen = function () { requestFullscreen.call(this); };
+        Document.prototype.webkitExitFullscreen = function () { exitFullscreen.call(this); };
+        window.addEventListener("fullscreenchange", (e) => { e.stopImmediatePropagation(); document.dispatchEvent(new Event("webkitfullscreenchange")); }, true);
+      });
+      await page.reload();
+      assert(await fullScreenPlaces(page) >= 4, "it is not offered");
+      for (const state of ["On", "Off", "On"]) {
+        await page.click("#btn-start-full");
+        await page.waitForFunction((t) => $("btn-start-full").textContent === `Full Screen: ${t}`, state, { timeout: 5000 });
+      }
     },
   },
   {

@@ -99,6 +99,7 @@ function drawScene() {
   engine.drawSky();
   engine.drawEffects();
   engine.drawWarnings();
+  recorder.part("scene");
 
   // 2D Overlay & Minimap
   renderOverlay(isMenu);
