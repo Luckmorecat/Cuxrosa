@@ -279,6 +279,10 @@ class Engine {
     if (p.frame !== this.frame) { p.frame = this.frame; this.setUniforms(p.uniforms.frame); }
     return p;
   }
+  gpuName() {
+    const { gl } = this, info = gl.getExtension("WEBGL_debug_renderer_info");
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  }
   setUniforms(list) { for (let i = 0; i < list.length; i++) list[i].set(this.gl, list[i].at, this); }
 
   /* ---------- Meshes ---------- */

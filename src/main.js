@@ -31,12 +31,16 @@ function frame(ts) {
     fpsFrames = 0; fpsSince = ts;
   }
 
-  const dt = clock.next(ts);
+  const dt = clock.next(ts), still = recorder.begin(ts);
+  let steps = 0;
   guarded(() => {
-    const steps = advance(dt);
-    renderScene();
+    steps = advance(dt);
+    recorder.part("rules");
+    if (!still) renderScene();
+    recorder.part("overlay"); // before that, drawScene() has booked the 3D picture
     return steps > 0 || appMode !== "play";
   });
+  recorder.end(steps);
 }
 
 /* Everything that moves on by itself: the picture shows a moment `dt` seconds later than the one before.
@@ -68,7 +72,12 @@ function advance(dt) {
     }
     if (ahead < 0 || appMode !== "play") ahead = 0; // a card, the end of the run: time stands still
     hudTick += dt;
-    if (hudTick >= 0.08) { hudTick = 0; updateHUD(curFps); }
+    if (hudTick >= 0.08) {
+      hudTick = 0;
+      recorder.part("rules");
+      updateHUD(curFps);
+      recorder.part("hud");
+    }
   }
   return steps;
 }

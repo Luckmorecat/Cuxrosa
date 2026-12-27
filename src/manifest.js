@@ -43,6 +43,7 @@ const GAME_FILES = [
   "src/ui/settings.js",
   "src/ui/input.js",
   "src/ui/interruptions.js",
+  "src/ui/recorder.js",
   // Content: the formats are in src/game/definitions.js. Within a kind, the order is the order of cards and line-ups.
   "src/content/upgrades.js",
   "src/content/models/landmarks.js",

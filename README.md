@@ -49,6 +49,15 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
 
+## Recording the speed of a run
+
+If the game is slower than the display of a device, it can record why. Pause a run, press **Record Speed**, let the thin line at the
+top of the screen finish, and play on; the FPS counter is red meanwhile. For a comparison, play a minute with `HI` and a minute
+with `LO`. Then pause and press **Copy Recording** (it is also on the screen at the end of a run). The report is plain text: how
+evenly the pictures came, how much time the rules, the HUD, the 3D picture, the 2D layer, the browser and, if it tells, the
+graphics card took, how fast the display is when nothing is drawn, and the longest gaps. It names the browser, the graphics
+chip and the size of the window. Nothing is sent anywhere. See `src/ui/recorder.js`.
+
 ## Sandbox and benchmark
 
 `sandbox.html` opens the game with a panel for trying things out. Open the file, or, on a phone and once it is published,
@@ -85,7 +94,7 @@ Plain scripts that share one global scope, loaded in the order of `src/manifest.
 | `src/content` | heroes, foes, bosses, maps, props, weapons, upgrades, models |
 | `src/game` | rules: state, stats, combat, spawning, the step of 1/60 s |
 | `src/render`, `src/audio` | WebGL engine and shaders, models, ground, light, marks on the ground, effects, motion between two steps, 2D overlay, minimap, sounds |
-| `src/ui` | HUD, screens, settings, input, what interrupts a run |
+| `src/ui` | HUD, screens, settings, input, what interrupts a run, the recorder for the speed |
 | `src/core` | maths, the clock, checks of the content definitions |
 | `src/sandbox` | the sandbox and its benchmark, see above. Not loaded by the game |
 

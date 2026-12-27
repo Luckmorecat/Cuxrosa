@@ -61,11 +61,7 @@
   }
 
   const pixel = new Uint8Array(4);
-  function gpuName() {
-    const gl = engine.gl;
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  }
+  const gpuName = () => engine.gpuName();
   Sandbox.probe = {
     count,
     gpuName,

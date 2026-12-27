@@ -84,7 +84,6 @@ label.sbx-btn { display: inline-flex; align-items: center; }
 #sandbox select, #sandbox input[type="number"], #sandbox textarea { flex: 1; min-width: 0; min-height: 34px; padding: 5px 8px; border: 1px solid var(--edge); border-radius: 8px; background: #0b121b; }
 #sandbox textarea { width: 100%; margin: 6px 0; font-family: monospace; }
 @media (pointer: coarse) { #sandbox :is(select, input, textarea) { font-size: 16px; } } /* iPhones zoom into smaller ones */
-.sbx-copy { position: fixed; top: 0; left: 0; opacity: 0; }
 .sbx-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--quiet); overflow-wrap: anywhere; }
 .sbx-error { margin: 6px 0 0; color: #fda4a4; }
 .sbx-fact { margin: 0; line-height: 1.45; }

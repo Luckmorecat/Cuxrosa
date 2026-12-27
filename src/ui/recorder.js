@@ -1,0 +1,258 @@
+"use strict";
+
+/* Records how evenly the pictures of a run come and what each of them cost, so that somebody who does not have the device can
+   see why it is slower than its display. The player starts it on the pause screen, plays, and copies the report from there or
+   from the end screen. Nothing is sent anywhere. While it is off, it costs one `if` per call.
+
+   frame() in main.js calls begin() and end(); in between, part("...") books the time since the last call. */
+
+const MOST_RECORDED = 72000; // pictures: 10 minutes at 120 Hz
+const CHECK_WARM = 200, CHECK_TIME = 1500; // ms, see check()
+const GPU_EVERY = 5; // asking the graphics card for its time is work, too, so only every fifth picture does
+// ms of one picture. wait: from the beginning of the picture until the browser calls the game. after: what the browser does when
+// the game is done (layout, painting, handing over). gpu: time of the graphics card for the 3D picture, 0 if it was not asked
+const PARTS = ["wait", "rules", "hud", "scene", "overlay", "after", "gpu"];
+// at: seconds since the start. gap: ms since the picture before, 0 if there was none. steps: of the game. setup: index of setups
+const COLUMNS = [...PARTS, "at", "gap", "steps", "foes", "draws", "setup"];
+
+class Recorder {
+  constructor() {
+    this.on = false;
+    this.count = 0;      // recorded pictures
+    this.data = null;    // column -> Float32Array, one number per picture
+    this.setups = [];    // "high 1122x1245": the graphics setting and the size of the picture
+    this.checks = [];    // { at, hertz }, see check()
+    this.row = -1;       // the picture that is being recorded, -1: none
+    this.mark = 0;       // when the last part ended
+    this.before = 0;     // time of the picture before, 0 if that was not recorded
+    this.mode = "";      // appMode at the picture before
+    this.checking = null;
+    this.gl = null;      // the context that `timer` and `asked` belong to
+    this.timer = null;   // extension that measures the graphics card
+    this.asked = [];     // { query, row } without an answer yet
+    this.asking = false;
+    // A message to itself arrives when the browser has finished the picture
+    this.ended = new Float64Array(8);
+    this.channel = new MessageChannel();
+    this.channel.port1.onmessage = ({ data: row }) => { if (this.data) this.data.after[row] = performance.now() - this.ended[row % 8]; };
+  }
+
+  start() {
+    if (!this.data) this.data = Object.fromEntries(COLUMNS.map((c) => [c, new Float32Array(MOST_RECORDED)]));
+    this.on = true;
+    this.count = this.before = 0;
+    this.setups = []; this.checks = [];
+    this.started = 0;
+    this.mode = ""; // checks the display at once
+    this.showButtons();
+  }
+  stop() {
+    this.on = false;
+    this.row = -1;
+    this.endCheck();
+    this.showButtons();
+  }
+
+  /* ---------- A picture ---------- */
+  // ts: what requestAnimationFrame() reports. Returns true if nothing should be drawn, see check().
+  begin(ts) {
+    if (!this.on) return false;
+    if (!this.started) this.started = ts;
+    if (this.mode !== appMode) {
+      this.mode = appMode;
+      this.endCheck();
+      if (appMode === "pause" || appMode === "end") this.startCheck(ts);
+      this.showButtons();
+    }
+    if (engine.lost) this.gl = null; // its queries are gone, too
+    if (appMode !== "play" || engine.lost || this.count === MOST_RECORDED) {
+      this.row = -1; this.before = 0;
+      return this.check(ts);
+    }
+    const { data } = this, row = this.row = this.count++;
+    for (const c of COLUMNS) data[c][row] = 0;
+    data.at[row] = (ts - this.started) / 1000;
+    data.gap[row] = this.before ? ts - this.before : 0;
+    data.setup[row] = this.setupNow();
+    this.before = ts;
+    data.wait[row] = Math.max(0, performance.now() - ts);
+    this.askGpu(row);
+    this.mark = performance.now();
+    return false;
+  }
+  part(name) {
+    if (this.row < 0) return;
+    const now = performance.now();
+    this.data[name][this.row] += now - this.mark;
+    this.mark = now;
+  }
+  end(steps) {
+    const { row, data } = this;
+    if (row < 0) return;
+    if (this.asking) { this.timer.endQueryEXT(this.timer.TIME_ELAPSED_EXT); this.asking = false; }
+    data.steps[row] = steps;
+    data.foes[row] = G.enemies.length;
+    data.draws[row] = engine.drawCalls;
+    this.row = -1;
+    this.ended[row % 8] = performance.now();
+    this.channel.port2.postMessage(row);
+  }
+  setupNow() {
+    const { width, height } = engine.canvas, last = this.setups.length - 1, name = `${engine.quality} ${width}x${height}`;
+    if (this.setups[last] === name) return last;
+    const known = this.setups.indexOf(name);
+    return known < 0 ? this.setups.push(name) - 1 : known;
+  }
+
+  // Answers come some pictures later. Many browsers do not have this extension, then `gpu` stays 0
+  askGpu(row) {
+    const { gl } = engine;
+    if (this.gl !== gl) { // another graphics setting may bring another canvas
+      this.gl = gl; this.asked = [];
+      this.timer = gl.getExtension("EXT_disjoint_timer_query");
+    }
+    const { timer, asked } = this;
+    if (!timer) return;
+    while (asked.length && timer.getQueryObjectEXT(asked[0].query, timer.QUERY_RESULT_AVAILABLE_EXT)) {
+      const { query, row: of } = asked.shift();
+      // After an interruption of the graphics card the numbers are nonsense
+      if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) this.data.gpu[of] = timer.getQueryObjectEXT(query, timer.QUERY_RESULT_EXT) / 1e6;
+      timer.deleteQueryEXT(query);
+    }
+    if (row % GPU_EVERY || asked.length > 5) return;
+    const query = timer.createQueryEXT();
+    timer.beginQueryEXT(timer.TIME_ELAPSED_EXT, query);
+    asked.push({ query, row });
+    this.asking = true;
+  }
+
+  /* ---------- The display alone ----------
+     A phone may slow its display down to save its battery or because it is hot. To tell that from a game that is too slow, the
+     first moments of every pause draw nothing but a thin line that grows: something has to move, else some displays rest. The
+     last picture of the game stays on the screen meanwhile. */
+  startCheck(ts) {
+    const { canvas } = engine;
+    this.checking = { from: ts + CHECK_WARM, first: 0, last: 0, pictures: 0, canvas, width: canvas.width, height: canvas.height };
+    document.body.classList.add("checking-display");
+  }
+  check(ts) {
+    const c = this.checking;
+    if (!c) return false;
+    // A canvas that is new or has another size is empty and has to be drawn
+    if (engine.canvas !== c.canvas || c.canvas.width !== c.width || c.canvas.height !== c.height || ts >= c.from + CHECK_TIME) {
+      this.endCheck();
+      return false;
+    }
+    if (ts >= c.from) {
+      if (c.first) c.pictures++; else c.first = ts;
+      c.last = ts;
+    }
+    $("display-check").style.transform = `scaleX(${clamp(1 - (c.from + CHECK_TIME - ts) / (CHECK_WARM + CHECK_TIME), 0, 1)})`;
+    return true;
+  }
+  endCheck() {
+    const c = this.checking;
+    if (!c) return;
+    this.checking = null;
+    document.body.classList.remove("checking-display");
+    const ms = c.last - c.first;
+    if (ms >= 400) this.checks.push({ at: (c.first - this.started) / 1000, hertz: c.pictures / ms * 1000 }); // less says nothing
+  }
+
+  /* ---------- Buttons ---------- */
+  showButtons() {
+    $("btn-record").textContent = this.on ? "Stop Recording" : "Record Speed";
+    $("fps-tag").classList.toggle("recording", this.on);
+    for (const id of ["btn-copy-record", "btn-end-copy-record"]) $(id).hidden = !this.count;
+  }
+  async copy(button) {
+    const done = await copyText(this.report());
+    button.textContent = done ? "Copied" : "Copying is not allowed";
+    setTimeout(() => { button.textContent = "Copy Recording"; }, 1500);
+  }
+
+  /* ---------- The report ----------
+     Plain text, short enough to paste into a chat. */
+  report() {
+    const { data: d, count, checks, setups } = this, all = Array.from({ length: count }, (_, i) => i);
+    // The pace of the display: as checked, else the usual time between two pictures
+    const pace = checks.length ? 1000 / Math.max(...checks.map((c) => c.hertz)) : quantile(all.map((i) => d.gap[i]).filter(Boolean), 0.5) || 1000 / 60;
+    const isLate = (i) => d.gap[i] > pace * 1.5;
+    const sum = (rows, c) => rows.reduce((s, i) => s + d[c][i], 0);
+    const mean = (rows, c) => rows.length ? sum(rows, c) / rows.length : 0;
+    // Pictures per second; without those after a pause, which have no gap
+    const fps = (rows) => { const timed = rows.filter((i) => d.gap[i]); return timed.length ? timed.length / sum(timed, "gap") * 1000 : 0; };
+    const known = (rows, part) => part === "gpu" ? rows.filter((i) => d.gpu[i]) : rows;
+    const table = (head, lines) => [head, ...lines].map((line) => line.map((v, k) => String(v)[k ? "padStart" : "padEnd"](8)).join(""));
+    const ms = (v) => v.toFixed(2);
+    const average = (rows, part) => { const list = known(rows, part); return list.length ? ms(mean(list, part)) : "-"; };
+
+    const out = [
+      `CUXROSA SPEED RECORDING  game ${GAME_VERSION.replace("?v=", "") || "?"}  ${new Date().toISOString().slice(0, 16)}Z`,
+      `browser: ${navigator.userAgent}`,
+      `gpu: ${engine.gpuName()}`,
+      `window ${window.innerWidth}x${window.innerHeight}, pixel ratio ${+(window.devicePixelRatio || 1).toFixed(2)}, cores ${navigator.hardwareConcurrency || "?"}, memory ${navigator.deviceMemory || "?"}`,
+      `display with nothing to draw: ${checks.map((c) => `${c.hertz.toFixed(1)} Hz at ${c.at.toFixed(0)} s`).join(", ") || "not checked"}`,
+      `late: more than ${ms(pace * 1.5)} ms after the picture before`,
+      ...(count === MOST_RECORDED ? ["The recording is full, it ends before the run."] : []),
+    ];
+    setups.forEach((name, s) => {
+      const rows = all.filter((i) => d.setup[i] === s), late = rows.filter(isLate), gaps = new Map();
+      for (const i of rows) if (d.gap[i]) { const g = Math.round(d.gap[i]); gaps.set(g, (gaps.get(g) || 0) + 1); }
+      out.push("", `== ${name}: ${rows.length} pictures, ${fps(rows).toFixed(1)} per second, ${late.length} late`,
+        `ms between pictures: ${[...gaps].sort((a, b) => a[0] - b[0]).map(([g, n]) => `${g}:${n}`).join(" ")}`,
+        ...table(["ms", "average", "middle", "95%", "99%", "most"], PARTS.map((part) => {
+          const list = known(rows, part).map((i) => d[part][i]);
+          return list.length ? [part, average(rows, part), ...[0.5, 0.95, 0.99, 1].map((q) => ms(quantile(list, q)))] : [part, "unknown"];
+        })));
+      // What comes late is mostly the fault of the picture before
+      const causes = late.map((i) => i - 1), others = rows.filter((i) => i + 1 < count && d.gap[i + 1] && !isLate(i + 1));
+      if (causes.length) {
+        out.push("averages of the pictures just before a late one, and of the others",
+          ...table(["", ...PARTS, "steps"], [["late", causes], ["others", others]].map(([title, list]) =>
+            [title, ...PARTS.map((part) => average(list, part)), ms(mean(list, "steps"))])));
+      }
+    });
+
+    out.push("", "== every 10 seconds");
+    const tens = new Map();
+    for (const i of all) { const t = Math.floor(d.at[i] / 10) * 10; if (tens.has(t)) tens.get(t).push(i); else tens.set(t, [i]); }
+    out.push(...table(["second", "setup", "fps", "late", "worst", "foes", "draws", "game", "after", "gpu"], [...tens].map(([t, rows]) => [
+      t, setups[d.setup[rows[0]]].split(" ")[0], fps(rows).toFixed(1), rows.filter(isLate).length, Math.max(...rows.map((i) => d.gap[i])).toFixed(1),
+      mean(rows, "foes").toFixed(0), mean(rows, "draws").toFixed(0), ms(["rules", "hud", "scene", "overlay"].reduce((s, c) => s + mean(rows, c), 0)),
+      average(rows, "after"), average(rows, "gpu"),
+    ])));
+
+    const worst = all.filter((i) => i && isLate(i)).sort((a, b) => d.gap[b] - d.gap[a]).slice(0, 12).sort((a, b) => a - b);
+    if (worst.length) {
+      out.push("", "== longest gaps, with the picture before each",
+        ...table(["second", "gap", ...PARTS, "steps", "foes"], worst.map((i) => [d.at[i].toFixed(1), d.gap[i].toFixed(1), ...PARTS.map((part) => average([i - 1], part)), d.steps[i - 1], d.foes[i - 1]])));
+    }
+    return out.join("\n");
+  }
+}
+
+function quantile(list, q) {
+  if (!list.length) return 0;
+  const sorted = Float32Array.from(list).sort();
+  return sorted[Math.round((sorted.length - 1) * q)];
+}
+
+// Resolves with false if the browser does not allow it.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) { // for example for a page from a file
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  }
+}
+
+const recorder = new Recorder();
+$("btn-record").hidden = IN_SANDBOX; // there the clock is not the real one, and the sandbox has its own measurements
+$("btn-record").addEventListener("click", () => { if (recorder.on) recorder.stop(); else recorder.start(); });
+for (const id of ["btn-copy-record", "btn-end-copy-record"]) $(id).addEventListener("click", () => recorder.copy($(id)));
