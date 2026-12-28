@@ -63,7 +63,8 @@ hidden or loses the focus). `rule:*` are decisions about the rules.
 
 `rule:difficulty-*` work with the factors of `src/content/difficulties.js`, so other numbers there need no other test. They fail when a
 factor counts twice or not at all, when an attack changes its way or its warning, when anybody but the main boss rests less than on Easy,
-when Easy, Normal and Hard are no steps, or when one blow on Normal or Hard could kill a hero with full health.
+when Easy, Normal and Hard are no steps, when one blow on Normal or Hard could kill a hero with full health, or when
+nothing can hurt him for a shorter time than on Easy: after a blow, when the king comes, and while he is stunned.
 `SHOW=1 node tests/run.js rule:difficulty` prints what comes of the factors. `smoke:difficulty-*` looks whether the choice and the button that
 starts a run fit on small and large screens together.
 
