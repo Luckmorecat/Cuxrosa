@@ -469,10 +469,10 @@ These do not, so look here first:
   much. The usual cause: the last two numbers of `addBall()` are too high; 8 and 5 are enough for something small.
 - **Size of a map.** A larger one costs little, because only what can be seen is drawn: the ground in pieces, props one by one, and of what
   is lost in the fog only what stands out against the sky. So what counts is how far one can see and how close together props stand.
-  The fog of the valley ends at 112 metres, and it has 5 trees, rocks and pots on 1000 square metres. While the sun stands low, with
-  the second number of `sun` less than about half as long as the whole arrow, its glow lies on the horizon, and everything is drawn. With a radius of more than 240 the squares of the ground get larger than 2 metres,
-  so feet and marks fit less exactly. Foes stay with the hero on any map: they appear near him, and come back when he leaves them behind.
-  The minimap shows 76 metres around him, and arrows to what is further away.
+  The fog of the valley ends at 112 metres, and it has 5 trees, rocks and pots on 1000 square metres. Nothing is left out while the sun
+  stands lower than 32 degrees, because its glow lies on the horizon then. With a radius of more than 240 the squares of the ground get
+  larger than 2 metres, so feet and marks fit less exactly. Foes stay with the hero on any map: they appear near him, and come back when
+  he leaves them behind. The minimap shows 76 metres around him, and at its rim what is further away.
 - **See-through things.** Lanes, rings and large effects that lie on top of each other make phones slow. A foe may cover as much as a
   golem, whose lane is 14 metres long and 2.4 wide. The test `effects:few-layers` puts each new foe in his place and measures a
   crowd of which it is a fifth. It does not look at your `waves`: let at most a third of the foes on a map be ones with a lane that large.

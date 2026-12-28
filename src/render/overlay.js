@@ -40,11 +40,13 @@ function renderOverlay(isMenu) {
   if (!G.mainBossSummoned) {
     const portalY = terrainHeight(PORTAL_X, PORTAL_Z), pp = projectToScreen(PORTAL_X, portalY + 9.2, PORTAL_Z, vp, w, h);
     if (G.portalProgress > 0.01) drawProgressRing(pp, G.portalProgress, "#ef4444", "BOSS");
-    // Near it, its top is above the picture while the rest fills it. Nobody needs a pin then. Far away it is in the picture, but
-    // the fog hides it: then the pin shows where
+    // Near it, its top is above the picture while the rest fills it. Nobody needs a pin then
     const near = Math.hypot(G.player.x - PORTAL_X, G.player.z - PORTAL_Z) < PORTAL_NEAR;
-    const inFog = engine.distanceTo(PORTAL_X, portalY + 4, PORTAL_Z) > MAP.fog[1];
-    if (!near || !projectToScreen(PORTAL_X, portalY + 4, PORTAL_Z, vp, w, h).visible) drawOffscreenPin(pp, "#ef4444", "PORTAL", w, h, inFog);
+    /* From beyond the fog only the direction counts. Up there the pin would lie behind the labels and buttons of the HUD, so it stays at
+       the side or below, and straight ahead there is none: the minimap shows it */
+    const inFog = engine.distanceTo(PORTAL_X, portalY + 4, PORTAL_Z) > MAP.fog[1], ahead = pp.inFront && Math.abs(pp.ndcX) < 1;
+    if (inFog) pp.y = Math.max(pp.y, h * 0.45);
+    if (!(inFog && ahead) && (!near || !projectToScreen(PORTAL_X, portalY + 4, PORTAL_Z, vp, w, h).visible)) drawOffscreenPin(pp, "#ef4444", "PORTAL", w, h);
   }
 
   // Mini-boss offscreen pins & HP bars above damaged elites/golems
@@ -114,8 +116,8 @@ function drawProgressRing(sp, prog, col, label) {
   }
 }
 
-function drawOffscreenPin(sp, col, label, w, h, hidden = false) {
-  if (sp.inFront && sp.visible && !hidden) return;
+function drawOffscreenPin(sp, col, label, w, h) {
+  if (sp.inFront && sp.visible) return;
   fxUsed = true;
   const cx = w * 0.5, cy = h * 0.5;
   let dx = sp.x - cx, dy = sp.y - cy;
@@ -123,8 +125,8 @@ function drawOffscreenPin(sp, col, label, w, h, hidden = false) {
   dx /= len; dy /= len;
   const padX = Math.min(cx - 32, w * 0.42);
   const padY = Math.min(cy - 56, h * 0.36);
-  const px = clamp(cx + dx * Math.min(len, padX, padY * 1.4), 32, w - 32);
-  const py = clamp(cy + dy * Math.min(len, padY, padX * 1.4), 68, h - 86);
+  const px = clamp(cx + dx * Math.min(padX, padY * 1.4), 32, w - 32);
+  const py = clamp(cy + dy * Math.min(padY, padX * 1.4), 68, h - 86);
   const ang = Math.atan2(dy, dx);
   fxCtx.save();
   fxCtx.translate(px, py);

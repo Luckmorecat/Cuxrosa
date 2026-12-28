@@ -80,7 +80,8 @@
       if (t % 100 === 0) T.jump();
       inputState.slideHeld = t % 400 > 370;
     };
-    // With some seeds he gets nothing but a sword, and runs in circles ahead of 48 foes. With this one he beats both mini-bosses
+    // With some seeds he finds no other weapon that kills than his sword, and runs in circles ahead of 48 foes. With this one he beats
+    // both mini-bosses
     T.part("bot", { seed: 205, secs: 345, every: 15, input: bot });
   };
 

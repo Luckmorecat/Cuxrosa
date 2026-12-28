@@ -36,11 +36,12 @@ const view = { x: 0, y: 0, z: 0, atX: 0, atY: 0, atZ: 0 };
 
 function placeCamera() {
   if (appMode === "start") {
-    const a = menuTime * 0.16;
-    view.x = Math.sin(a) * 34;
-    view.z = Math.cos(a) * 34 - 8;
+    // Around a place in front of the portal, first with a view of it: on a large map it would be lost in the fog from the middle
+    const x = Math.sin(PORTAL_YAW), z = Math.cos(PORTAL_YAW), away = Math.min(44, Math.hypot(PORTAL_X - MAP.spawn.x, PORTAL_Z - MAP.spawn.z) * 0.85), a = PORTAL_YAW + menuTime * 0.16;
+    view.atX = PORTAL_X + x * (away - 2); view.atY = 1; view.atZ = PORTAL_Z + z * (away - 2);
+    view.x = PORTAL_X + x * away + Math.sin(a) * 34;
+    view.z = PORTAL_Z + z * away + Math.cos(a) * 34;
     view.y = drawnHeight(view.x, view.z) + 16;
-    view.atX = 0; view.atY = 3; view.atZ = -10;
     return;
   }
   const p = G.player; // the line to him comes before the shaking, or what is like glass would flicker with it
