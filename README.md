@@ -12,9 +12,9 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 - **Single Level**: *Sunlit Pine Valley* — low-poly rolling-hills arena with pine trees, mossy boulders, breakable clay pots, 4 Charge Shrines, 6 escalating-cost Treasure Chests, and the north hilltop **Boss Skull Portal**.
 - **Single Playable Character**: *Sir Bonk* — starts with the **Bonk Sword**, double jump, and the **Reinforced Bonk** passive (+2% Armor and +2% Damage per level).
 - **3 Difficulties**: *Easy*, *Normal* and *Hard*, chosen on the start screen and again at the end of each run. With every minute, foes on
-  Normal and Hard come faster, hold out longer and hit harder than on Easy, and more of them are elites, which leave fewer free chests. Bosses
-  rest less between their attacks, and the king hits hardest of all. Hard begins with that earlier than Normal. How fast foes move and how
-  they warn of their attacks is always the same, and on Normal and Hard no single blow kills a hero who has full health.
+  Normal and Hard come faster, hold out longer and hit harder than on Easy, and more of them are elites, which leave fewer free chests. The
+  king hits hardest of all and rests less between his attacks. How fast foes move and how they warn of their attacks is always the same, and
+  on Normal and Hard no single blow kills a hero who has full health.
 - **3 Unique Foes** (plus crowned **Elite** variants):
   1. **Goblin Bonker** — fast melee pack chaser.
   2. **Bone Archer** — keeps distance and fires telegraphed bone arrows.

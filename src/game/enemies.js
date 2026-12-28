@@ -76,8 +76,8 @@ function updateEnemies(dt) {
     const rest = e.atkCd;
     try {
       def.update(e, dt, aim);
-      // The rests of a boss go by faster, but not their last second: there it announces what comes next
-      if (def.role && e.atkCd < rest && e.atkCd > 1) e.atkCd = Math.max(1, e.atkCd - dt * (grown(G.difficulty.bossPace) - 1));
+      // The rests of the main boss go by faster, but not their last second: there he announces what comes next
+      if (e.isMainBoss && e.atkCd < rest && e.atkCd > 1) e.atkCd = Math.max(1, e.atkCd - dt * (G.difficulty.mainBossPace - 1));
       checkFoe(e);
     } catch (err) {
       reportFoe(e, "update()", err);

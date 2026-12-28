@@ -7,28 +7,25 @@ defineDifficulty({
   id: "easy", name: "Easy",
   help: "Mild to the end, good for a first run.",
   curve: 1,
-  foes: 1, foeHp: 1, elites: 1,
-  bossHp: 1, bossPace: 1,
-  damage: 1, mainBossDamage: 1, worstBlow: 1,
+  foes: 1, foeHp: 1, elites: 1, bossHp: 1,
+  damage: 1, mainBossDamage: 1, mainBossPace: 1, worstBlow: 1,
   eliteChests: 0.65,
 });
 
 defineDifficulty({
   id: "normal", name: "Normal",
   help: "Grows harder with every minute.",
-  curve: 2, // most runs that fail do so in the first two minutes as it is, so these stay close to Easy
-  foes: 1.75, foeHp: 2, elites: 1.5,
-  bossHp: 2, bossPace: 3,
-  damage: 1.6, mainBossDamage: 4, worstBlow: 0.8,
+  curve: 2.5, // late, because many fall to the first mini-boss as it is
+  foes: 2, foeHp: 2, elites: 2, bossHp: 2,
+  damage: 2, mainBossDamage: 4.5, mainBossPace: 3, worstBlow: 0.8,
   eliteChests: 0.25,
 });
 
 defineDifficulty({
   id: "hard", name: "Hard",
   help: "Strong blows, tough foes, few free chests.",
-  curve: 1.5, // so that one feels it from the first mini-boss on
-  foes: 2.25, foeHp: 2.5, elites: 2,
-  bossHp: 2.25, bossPace: 4,
-  damage: 1.8, mainBossDamage: 4.5, worstBlow: 0.9,
+  curve: 2.5,
+  foes: 3, foeHp: 3, elites: 3, bossHp: 2.25,
+  damage: 3, mainBossDamage: 5, mainBossPace: 4, worstBlow: 0.8,
   eliteChests: 0.1,
 });

@@ -208,8 +208,8 @@ const defineHero = (def) => registerWithModel("hero", HEROES, HERO_FORMAT, def);
      x, y, z     where it is; y is worked out after every update()
      hp maxHp dmg speed radius scale elite    its own values: elites and later foes are stronger than the definition. The factor
                  of the difficulty is not in dmg, hurtPlayer() adds it to whatever hurts
-     atkCd atkStep stateTimer    timers and counters, free to use. Nobody else counts them down: e.atkCd -= dt. It starts at 1.2 to 2.4
-                 (a boss: firstAttack). Only above 1 it goes down faster for a boss on Normal and Hard, see bossPace
+     atkCd atkStep stateTimer    timers and counters, free to use. Count them down yourself: e.atkCd -= dt. It starts at 1.2 to 2.4 (a
+                 boss: firstAttack). The game only helps with the atkCd of a main boss on Normal and Hard, see mainBossPace
      state       "chase" at first. runCharge() uses "windup" and "charge" with stateTimer (windupTime: how long the
                  wind-up lasts), a main boss also has "shielded" and "stunned"
      phase       of a main boss, 1, 2, ... Its update() starts with if (holdStill(e, dt)) return; or it would walk and attack
@@ -517,9 +517,9 @@ const DIFFICULTY_FORMAT = {
   foeHp: POSITIVE,           // their health
   elites: POSITIVE,          // how many of them are elites
   bossHp: POSITIVE,          // of mini-bosses, as much of it as they come late, and all of it for the main boss
-  bossPace: POSITIVE,        // how fast a boss rests between two attacks. Its warnings, and the last second of a rest, stay as long
   damage: POSITIVE,          // of everything that hurts the hero: touches, charges, shots, waves, meteors
   mainBossDamage: POSITIVE,  // of the main boss, in place of `damage`
+  mainBossPace: POSITIVE,    // how fast the main boss rests between two attacks. His warnings, and the last second of a rest, stay as long
   // From the start:
   worstBlow: SHARE,          // of the full health, more than that no blow takes. Below 1 nobody falls at once who has full health
   eliteChests: SHARE,        // chance that an elite leaves a free chest
