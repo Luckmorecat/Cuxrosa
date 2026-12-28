@@ -517,10 +517,15 @@ module.exports = [
         assert(light <= most && whole <= 3, `${build}, ${place}, level ${level}: ${light} flashes in a second, the light of a whole window changes ${whole} times`);
         said.push(light);
       }
-      // Does it see the solid part of a shot?
+      return `${said.join(", ")} in a second`;
+    },
+  },
+  {
+    name: "effects:calm-sees-solid-shots", slow: true, // the solid part of a shot counts, too: thirty large bananas flashed 15 times in a second once
+    async run(env) {
+      const { page } = await openFlashes((o) => env.open(o), "desktop");
       const [usual, large] = await page.evaluate((upTo) => upTo.map((most) => { SHOTS.banana.upTo = most ?? SHOTS.banana.upTo; return measureFight("large bananas", "day", 2, { steps: 100 }).light; }), [null, 99]);
       assert(large > 3 && large >= usual + 3, `bananas with models of 4 m are measured as ${large}, usual ones as ${usual}`);
-      return `${said.join(", ")} in a second`;
     },
   },
   calmKing("effects:calm-on-normal", "normal"),
