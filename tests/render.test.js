@@ -1565,29 +1565,32 @@ module.exports = [
             };
             G.hazards = Object.values(spots).map(({ hazard }) => ({ ...hazard, y: terrainHeight(hazard.x, hazard.z) }));
             const px = shot();
+            for (const h of G.hazards) h.life = h.maxLife / 2;
+            const early = shot();
             for (const [kind, { at }] of Object.entries(spots)) for (const eye in EYES) {
               // The strongest contrast between places that are up to 25 cm apart, on the way from one to the other
-              const contrast = (from, to) => {
+              const contrast = (from, to, px) => {
                 const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.05), row = Array.from({ length: n + 1 }, (_, i) => pixel(lerp(from[0], to[0], i / n), lerp(from[1], to[1], i / n)));
                 let most = 0;
                 for (let i = 0; i <= n; i++) for (let j = i + 1; j <= Math.min(n, i + 5); j++) most = Math.max(most, apart(px, row[i], px, row[j], eye));
                 return most;
               };
-              const edge = [], lines = [];
+              const edge = [], lines = [], rest = [];
               if (kind === "meteor") {
-                for (let a = 0; a < 6.28; a += 0.1) edge.push(contrast(at(a, 3.9), at(a, 4.7)));
-                for (let u = -2; u <= 2; u += 0.5) for (let v = -2; v <= 2; v += 0.5) lines.push(contrast([-6 + u - 0.35, -3 + v - 0.35], [-6 + u + 0.35, -3 + v + 0.35])); // across the lines, from one to the next
-              } else for (let v = 1; v < 11; v += 0.25) for (const side of [-1, 1]) edge.push(contrast(at(v, side * 0.8), at(v, side * 1.35)));
-              list.push({ where: `${q}/${ground}/${light}/${kind}/${map.id}/${eye}`, edge: low(edge), lines: kind === "meteor" ? low(lines) : null });
+                for (let a = 0; a < 6.28; a += 0.1) { edge.push(contrast(at(a, 3.9), at(a, 4.7), px)); rest.push(contrast(at(a, 2.7), at(a, 3.7), early)); } // half of it is filled then
+                for (let u = -2; u <= 2; u += 0.5) for (let v = -2; v <= 2; v += 0.5) lines.push(contrast([-6 + u - 0.35, -3 + v - 0.35], [-6 + u + 0.35, -3 + v + 0.35], px)); // across the lines, from one to the next
+              } else for (let v = 1; v < 11; v += 0.25) for (const side of [-1, 1]) edge.push(contrast(at(v, side * 0.8), at(v, side * 1.35), px));
+              list.push({ where: `${q}/${ground}/${light}/${kind}/${map.id}/${eye}`, edge: low(edge), lines: kind === "meteor" ? low(lines) : null, rest: kind === "meteor" ? rest.sort((a, b) => a - b)[rest.length >> 1] : null });
             }
           }
         }
         return list;
       }, QUALITIES);
-      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} edge ${x.edge.toFixed(0)} lines ${x.lines?.toFixed(0)}`).join("\n"));
-      for (const { where, edge, lines } of out) {
+      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} edge ${x.edge.toFixed(0)} lines ${x.lines?.toFixed(0)} rest ${x.rest?.toFixed(0)}`).join("\n"));
+      for (const { where, edge, lines, rest } of out) {
         assert(edge > 35, `${where}: 5% of its edge have a contrast of only ${edge.toFixed(1)}`);
         assert(lines === null || lines > 10, `${where}: 5% of the lines on it have a contrast of only ${lines?.toFixed(1)}`);
+        assert(rest === null || rest < lines / 2, `${where}: the part that is not filled yet has a contrast of ${rest?.toFixed(1)}, the lines of ${lines?.toFixed(1)}: they do not say when`);
       }
     },
   },
