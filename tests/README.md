@@ -68,6 +68,13 @@ nothing can hurt him for a shorter time than on Easy: after a blow, when the kin
 `SHOW=1 node tests/run.js rule:difficulty` prints what comes of the factors. `smoke:difficulty-*` looks whether the choice and the button that
 starts a run fit on small and large screens together.
 
+## Mouse (`mouse:*`)
+
+The camera follows the mouse without a button, and the browser really holds the pointer meanwhile. `page.click()` moves the mouse only once,
+which the game takes for a finger that the browser reports as a mouse, so all other tests keep a free pointer. Use `clickOn()` and `move()`
+of `mouse.test.js` for a real mouse. The keys of Playwright do not reach the browser itself, so its Esc does not free the pointer; the tests do that
+instead. A real one takes a browser with a window (Xvfb) and keys from the system (XTest).
+
 ## Layers over the 3D picture (`layers:*`)
 
 The 2D layer, the minimap and the HUD only change when they have to. The tests count how often that is, and look for anything old
@@ -265,7 +272,7 @@ or repeat it. `--budget` looks at draw calls, triangles and uploads, for each of
 ## Files
 
 `run.js` runner, `traces.test.js` comparison, `smoke.test.js`, `content.test.js`, `guide.test.js`, `render.test.js`, `layers.test.js`, `models.test.js`,
-`effects.test.js`, `graphics.test.js`, `sandbox.test.js`, `compare.test.js`, `time.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`,
+`effects.test.js`, `graphics.test.js`, `sandbox.test.js`, `compare.test.js`, `time.test.js`, `mouse.test.js`, `recorder.test.js`, `robust.test.js`, `bugs.test.js`,
 `shots.js`, `bench.js`, `flashes.js`, `version.js`. In the page: `lib/freeze.js`
 (randomness and clock, before the game loads), `lib/harness.js` (driving and recording), `lib/scenarios.js` (the recorded runs),
 `lib/scenes.js` (the pictures, from `src/sandbox/scenes.js`), `lib/flashes.js` (counts flashes). Shared Node code: `lib/game.js`, `lib/copy.js` (copies of the

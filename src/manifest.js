@@ -48,6 +48,7 @@ const GAME_FILES = [
   "src/ui/settings.js",
   "src/ui/graphics.js",
   "src/ui/fullscreen.js",
+  "src/ui/mouse-look.js",
   "src/ui/input.js",
   "src/ui/interruptions.js",
   "src/ui/recorder.js",
@@ -163,4 +164,5 @@ function showFatal(title, ...lines) {
   }
   box.addEventListener("selectstart", (e) => e.stopPropagation()); // input.js forbids selecting, but this is worth copying
   document.body.appendChild(box);
+  if (document.pointerLockElement) document.exitPointerLock(); // the camera had the mouse
 }

@@ -29,26 +29,37 @@ showTouchControls(navigator.maxTouchPoints > 0 || Boolean(window.matchMedia && w
 const PLAY_KEYS = /^(Key[WASDCQE]|Arrow\w+|Space|Shift\w+|Digit[123])$/; // others also come from phones, for example for the volume
 
 window.addEventListener("keydown", (e) => {
-  if (!e.repeat && PLAY_KEYS.test(e.code)) showTouchControls(false); // a key that is held does not take them away from a finger
+  if (!e.repeat && PLAY_KEYS.test(e.code)) { // a key that is held does not take them away from a finger
+    showTouchControls(false);
+    keys.Escape = false; // in case the browser has kept it to itself that it was let go
+    takeMouse();
+  }
   if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
+  const back = !e.repeat && (e.code === "KeyP" || e.code === "Escape"); // once per press, or the screens would flicker
   if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
-    if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
+    if (back) closeGraphicsMenu();
     return;
   }
   keys[e.code] = true;
   if (!e.repeat) pressed(e.code);
   if (appMode === "play") {
     if (e.code === "Space") { e.preventDefault(); inputState.jumpQueue = 0.14; }
-    if (e.code === "KeyP" || e.code === "Escape") setModeUI("pause");
+    if (back) setModeUI("pause");
   } else if (appMode === "upgrade") {
     if (e.code === "Digit1") pickUpgrade(0, true);
     if (e.code === "Digit2") pickUpgrade(1, true);
     if (e.code === "Digit3") pickUpgrade(2, true);
   } else if (appMode === "pause") {
-    if (e.code === "KeyP" || e.code === "Escape") setModeUI("play");
+    // Not with the same press of Esc that has just freed the mouse, in case the browser tells about it after all
+    if (back && (e.code === "KeyP" || performance.now() - mouseFreedAt > 300)) setModeUI("play");
   }
 });
-window.addEventListener("keyup", (e) => { released(e.code, () => { keys[e.code] = false; }); });
+window.addEventListener("keyup", (e) => {
+  released(e.code, () => {
+    keys[e.code] = false;
+    if (e.code === "Escape") takeMouse(false); // it has waited for that
+  });
+});
 
 // Suppress browser long-press menus, selection, and pinch/callout gestures during gameplay
 window.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -228,8 +239,18 @@ window.addEventListener("pointerdown", (e) => {
   }
   if (appMode !== "play") return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (mouseIsHeld()) {
+    // Nobody can point at the button. The portal waits for whoever stays there: no boss by accident
+    if (G.interactTarget && G.interactTarget.kind === "chest") interact();
+    return;
+  }
+  // Chromium says of this finger that it is where the mouse was. It gets the stick with its next move, see below
+  if (e.pointerId === freedByFinger) return;
   if (isUiControl(el)) return;
-  if (e.pointerType === "mouse") e.preventDefault();
+  if (e.pointerType === "mouse") {
+    if (mouseSteers()) { takeMouse(); return; }
+    e.preventDefault();
+  }
   const splitX = window.innerWidth * 0.50;
   if (el && el.closest && el.closest("#btn-jump")) {
     sfx.unlock();
@@ -294,6 +315,7 @@ window.addEventListener("pointermove", (e) => {
     }
     return;
   }
+  if (e.pointerType === "mouse" && mouseSteers()) return; // see mouse-look.js
   const splitX = window.innerWidth * 0.50;
   // Auto-acquire recovery on left half if a transient cancel dropped joyPtrId while thumb is still moving
   if (
@@ -371,11 +393,12 @@ window.addEventListener("pointerup", handlePointerEnd, { capture: true });
 window.addEventListener("pointercancel", handlePointerEnd, { capture: true });
 
 // Contextual Interact button
-$("btn-interact").addEventListener("click", () => {
+function interact() {
   if (appMode !== "play" || !G || !G.interactTarget) return;
   if (G.interactTarget.kind === "chest") openChest(G.interactTarget.obj);
   else if (G.interactTarget.kind === "portal") summonMainBoss();
-});
+}
+$("btn-interact").addEventListener("click", interact);
 
 // UI Buttons
 // Those of the HUD do not take the keyboard when they are clicked. Otherwise Space would press them again on the next screen
@@ -391,7 +414,7 @@ $("btn-touch-debug").addEventListener("click", () => {
 });
 $("btn-resume").addEventListener("click", () => setModeUI("play"));
 $("btn-pause").addEventListener("click", () => setModeUI(appMode === "pause" ? "play" : "pause"));
-$("btn-cam").addEventListener("click", () => choose("autoCam", !autoCam));
+for (const id of ["btn-cam", "btn-pause-cam"]) $(id).addEventListener("click", () => choose("autoCam", !autoCam));
 $("btn-gfx").addEventListener("click", nextQuality);
 $("btn-start-gfx").addEventListener("click", openGraphicsMenu);
 $("btn-pause-gfx").addEventListener("click", openGraphicsMenu);

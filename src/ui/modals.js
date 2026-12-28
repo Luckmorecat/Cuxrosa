@@ -3,7 +3,7 @@
 /* Screens: start, upgrade cards, pause and the end of a run. */
 
 let pendingChoices = []; // the cards on screen
-let upgradeReadyAt = 0;
+let upgradeReadyAt = 0, clicksRest = 0; // the cards ignore clicks until then, and until there was none for so many ms
 
 function openUpgradeModal(kind) {
   pendingChoices = kind === "shrine" ? rollShrineChoices() : rollUpgradeChoices(G);
@@ -26,14 +26,15 @@ function openUpgradeModal(kind) {
   grid.querySelectorAll(".upg-card").forEach(btn => {
     btn.addEventListener("click", () => pickUpgrade(Number(btn.dataset.idx)));
   });
-  upgradeReadyAt = performance.now() + 160;
+  clicksRest = mouseIsHeld() ? 450 : 160; // whoever steers with the mouse may be clicking, and the pointer comes back above a card
+  upgradeReadyAt = performance.now() + clicksRest;
   $("screen-upgrade").scrollTop = 0;
   setModeUI("upgrade");
 }
 
 function pickUpgrade(idx, force = false) {
   if (appMode !== "upgrade" || !pendingChoices[idx]) return;
-  if (!force && performance.now() < upgradeReadyAt) return;
+  if (!force && performance.now() < upgradeReadyAt) { upgradeReadyAt = performance.now() + clicksRest; return; }
   applyUpgrade(G, pendingChoices[idx]);
   setModeUI("play");
   updateHUD();
@@ -51,6 +52,7 @@ function setModeUI(mode) {
   $("hud").classList.toggle("active", playing);
   $("touch-controls").classList.toggle("active", mode === "play");
   touchDebugEl.classList.toggle("active", touchDebug && mode === "play");
+  if (mode === "play") takeMouse(); else giveMouseBack();
 }
 
 // choice: { hero: id, map: id, difficulty: id }, all optional: the usual hero and map, and the difficulty that the player has chosen

@@ -582,6 +582,8 @@ body:not(.keyboard) :is(.key-tip, #action-pad kbd) { display: none; }
 }
 #btn-interact.active { display: inline-flex; align-items: center; gap: 6px; }
 #btn-interact.portal { background: linear-gradient(180deg, #ef4444, #b91c1c); color: #fff; border-color: #fecaca; }
+/* The mouse turns the camera and cannot point at the button: a click anywhere presses it, see mouse-look.js. Not that of the portal */
+.mouse-held #btn-interact:not(.portal)::before { content: "Click"; padding: 1px 7px; border-radius: 6px; background: rgba(17, 24, 39, 0.86); color: #fde68a; font-size: 11px; }
 
 /* Modals */
 .modal-screen {
@@ -937,7 +939,7 @@ button:focus-visible, .gfx-picks input:focus-visible + span { outline: 3px solid
 .util-btn svg, .kill-txt svg { display: block; }
 .kill-txt { display: inline-flex; align-items: center; gap: 3px; }
 .util-btn { display: inline-flex; align-items: center; justify-content: center; height: 26px; }
-.full-only[hidden] { display: none; }
+.full-only[hidden], #row-mouse[hidden], body:not(.keyboard) #row-mouse { display: none; }
 /* Large enough for a finger in the middle of a fight. The part that can be tapped is larger than what is seen */
 @media (pointer: coarse) {
   .util-btn { position: relative; height: 36px; min-width: 40px; }

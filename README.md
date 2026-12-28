@@ -36,7 +36,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - **Minimap**: Round and turned like the camera, 76 m to each side of the hero. What is further away sits at its rim, with a point in its direction: the portal, unused shrines, bosses, altars and free golden chests.
   - **Graphics Settings**: Low, Medium and High, or your own mix of resolution, smooth edges, shading, outlines, shadows and effects, with the running game next to the menu. The first choice fits the device, and the resolution drops by itself while the game stutters. How far you see, foes and everything that warns of danger are the same in every setting.
   - **Same Game Everywhere**: The rules run in fixed steps of 1/60 s with smooth motion in between, so 30, 60, 90 or 144 Hz play alike, with the same foe limits in every graphics setting.
-  - **Considerate**: Remembers graphics, sound, camera mode and difficulty in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
+  - **Considerate**: Remembers graphics, sound, camera mode, mouse speed and difficulty in the browser, pauses when the page is hidden or loses the focus, and picks the run up again after the browser has lost the graphics.
 
 ## Controls
 
@@ -54,7 +54,11 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - `WASD` / Arrow Keys: Move
   - `Space`: Jump (double/multi-jump)
   - `Shift` / `C`: Slide
-  - Drag right side or `Q` / `E`: Orbit camera
+  - Mouse: Orbit camera, no button needed. The pointer is hidden while you play; menus, cards and `Esc` bring it back
+  - Click: Open the Chest nearby. For the Boss Skull Portal, stand in front of it for a moment
+  - `Q` / `E`: Orbit camera with the keys
+  - `Mouse Look` on the pause screen: Slow, Normal, Fast or Off. With Off the pointer stays free, and dragging the right side orbits. Blocked: the browser does not allow it for this page
+  - `Camera` next to it: Free, or Auto to turn with the hero. Auto waits for 4 seconds after you have moved the mouse
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause
   - `F`: Full screen (`Esc` leaves it and pauses)
