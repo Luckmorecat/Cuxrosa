@@ -140,8 +140,8 @@ module.exports = [
       await page.waitForTimeout(150); // keep drawing behind the summary
     },
   },
-  // The difficulty and the button that starts a run fit on the screen together, on both screens and without scrolling. The last one is the smallest iPhone, sideways
-  ...Object.entries({ phone: [390, 844], sideways: [844, 390], small: [320, 568], desktop: [1280, 720], "small-sideways": [568, 320] }).map(([size, [width, height]]) => ({
+  // The difficulty and the button that starts a run fit on the screen together, on both screens and without scrolling. The last two: the smallest iPhone, sideways, and beside a second app
+  ...Object.entries({ phone: [390, 844], sideways: [844, 390], small: [320, 568], desktop: [1280, 720], "small-sideways": [568, 320], "half-screen": [320, 460] }).map(([size, [width, height]]) => ({
     name: "smoke:difficulty-" + size,
     async run(env) {
       const touch = size !== "desktop";
@@ -167,6 +167,11 @@ module.exports = [
         assert.equal(new Set(places).size, 1, `${id}: the buttons move when one is chosen`);
         assert.equal(new Set(lines).size, 3, lines.join());
         assert.equal(await screen.evaluate((el) => el.scrollTop), 0, "it had to be scrolled");
+        const card = await box(screen.locator(".card-panel"));
+        for (const cell of await screen.locator(".stat-cell, .difficulty label, .primary-btn").all()) {
+          const { left, right } = await box(cell);
+          assert(left >= card.left + 5 && right <= card.right - 5 && await cell.evaluate((el) => el.scrollWidth <= el.clientWidth), `${id}: "${await cell.innerText()}" sticks out of the card`);
+        }
         await press(screen.getByRole("radio", { name: "Hard" }));
         await press(button);
         assert.deepEqual(await page.evaluate(() => [appMode, G.difficulty.id]), ["play", "hard"]);

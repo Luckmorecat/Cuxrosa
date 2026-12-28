@@ -909,15 +909,15 @@ button:focus-visible, .gfx-picks input:focus-visible + span { outline: 3px solid
   #minimap { width: 78px; height: 78px; }
   .util-row { margin-top: 5px; } /* below the boss bar, which reaches as far to the right on small phones */
   #upgrade-grid { grid-template-columns: repeat(3, 1fr); }
+  #graphics-panel { padding-top: 8px; }
+  .graphics-head { padding-bottom: 10px; }
+}
+@media (max-height: 460px) and (min-width: 481px) { /* phones that are held sideways */
   /* The difficulty beside the button and its help below both, or the button would leave the screen */
   .play-row { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0 12px; }
   .difficulty { display: contents; }
   .difficulty .gfx-help { grid-area: 2 / 1 / auto / span 2; margin-top: 9px; }
   .stats-grid { grid-template-columns: repeat(3, 1fr); margin: 8px 0 12px; }
-  #graphics-panel { padding-top: 8px; }
-  .graphics-head { padding-bottom: 10px; }
-}
-@media (max-height: 460px) and (min-width: 481px) { /* phones that are held sideways */
   .hud-center { top: calc(14px + var(--safe-t)); }
   #boss-bar-wrap { top: calc(64px + var(--safe-t)); width: min(360px, 100% - 2 * (var(--slots) + 12px + max(var(--safe-l), var(--safe-r)))); padding: 2px 6px 4px; } /* between the name of the wave and the buttons */
   #boss-name-row { margin-bottom: 1px; }

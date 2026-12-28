@@ -41,7 +41,7 @@
     // The run
     hero: { ...oneOf(ids(HEROES), LISTED), restage: true, keep: true },
     map: { ...oneOf(ids(MAPS), LISTED), restage: true, keep: true },
-    difficulty: { ...oneOf(ids(DIFFICULTIES), LISTED), restage: true, keep: true },
+    difficulty: { ...oneOf(ids(DIFFICULTIES)), restage: true, keep: true },
     seed: { ...number(0, 4294967295), restage: true, keep: true },
     time: { ...number(0, 3600), restage: true }, // seconds that are played at top speed first
     // Controls

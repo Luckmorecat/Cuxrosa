@@ -80,7 +80,7 @@ label.sbx-btn { display: inline-flex; align-items: center; }
 .sbx-slider input { width: 100%; height: 30px; margin: 0; accent-color: #fbbf24; touch-action: none; }
 .sbx-slider output { text-align: right; font-variant-numeric: tabular-nums; }
 .sbx-field { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
-.sbx-field span { width: 44px; color: var(--quiet); }
+.sbx-field span { width: 60px; color: var(--quiet); }
 .sbx-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 12px; margin-top: 10px; }
 .sbx-options .sbx-field { display: block; margin: 0; }
 .sbx-options span { display: block; width: auto; margin-bottom: 3px; }

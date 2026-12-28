@@ -91,6 +91,6 @@ function showDifficulty() {
       box.addEventListener("change", ({ target }) => choose("difficulty", target.value));
     }
     for (const input of box.querySelectorAll("input")) input.checked = input.value === nextDifficulty;
-    $(`${place}-help`).textContent = DIFFICULTIES[nextDifficulty].help;
+    $(`${place}-help`).textContent = DIFFICULTIES[nextDifficulty]?.help; // if there is none, freshState() says which there are
   }
 }

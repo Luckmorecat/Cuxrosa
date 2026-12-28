@@ -281,7 +281,7 @@ module.exports = [
     async run(env) {
       const mistakes = {
         "foes=900": "foes=900 must be a number from 0 to 200", "nonsense=1": 'unknown option "nonsense"',
-        "quality=ultra": "quality=ultra must be one of", "difficulty=ultra": "difficulty=ultra must be one of: easy, normal, hard", "model=nobody": /model=nobody must be one of.*Is its file listed in src\/manifest\.js\?/,
+        "quality=ultra": "quality=ultra must be one of", "difficulty=ultra": /difficulty=ultra must be one of: easy, normal, hard$/, "model=nobody": /model=nobody must be one of.*Is its file listed in src\/manifest\.js\?/,
       };
       const { page } = await openSandbox(env, "?scene=crowd&" + Object.keys(mistakes).join("&"), { context });
       await page.evaluate(() => showNote("This foe has an error")); // mistakes in content files take the same way
@@ -484,9 +484,10 @@ module.exports = [
         await press(page, tab);
         const wide = await page.evaluate(() => {
           const p = document.getElementById("sbx-panel").getBoundingClientRect(), b = document.getElementById("sbx-body");
-          return { inside: p.left >= 0 && p.right <= innerWidth + 0.5 && p.bottom <= innerHeight + 0.5, over: b.scrollWidth - b.clientWidth };
+          const cut = [...b.querySelectorAll(".sbx-field span")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent).join();
+          return { inside: p.left >= 0 && p.right <= innerWidth + 0.5 && p.bottom <= innerHeight + 0.5, over: b.scrollWidth - b.clientWidth, cut };
         });
-        assert.deepStrictEqual(wide, { inside: true, over: 0 }, `${tab} at ${context.viewport.width} pixels`);
+        assert.deepStrictEqual(wide, { inside: true, over: 0, cut: "" }, `${tab} at ${context.viewport.width} pixels`);
         if (tab === "Benchmark") continue;
         await page.evaluate((tab) => {
           const list = () => [...document.querySelectorAll("#sbx-body button")];
