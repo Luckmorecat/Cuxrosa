@@ -511,7 +511,7 @@ function checkDanger(kind, def, list) {
 const DIFFICULTY_FORMAT = {
   id: TEXT,
   name: TEXT,                // on its button, one short word
-  help: TEXT,                // what it means for the player, below the buttons. At most 42 letters, for one line on small phones
+  help: TEXT,                // what it means for the player, below the buttons. At most LONGEST_HELP letters, for one line on small phones
   curve: POSITIVE,           // how the factors grow: with this power of the time. 1: evenly, 2 and more: late, a quarter or less by half-time
   // Factors, all of it at the end of the stage:
   foes: POSITIVE,            // how fast they come. Never more at once, see MOST_FOES
@@ -522,7 +522,12 @@ const DIFFICULTY_FORMAT = {
   mainBossDamage: POSITIVE,  // of the main boss, in place of `damage`
   mainBossPace: POSITIVE,    // how fast the main boss rests between two attacks. His warnings, and the last second of a rest, stay as long
   // From the start:
-  worstBlow: SHARE,          // of the full health, more than that no blow takes. Below 1 nobody falls at once who has full health
+  worstBlow: SHARE,          // of the full health, more than that no blow takes. Below 1 nobody falls at once who has full health. Not 0
   eliteChests: SHARE,        // chance that an elite leaves a free chest
 };
-const defineDifficulty = (def) => register("difficulty", DIFFICULTIES, DIFFICULTY_FORMAT, def);
+const LONGEST_HELP = 42;
+function defineDifficulty(def) {
+  register("difficulty", DIFFICULTIES, DIFFICULTY_FORMAT, def);
+  if (def.worstBlow === 0) contentProblem("difficulty", def, `"worstBlow" is 0, so nothing would hurt the hero`);
+  if (typeof def.help === "string" && def.help.length > LONGEST_HELP) contentProblem("difficulty", def, `"help" has ${def.help.length} letters. More than ${LONGEST_HELP} do not fit in one line on small phones`);
+}

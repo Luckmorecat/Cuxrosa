@@ -112,6 +112,8 @@ is left out. `render:ground-under-what-is-lost` checks the rule behind that by n
 `render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
 `render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground of each map, in every light and setting;
 `SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.
+`render:warnings-for-every-eye` looks at them as somebody would who cannot tell red from green. In the king's light the filling has the
+colour of the grass for some, so the edge and the lines on what a clock has filled must be there for all.
 `render:foes-at-the-camera` puts a golem on a danger lane right in front of the camera and measures how much of the lane, and of
 arrows and embers behind him, one sees through him, and that his outline still says what he is about to do.
 `render:glass-changes-nothing-elsewhere` looks at effects and shots in front of solid foes meanwhile.

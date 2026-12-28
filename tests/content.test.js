@@ -154,6 +154,8 @@ module.exports = [
         ["difficulty", { eliteChests: 65 }, /"eliteChests" must be a number from 0 to 1, but it is 65/],
         ["difficulty", { bosHp: 2 }, /unknown field "bosHp"/],
         ["difficulty", { help: undefined }, /missing field "help"/],
+        ["difficulty", { help: "x".repeat(43) }, /"help" has 43 letters/],
+        ["difficulty", { worstBlow: 0 }, /"worstBlow" is 0/],
       ];
       for (const [kind, change, want] of cases) {
         const source = Object.entries(change).map(([k, v]) => `${k}: ${typeof v !== "function" ? JSON.stringify(v) : ["path", "rock"].includes(k) ? `(${v})()` : v}`).join(", ");

@@ -27,6 +27,21 @@ async function open(env, options = frozen) {
       for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > most) n++;
       return n / (a.length / 4);
     };
+    // What protanopia and deuteranopia make of a colour (Machado and others, 2009)
+    window.EYES = {
+      usual: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+      deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],
+    };
+    const lab = (px, i, m) => {
+      const c = [0, 1, 2].map((k) => { const v = px[i + k] / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      const [x, y, z] = [0, 3, 6].map((r) => clamp(m[r] * c[0] + m[r + 1] * c[1] + m[r + 2] * c[2], 0, 1));
+      const f = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+      const X = f((0.4124 * x + 0.3576 * y + 0.1805 * z) / 0.9505), Y = f(0.2126 * x + 0.7152 * y + 0.0722 * z), Z = f((0.0193 * x + 0.1192 * y + 0.9505 * z) / 1.089);
+      return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+    };
+    // How different pixel i of one picture and pixel j of another are for that eye (CIE76)
+    window.apart = (a, i, b, j, eye) => { const p = lab(a, i, EYES[eye]), q = lab(b, j, EYES[eye]); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
     window.colours = (px) => { const seen = new Set(); for (let i = 0; i < px.length; i += 28) seen.add(px[i] << 16 | px[i + 1] << 8 | px[i + 2]); return seen.size; };
     // A scene of the sandbox, without waiting for the display
     window.stage = (name) => {
@@ -297,19 +312,6 @@ module.exports = [
     async run(env) {
       const { page } = await open(env);
       const out = await page.evaluate(() => {
-        // What protanopia and deuteranopia make of a colour (Machado and others, 2009), as Lab
-        const EYES = {
-          usual: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-          protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
-          deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],
-        };
-        const lab = (px, i, m) => {
-          const c = [0, 1, 2].map((k) => { const v = px[i + k] / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-          const [x, y, z] = [0, 3, 6].map((r) => clamp(m[r] * c[0] + m[r + 1] * c[1] + m[r + 2] * c[2], 0, 1));
-          const f = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
-          const X = f((0.4124 * x + 0.3576 * y + 0.1805 * z) / 0.9505), Y = f(0.2126 * x + 0.7152 * y + 0.0722 * z), Z = f((0.0193 * x + 0.1192 * y + 0.9505 * z) / 1.089);
-          return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
-        };
         const list = [], flashes = [], moving = stateOfFoe;
         stateOfFoe = () => null;
         for (const light of ["day", "swarm"]) {
@@ -337,7 +339,7 @@ module.exports = [
             const c = projectToScreen(e.x, e.y + e.hTop / 2, e.z, engine.vp, 640, 360);
             for (let i = 0; i < none.length; i += 4) if (Math.abs(i / 4 % 640 - c.x) < 50 && Math.abs(359 - (i / 2560 | 0) - c.y) < 50 && far(pics.calm, pics.bare, i) > 60 && far(pics.calm, none, i) > 60) ring.push(i);
             for (const eye in EYES) for (const [a, b] of [["light", "calm"], ["red", "calm"], ["light", "red"], ["light", "elite"], ["red", "elite"], ["light", "hit"]]) {
-              const d = ring.map((i) => { const p = lab(pics[a], i, EYES[eye]), q = lab(pics[b], i, EYES[eye]); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }).sort((x, y) => x - y);
+              const d = ring.map((i) => apart(pics[a], i, pics[b], i, eye)).sort((x, y) => x - y);
               list.push([`${light}, ${id}, ${eye}: ${a} against ${b}`, d[d.length >> 1] || 0, ring.length]);
             }
           }
@@ -1535,6 +1537,60 @@ module.exports = [
       for (const a of out.filter((x) => x.where.startsWith("high/"))) for (const q of QUALITIES) {
         const b = out.find((x) => x.where === a.where.replace("high", q));
         assert(Math.abs(a.covered / b.covered - 1) < 0.04, `${a.where}: covers ${a.covered} pixels, with ${q} graphics ${b.covered}`);
+      }
+    },
+  },
+  {
+    name: "render:warnings-for-every-eye", // for some the filling has the colour of the grass. The edge and the lines on what a clock has filled remain
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate((QUALITIES) => {
+        const list = [], w = engine.canvas.width, H = engine.canvas.height;
+        const pixel = (x, z) => { const p = projectToScreen(x, groundAt(x, z), z, engine.vp, w, H); return ((H - 1 - Math.round(p.y)) * w + Math.round(p.x)) * 4; };
+        const low = (v) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.05)];
+        for (const q of QUALITIES) for (const map of Object.values(MAPS)) for (const [ground, [path, rock]] of Object.entries({ grass: [0, 0], path: [1, 0], rock: [0, 1] })) {
+          if (ground !== "grass" && !map[ground]) continue;
+          __GAME__.setQuality(q);
+          const only = { ...map, path: map.path && { ...map.path, amount: () => path }, rock: map.rock && { ...map.rock, amount: () => rock } };
+          for (const light of ["day", "swarm", "boss"]) {
+            useMap(only);
+            __T.begin(6);
+            useMap(only);
+            Object.assign(G, { props: [], pots: [], chests: [], shrines: [], weapons: {}, finalSwarm: light !== "day", mainBossSummoned: light === "boss", spawnTimer: 1e6 });
+            camYaw = 0.2; camPitch = 0.75; camDist = 17.5;
+            // Left of the hero and right of him, about to strike. at(along, across): a place on the mark
+            const spots = {
+              meteor: { hazard: { kind: "meteor", x: -6, z: -3, r: 4.5, life: 0.01, maxLife: 1.25 }, at: (a, r) => [-6 + Math.sin(a) * r, -3 + Math.cos(a) * r] },
+              lane: { hazard: { kind: "lane", x: 5, z: -7, ang: 0, len: 12, width: 2.4, life: 0.01, maxLife: 0.72 }, at: (v, u) => [5 + u, -7 + v] },
+            };
+            G.hazards = Object.values(spots).map(({ hazard }) => ({ ...hazard, y: terrainHeight(hazard.x, hazard.z) }));
+            const px = shot();
+            for (const [kind, { at }] of Object.entries(spots)) for (const eye in EYES) {
+              // The strongest contrast between places that are up to 25 cm apart, on the way from one to the other
+              const contrast = (from, to) => {
+                const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.05), row = Array.from({ length: n + 1 }, (_, i) => pixel(lerp(from[0], to[0], i / n), lerp(from[1], to[1], i / n)));
+                let most = 0;
+                for (let i = 0; i <= n; i++) for (let j = i + 1; j <= Math.min(n, i + 5); j++) most = Math.max(most, apart(px, row[i], px, row[j], eye));
+                return most;
+              };
+              const edge = [], lines = [];
+              if (kind === "meteor") {
+                for (let a = 0; a < 6.28; a += 0.1) edge.push(contrast(at(a, 3.9), at(a, 4.7)));
+                for (let u = -2; u <= 2; u += 0.5) for (let v = -2; v <= 2; v += 0.5) lines.push(contrast([-6 + u - 0.35, -3 + v - 0.35], [-6 + u + 0.35, -3 + v + 0.35])); // across the lines, from one to the next
+              } else for (let v = 1; v < 9; v += 0.25) {
+                for (const side of [-1, 1]) edge.push(contrast(at(v, side * 0.8), at(v, side * 1.35)));
+                for (const u of [-0.5, 0.5]) lines.push(contrast(at(v, u), at(v + 2.6, u)));
+              }
+              list.push({ where: `${q}/${ground}/${light}/${kind}/${map.id}/${eye}`, edge: low(edge), lines: low(lines) });
+            }
+          }
+        }
+        return list;
+      }, QUALITIES);
+      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} edge ${x.edge.toFixed(0)} lines ${x.lines.toFixed(0)}`).join("\n"));
+      for (const { where, edge, lines } of out) {
+        assert(edge > 25, `${where}: 5% of its edge have a contrast of only ${edge.toFixed(1)}`);
+        assert(lines > 10, `${where}: 5% of the lines on it have a contrast of only ${lines.toFixed(1)}`);
       }
     },
   },

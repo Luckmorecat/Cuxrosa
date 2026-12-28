@@ -14,7 +14,7 @@ defineDifficulty({
 
 defineDifficulty({
   id: "normal", name: "Normal",
-  help: "Late in a run, foes and boss get tough.",
+  help: "Tough at the end. New here? Try Easy.",
   curve: 2.5, // late, because many fall to the first mini-boss as it is
   foes: 2, foeHp: 2, elites: 2, bossHp: 2,
   damage: 2, mainBossDamage: 4.5, mainBossPace: 3, worstBlow: 0.8,

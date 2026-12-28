@@ -467,7 +467,7 @@ All factors are in [`src/content/difficulties.js`](../src/content/difficulties.j
 ## Common mistakes
 
 These have a message on the screen: a misspelled or missing field, an unknown id, a colour like `"red"`, a missing comma, a part that hangs on
-one that comes later, a number that is missing in a shape, a lane that is shorter than the charge, an `update()` of a shot that forgets to return
+one that comes later, a number that is missing in a shape, a lane that is shorter than the charge, a `help` that is too long, an `update()` of a shot that forgets to return
 true or false, a `fire` that is an arrow function, which has no `this`.
 
 These do not, so look here first:
