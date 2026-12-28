@@ -374,7 +374,7 @@ function runPose(rig, state) {
   const { poses, parts } = rig;
   poses.whole.reset();
   for (let i = 0; i < parts.length; i++) parts[i].pose.reset();
-  if (!state || !rig.pose || (rig.pose === waddle && !state.e) || brokenPoses.has(rig.name)) return; // trees do not walk
+  if (!state || !rig.pose || brokenPoses.has(rig.name)) return;
   try {
     rig.pose(poses, state);
     checkPose("whole", poses.whole);

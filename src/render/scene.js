@@ -199,7 +199,8 @@ function putPlaces(s) {
   drawThing(models.bossPortal, s.finalSwarm ? Infinity : lines, null, C.portal, s.finalSwarm ? 0.6 : 0);
   putPortalSwirl(s, PORTAL_X, portalY, PORTAL_Z, solidity(models.bossPortal));
 }
-const drawThing = (rig, lines, state, glow = DARK, lineGlow = 0, tint = AS_IT_IS) => drawModel(rig, lines, tint, 0, glow, lineGlow, state, SCENERY);
+// Things do not walk, so models without a pose of their own, like trees, need none. That saves time, there are hundreds of them
+const drawThing = (rig, lines, state, glow = DARK, lineGlow = 0, tint = AS_IT_IS) => drawModel(rig, lines, tint, 0, glow, lineGlow, rig.pose === waddle ? null : state, SCENERY);
 
 /* Chests open, foes grow when they come, and jump up and vanish when they die. Only the picture knows: for the rules all of that
    happens at once. While the clock stands still, as in many tests, there is nothing of it. */

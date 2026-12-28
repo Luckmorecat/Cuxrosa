@@ -1201,6 +1201,36 @@ module.exports = [
     },
   },
   {
+    /* What isBallLost() promises: if something is lost in the fog, all ground under it is wholly in there. Else a mark that stands out over
+       a crest would show whether it is drawn, which happens in one picture of many */
+    name: "render:ground-under-what-is-lost",
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        shot();
+        let seed = 5;
+        const { pieces, half, pieceX, pieceZ } = engine.ground, most = half + 40, chance = () => (seed = seed * 16807 % 2147483647) / 2147483647, any = () => (chance() * 2 - 1) * most, out = { lost: 0, wrong: [] };
+        const border = (v, size) => Math.round((v + half) / size) * size - half; // the next one between two pieces
+        const awayFrom = (p) => Math.hypot(Math.max(0, Math.abs(p.x - engine.eyeX) - p.halfX), Math.max(0, Math.abs(p.z - engine.eyeZ) - p.halfZ));
+        for (let n = 0; n < 300; n++) {
+          engine.eyeX = n % 3 === 1 ? border(any(), pieceX) : any(); engine.eyeZ = n % 3 === 2 ? border(any(), pieceZ) : any(); engine.eyeY = 20;
+          const near = pieces.filter((p) => awayFrom(p) <= engine.fogEnd);
+          for (let k = 0; k < 60; k++) {
+            const x = k % 3 === 1 ? border(any(), pieceX) : any(), z = k % 3 === 2 ? border(any(), pieceZ) : any(), radius = [0.3, 2, 6, 20][k % 4];
+            if (!engine.isBallLost(x, 0, z, radius)) continue;
+            out.lost++;
+            const under = near.find((p) => Math.abs(p.x - x) < p.halfX + radius - 1e-6 && Math.abs(p.z - z) < p.halfZ + radius - 1e-6);
+            if (under) out.wrong.push([engine.eyeX, engine.eyeZ, x, z, radius].map((v) => v.toFixed(2)).join(" "));
+          }
+        }
+        return out;
+      });
+      assert(out.lost > 3000, `only ${out.lost} of 18000 are lost in the fog`);
+      assert.equal(out.wrong.length, 0, `ground before the fog lies under something that is lost. Eye, place and radius: ${out.wrong.slice(0, 3).join(" | ")}`);
+      return `${out.lost} of 18000 lost`;
+    },
+  },
+  {
     /* At the rim and behind the portal one looks over the whole valley. A picture from there must not cost much more than one from the
        middle: what is lost in the fog is not drawn. And nobody can tell, not even where marks stand out over a crest in front of it */
     name: "render:lost-in-the-fog",

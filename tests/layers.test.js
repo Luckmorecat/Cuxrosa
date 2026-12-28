@@ -232,6 +232,13 @@ module.exports = [
           out.found[id] = { near: see(FOUND[id], 40), far: see(FOUND[id], 120), least: Math.min(...steps.map((s) => s.n)), off: Math.max(...steps.map((s) => s.off)), edge: steps.every((s, i) => i < 18 || s.inner > R - 16) };
         }
         for (const id in NOT) out.not[id] = see(NOT[id], 120).n;
+        // Pots are pale dots, on every side of the hero
+        out.pots = [0, 1, 2, 3].map((i) => {
+          empty();
+          const before = picture(), a = WAY + i * Math.PI / 2;
+          NOT.pot(Math.cos(a) * 40, Math.sin(a) * 40);
+          return picture().filter((v, k) => k % 4 === 0 && v - before[k] > 30).length;
+        });
         const there = (id, dist, beside = 0) => FOUND[id](Math.cos(WAY + beside) * dist, Math.sin(WAY + beside) * dist);
         // How much of one is left with others around, and how far from the middle is it?
         const find = (id) => {
@@ -277,6 +284,7 @@ module.exports = [
         assert(far.n < near.n && far.colour.every((c, i) => Math.abs(c - near.colour[i]) < 30), `${id}: further away it has to be smaller, and to have the same colour: ${JSON.stringify([near, far])}`);
       }
       assert(Object.values(out.not).every((n) => n === 0), `nothing points to these: ${JSON.stringify(out.not)}`);
+      assert(out.pots.every((n) => n >= 4), `a pot has to be on the map on every side of the hero: ${out.pots}`);
       for (const [id, left] of out.together) assert(left > 0.75, `${id}: others in the same direction hide it, ${(left * 100).toFixed(0)}% of it are left`);
       assert(out.nearest > 8 && out.nearest < 30, `many in the same direction come as near as ${out.nearest.toFixed(1)} pixels to the middle, where the hero is`);
       assert(out.jump < 3, `a mark moves by ${out.jump.toFixed(1)} pixels when another one goes a metre`);
