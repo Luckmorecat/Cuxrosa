@@ -1541,7 +1541,7 @@ module.exports = [
     },
   },
   {
-    name: "render:warnings-for-every-eye", // for some the filling has the colour of the grass. The edge and the lines on what a clock has filled remain
+    name: "render:warnings-for-every-eye", // for some the filling has the colour of the grass. The edges remain, and the lines on what the clock of a circle has filled
     async run(env) {
       const { page } = await open(env);
       const out = await page.evaluate((QUALITIES) => {
@@ -1577,20 +1577,17 @@ module.exports = [
               if (kind === "meteor") {
                 for (let a = 0; a < 6.28; a += 0.1) edge.push(contrast(at(a, 3.9), at(a, 4.7)));
                 for (let u = -2; u <= 2; u += 0.5) for (let v = -2; v <= 2; v += 0.5) lines.push(contrast([-6 + u - 0.35, -3 + v - 0.35], [-6 + u + 0.35, -3 + v + 0.35])); // across the lines, from one to the next
-              } else for (let v = 1; v < 9; v += 0.25) {
-                for (const side of [-1, 1]) edge.push(contrast(at(v, side * 0.8), at(v, side * 1.35)));
-                for (const u of [-0.5, 0.5]) lines.push(contrast(at(v, u), at(v + 2.6, u)));
-              }
-              list.push({ where: `${q}/${ground}/${light}/${kind}/${map.id}/${eye}`, edge: low(edge), lines: low(lines) });
+              } else for (let v = 1; v < 11; v += 0.25) for (const side of [-1, 1]) edge.push(contrast(at(v, side * 0.8), at(v, side * 1.35)));
+              list.push({ where: `${q}/${ground}/${light}/${kind}/${map.id}/${eye}`, edge: low(edge), lines: kind === "meteor" ? low(lines) : null });
             }
           }
         }
         return list;
       }, QUALITIES);
-      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} edge ${x.edge.toFixed(0)} lines ${x.lines.toFixed(0)}`).join("\n"));
+      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} edge ${x.edge.toFixed(0)} lines ${x.lines?.toFixed(0)}`).join("\n"));
       for (const { where, edge, lines } of out) {
-        assert(edge > 25, `${where}: 5% of its edge have a contrast of only ${edge.toFixed(1)}`);
-        assert(lines > 10, `${where}: 5% of the lines on it have a contrast of only ${lines.toFixed(1)}`);
+        assert(edge > 35, `${where}: 5% of its edge have a contrast of only ${edge.toFixed(1)}`);
+        assert(lines === null || lines > 10, `${where}: 5% of the lines on it have a contrast of only ${lines?.toFixed(1)}`);
       }
     },
   },

@@ -301,8 +301,8 @@ void main() {
    between two dark ones: they stand out, but together they are about as light as the ground. Wide bright lines alone made most of
    the flashes in the fight with the king. The filling is dense, so that it changes less where marks lie over each other, but the
    part that a clock has filled must stand out from the rest: it says when. For eyes that cannot tell red from green its colour is
-   that of the grass around the king. So thin lines are drawn on it (`hatch`), again a dark one beside a bright one, which together
-   are as light as the filling. On a lane they are few and point where it goes: a dense pattern there flashes when the camera turns.
+   that of the grass around the king. So on a circle thin dark lines are drawn on it. Bright ones look like the part that is not filled
+   yet. A lane has none: there every line, even a single one, adds flashes, and its edges are close to each other anyway.
    Far away such a line is thinner than two pixels and would fade, so there the whole edge grows inwards (`w`). Only there: near
    the camera a wide edge flashes, a dark one, too. */
 PROGRAMS.mark = {
@@ -316,11 +316,6 @@ varying vec4 vA, vB, vP, vQ;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 // A line of half width w at distance d, as sharp as the pixels allow
 float line(float d, float w, float px) { return 1.0 - smoothstep(w - px, w + px, abs(d)); }
-// Pairs of a dark line (x) and a bright one (y), a pair for each whole t. every: metres from one pair to the next
-vec2 hatch(float t, float every, float px) {
-  float d = (fract(t) - 0.5) * every;
-  return vec2(line(d + 0.06, 0.06, px) * 0.55, line(d - 0.06, 0.06, px) * 0.3);
-}
 void main() {
   float k = vQ.x, px = max(vQ.y, 0.012), r = length(vL), a = 0.0, hot = 0.0, ink = 0.0;
   vec3 col = vA.rgb;
@@ -352,9 +347,8 @@ void main() {
     a = (0.64 + 0.08 * stripes) * step(d, 0.0) + step(r, R * vP.z) * 0.28;
     float w = max(1.0, px / 0.055), at = 0.13 * w - 0.10; // it ends where the meteor hits, however wide
     hot = max(line(d + at, 0.055 * w, px), 0.35 * line(r - R * vP.z, 0.07, px)); // its clock is pale: many marks that slide through the picture would flicker
-    vec2 lines = hatch((vL.x + vL.y) * 0.8, 0.88, px) * step(r, R * vP.z) * step(d, -0.2);
-    hot = max(hot, lines.y);
-    ink = max(line(d + at, 0.13 * w, px) * 0.9, lines.x);
+    float lines = line((fract((vL.x + vL.y) * 0.8) - 0.5) * 0.88, 0.06, px) * step(r, R * vP.z) * step(d, -0.2); // 0.88 m apart
+    ink = max(line(d + at, 0.13 * w, px) * 0.9, lines * 0.6);
   } else if (k < 5.5) { // 5 burning ground: flames of any shape, but as large as the circle in which it hurts
     float n = texture2D(uNoise, vL * 0.16 + vec2(vQ.z, -uTime * 0.55)).g * 0.6 + texture2D(uNoise, vL * 0.31 + vec2(uTime * 0.2, vQ.z)).r * 0.4;
     float f = (1.0 - r / vP.x * vQ.w) * 1.5 + n - 0.45 - (1.0 - sat(vP.w * 7.0)) * 0.8;
@@ -374,9 +368,8 @@ void main() {
     float arrows = smoothstep(0.40, 0.46, abs(fract((vL.y + abs(vL.x) * 0.9) * 0.36 - uTime * 0.6) - 0.5)); // they point where it goes. Slow, or five lanes would flicker
     a = 0.66 + 0.12 * arrows * step(0.35, d) + 0.22 * step(v, vP.z);
     float w = max(1.0, px / 0.06);
-    vec2 lines = hatch((vL.y + abs(vL.x) * 0.9) * 0.4, 1.86, px) * step(v, vP.z) * step(0.3, d);
-    hot = max(line(d - 0.13 * w, 0.06 * w, px), lines.y);
-    ink = max(1.0 - smoothstep(0.26 * w - px, 0.26 * w + px, d), lines.x);
+    hot = line(d - 0.13 * w, 0.06 * w, px);
+    ink = 1.0 - smoothstep(0.26 * w - px, 0.26 * w + px, d);
   } else {              // 8 fire around the arena of the boss
     float u = (r - vP.x) / (vP.y - vP.x) * 0.8; // no flame is longer than that
     float n = texture2D(uNoise, vec2(atan(vL.x, vL.y) * 7.6394, u * 0.35 - uTime * 0.35)).g;
