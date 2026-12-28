@@ -94,6 +94,7 @@ module.exports = [
         ["broken model", replace("src/content/foes/archer.js", "build(mb) {", 'build(mb) { mb.addBox(0, 1, 0, 1, 1, "#ffffff");'), /model "archer" has an error in its part "body": undefined is not a colour.*Is a number missing before it.* \(archer\.js, line \d+\)/],
         ["mistake in an effect", replace("src/content/effects.js", 'kind: "star", count: 3, size: [0.4', 'kind: "stra", count: 3, size: [0.4'), /src\/content\/effects\.js: effect "hit": "rows\[0\]\.kind" must be .* but it is "stra"/],
         ["mistake in a shot", replace("src/content/shots.js", 'hurts: "hero", model: "arrow"', 'hurst: "hero", model: "arrow"'), /src\/content\/shots\.js: shot "arrow": unknown field "hurst", did you mean "hurts"/],
+        ["no usual difficulty", replace("src/content/difficulties.js", 'id: "normal"', 'id: "medium"'), /Unknown difficulty "normal" \(known: easy, medium, hard\)/],
         ["function that hides one of the game", replace("src/content/foes/goblin.js", '"use strict";', '"use strict";\nfunction killEnemy() {}'), /goblin\.js replaces the function killEnemy\(\) of src\/game\/combat\.js/],
         ["the same helper in two files", (copy) => { for (const f of ["goblin", "archer"]) copy.edit(`src/content/foes/${f}.js`, '"use strict";', '"use strict";\nfunction eye(mb) {}'); }, /archer\.js replaces the function eye\(\) of src\/content\/foes\/goblin\.js/],
       ];
@@ -146,6 +147,8 @@ module.exports = [
         ["boss", { phases: [{ below: 50, altars: 1 }] }, /"phases\[0\]\.below" must be a number from 0 to 1, but it is 50/],
         ["prop", { others: [], radius: () => undefined }, /radius\(\) has an error: it returned undefined instead of a number/],
         ["prop", { others: [], radius: () => nothing.at.all }, /radius\(\) has an error: nothing is not defined/],
+        ["difficulty", { curve: 0 }, /"curve" must be a number above 0, but it is 0/],
+        ["difficulty", { mainBossDamage: undefined }, /missing field "mainBossDamage"/],
         ["difficulty", { damage: 0 }, /"damage" must be a number above 0, but it is 0/],
         ["difficulty", { foes: "2" }, /"foes" must be a number above 0, but it is "2"/],
         ["difficulty", { eliteChests: 65 }, /"eliteChests" must be a number from 0 to 1, but it is 65/],

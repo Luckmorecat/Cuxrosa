@@ -96,7 +96,8 @@ function hurtPlayer(rawDmg) {
   const p = G.player;
   if (p.invuln > 0 || appMode !== "play") return;
   // Here and nowhere else, so that the difficulty counts once for everything: touches, charges, shots, waves and meteors
-  let dmg = Math.max(2, Math.round(rawDmg * grown(G.difficulty.damage) * (1 - G.stats.armor)));
+  const { damage, mainBossDamage, worstBlow } = G.difficulty;
+  let dmg = Math.max(2, Math.round(rawDmg * grown(attacker?.isMainBoss ? mainBossDamage : damage) * (1 - G.stats.armor)));
   p.shieldDelay = 4.0;
   if (p.shield > 0) {
     const abs = Math.min(p.shield, dmg);
@@ -104,6 +105,7 @@ function hurtPlayer(rawDmg) {
     dmg -= abs;
   }
   if (dmg > 0) {
+    dmg = Math.min(dmg, Math.round(G.stats.maxHp * worstBlow));
     p.hp -= dmg;
     addFloat(p.x, p.y + 2.6, p.z, "-" + Math.ceil(dmg), "#f87171", true);
     sfx.hurt();

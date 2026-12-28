@@ -207,9 +207,9 @@ const defineHero = (def) => registerWithModel("hero", HEROES, HERO_FORMAT, def);
      lift        height above the ground, for hops and dives. 0 until update() sets it
      x, y, z     where it is; y is worked out after every update()
      hp maxHp dmg speed radius scale elite    its own values: elites and later foes are stronger than the definition. The factor
-                 of the difficulty for damage is not in dmg, hurtPlayer() adds it to whatever hurts
+                 of the difficulty is not in dmg, hurtPlayer() adds it to whatever hurts
      atkCd atkStep stateTimer    timers and counters, free to use. Nobody else counts them down: e.atkCd -= dt. It starts at 1.2 to 2.4
-                 (a boss: firstAttack)
+                 (a boss: firstAttack). Only above 1 it goes down faster for a boss on Normal and Hard, see bossPace
      state       "chase" at first. runCharge() uses "windup" and "charge" with stateTimer (windupTime: how long the
                  wind-up lasts), a main boss also has "shielded" and "stunned"
      phase       of a main boss, 1, 2, ... Its update() starts with if (holdStill(e, dt)) return; or it would walk and attack
@@ -506,18 +506,22 @@ function checkDanger(kind, def, list) {
 
 /* ---------- Difficulties ----------
    The numbers of heroes, foes, bosses and maps are those of Easy. A difficulty has factors for them, where 1 changes nothing. The
-   factors begin at 1 and grow with the run, see grown() in state.js: a run is about as hard as on Easy at first. */
+   factors begin at 1 and grow with the run, see grown() in state.js. */
 const DIFFICULTY_FORMAT = {
   id: TEXT,
   name: TEXT,                // on its button, one short word
   help: TEXT,                // what it means for the player, below the buttons. At most 42 letters, for one line on small phones
+  curve: POSITIVE,           // how the factors grow: with this power of the time. 1: evenly, 2 and more: late, a quarter or less by half-time
   // Factors, all of it at the end of the stage:
   foes: POSITIVE,            // how fast they come. Never more at once, see MOST_FOES
-  foeHp: POSITIVE,
+  foeHp: POSITIVE,           // their health
   elites: POSITIVE,          // how many of them are elites
   bossHp: POSITIVE,          // of mini-bosses, as much of it as they come late, and all of it for the main boss
+  bossPace: POSITIVE,        // how fast a boss rests between two attacks. Its warnings, and the last second of a rest, stay as long
   damage: POSITIVE,          // of everything that hurts the hero: touches, charges, shots, waves, meteors
+  mainBossDamage: POSITIVE,  // of the main boss, in place of `damage`
   // From the start:
+  worstBlow: SHARE,          // of the full health, more than that no blow takes. Below 1 nobody falls at once who has full health
   eliteChests: SHARE,        // chance that an elite leaves a free chest
 };
 const defineDifficulty = (def) => register("difficulty", DIFFICULTIES, DIFFICULTY_FORMAT, def);

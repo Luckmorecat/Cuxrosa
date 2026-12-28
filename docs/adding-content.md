@@ -22,7 +22,7 @@ The guide shows one way for each kind. Everything else that you can write is lis
    | a map from above, and from the ground | `sandbox.html?scene=valley&map=marsh`, `sandbox.html?scene=empty&map=marsh` |
    | a boss, from its second phase on | `sandbox.html?scene=boss&map=marsh&phase=2` |
    | a run, 60 seconds after its start | `sandbox.html?scene=run&hero=witch&map=marsh&time=60` |
-   | the same on Hard, the sandbox is on Easy | `sandbox.html?scene=run&map=marsh&difficulty=hard&time=60` |
+   | its last seconds on Hard. The sandbox itself is on Easy | `sandbox.html?scene=run&hero=witch&map=marsh&difficulty=hard&time=170` |
 
    With an id that is not there, for example `scene=x`, the page lists all that are. With `&god=1` the hero cannot die.
 
@@ -446,10 +446,13 @@ arena, and that the times fit the duration.
 
 ## Easy, Normal and Hard
 
-The numbers in your files are those of Easy. The other difficulties multiply them: how fast foes come, their health, that of bosses, and
-everything that hurts the hero. This begins at 1 and grows until the end of the stage, so test the last minute and the main boss on Hard,
-too. Your foe needs nothing for it, and must not do it a second time: `e.dmg` and the `dmg` of shots, waves and meteors stay as you wrote
-them, and the factor is added when the hero is hit.
+The numbers in your files are those of Easy. The other difficulties multiply them: how fast foes come and how many of them are elites, the
+health of foes and bosses, how fast bosses rest, and everything that hurts the hero. Elites also leave fewer free chests. These factors
+begin at 1 and grow until the end of the stage, so test the last minute and the main boss on Hard, too.
+
+Your foe needs nothing for it, and must not do it a second time: `e.dmg` and the `dmg` of shots, waves and meteors stay as you wrote them, and
+the factor is added when the hero is hit. For a boss, `e.atkCd` above 1 goes down faster than you count it. The last second does not, so
+that the gesture before an attack stays as long.
 
 All factors are in [`src/content/difficulties.js`](../src/content/difficulties.js). For one more difficulty add one more
 `defineDifficulty({ ... })` there. Its button appears by itself on the start and the end screen, and its `help` below it.

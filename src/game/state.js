@@ -92,9 +92,8 @@ function freshState(choice) {
 }
 
 /* What a factor of the difficulty has become by now: from 1 at the start of the run to all of it at the end of the stage, and that is
-   where it stays. Slowly at first, an eighth of the way after half the time, because most runs that fail do so in the first two minutes
-   as it is. The main boss always meets the hero with all of it, so it is no way out to call him early. */
+   where it stays. The main boss always meets the hero with all of it, so it is no way out to call him early. */
 function grown(factor) {
   const t = G.mainBossSummoned ? 1 : Math.min(1, G.elapsed / MAP.duration);
-  return 1 + (factor - 1) * t ** 3;
+  return 1 + (factor - 1) * t ** G.difficulty.curve;
 }

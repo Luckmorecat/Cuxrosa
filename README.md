@@ -11,9 +11,10 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
 
 - **Single Level**: *Sunlit Pine Valley* — low-poly rolling-hills arena with pine trees, mossy boulders, breakable clay pots, 4 Charge Shrines, 6 escalating-cost Treasure Chests, and the north hilltop **Boss Skull Portal**.
 - **Single Playable Character**: *Sir Bonk* — starts with the **Bonk Sword**, double jump, and the **Reinforced Bonk** passive (+2% Armor and +2% Damage per level).
-- **3 Difficulties**: *Easy*, *Normal* and *Hard*, chosen on the start screen and again at the end of each run. They begin much alike. With
-  every minute, foes on Normal and Hard come faster, and they, the mini-bosses and the king hold out longer and hit harder than on Easy.
-  Elites leave fewer free chests. How fast foes move and how they warn of their attacks is always the same.
+- **3 Difficulties**: *Easy*, *Normal* and *Hard*, chosen on the start screen and again at the end of each run. With every minute, foes on
+  Normal and Hard come faster, hold out longer and hit harder than on Easy, and more of them are elites, which leave fewer free chests. Bosses
+  rest less between their attacks, and the king hits hardest of all. Hard begins with that earlier than Normal. How fast foes move and how
+  they warn of their attacks is always the same, and on Normal and Hard no single blow kills a hero who has full health.
 - **3 Unique Foes** (plus crowned **Elite** variants):
   1. **Goblin Bonker** — fast melee pack chaser.
   2. **Bone Archer** — keeps distance and fires telegraphed bone arrows.
@@ -78,8 +79,8 @@ window and the graphics options. Nothing is sent anywhere. See `src/ui/recorder.
 - **Models**: every hero, foe, boss, prop and pickup on a turntable, in its poses, as a whole or part by part, with its size
   and triangles.
 - **Run**: pause, single steps, slow motion, foes that stand still, a hero who cannot be hurt, any foe or boss on demand,
-  another hero, map, difficulty or seed, and a jump to any moment of a run. The sandbox and the benchmark are on Easy unless one
-  chooses another.
+  another hero, map, difficulty or seed, and a jump to any moment of a run. The sandbox is on Easy unless one chooses
+  another, the benchmark always.
 - **Stats**: frame times, processor time, draw calls, triangles, everything that is alive, and every single graphics option.
 - **Benchmark**: the same seven scenes in every graphics preset, several times, in about 75 seconds (or 30). It compares
   the result with an earlier one and marks what is clearly better or worse. Times are marked only when both runs had the same

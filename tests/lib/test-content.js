@@ -135,5 +135,6 @@
     mainBoss: "test-idol",
   });
 
-  defineDifficulty({ id: "test-mild", name: "Mild", help: "For those who want to sleep.", foes: 0.8, foeHp: 0.5, elites: 1, bossHp: 0.7, damage: 0.5, eliteChests: 1 });
+  defineDifficulty({ id: "test-mild", name: "Mild", help: "For those who want to sleep.", curve: 2, foes: 0.8, foeHp: 0.5, elites: 1,
+    bossHp: 0.7, bossPace: 0.8, damage: 0.5, mainBossDamage: 0.5, worstBlow: 0.5, eliteChests: 1 });
 }

@@ -7,6 +7,7 @@ function addShot(pr) {
   findUsed("addShot()", pr.kind, SHOTS, "shot");
   const { x, y, z, dmg } = pr;
   checkNumbers("addShot", { x, y, z, dmg });
+  pr.by = attacker;
   G.projectiles.push(pr);
 }
 
@@ -27,6 +28,7 @@ function updateProjectiles(dt) {
   for (let i = G.projectiles.length - 1; i >= 0; i--) {
     const pr = G.projectiles[i], shot = SHOTS[pr.kind];
     let gone = true;
+    attacker = pr.by;
     try {
       const over = isOver(shot.update(pr, dt));
       if (!over) checkShot(pr);
@@ -34,6 +36,7 @@ function updateProjectiles(dt) {
     } catch (err) { reportMistake("shot", shot, "update()", err); }
     if (gone) G.projectiles.splice(i, 1);
   }
+  attacker = null;
 }
 
 /* ---------- Building blocks for update(pr, dt) ---------- */

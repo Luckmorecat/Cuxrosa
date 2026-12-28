@@ -62,9 +62,10 @@ storage), `graphics:*` (the browser takes the graphics away), `errors:*` (a mist
 hidden or loses the focus). `rule:*` are decisions about the rules.
 
 `rule:difficulty-*` work with the factors of `src/content/difficulties.js`, so other numbers there need no other test. They fail when a
-factor counts twice or not at all, when an attack changes its way or its warning, when Easy, Normal and Hard are no steps, or when one blow on
-Normal could kill a hero with full health. `SHOW=1 node tests/run.js rule:difficulty` prints what comes of the factors. `smoke:difficulty-*`
-looks whether the choice and the button that starts a run fit on small and large screens together.
+factor counts twice or not at all, when an attack changes its way or its warning, when a boss does not rest as long as it should, when
+Easy, Normal and Hard are no steps, or when one blow on Normal or Hard could kill a hero with full health.
+`SHOW=1 node tests/run.js rule:difficulty` prints what comes of the factors. `smoke:difficulty-*` looks whether the choice and the button that
+starts a run fit on small and large screens together.
 
 ## Layers over the 3D picture (`layers:*`)
 

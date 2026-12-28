@@ -36,12 +36,17 @@ function removeFoe(e) {
   if (e.isMainBoss) { G.mainBossSummoned = false; G.portalProgress = 0; G.altars = []; } // the portal can call it again
 }
 
+/* Whose attack is at work: the foe that moves, or the one that left the shot or the place on the ground that hurts. Shots and hazards
+   remember it as `by`. The blows of the main boss have a factor of their own, see hurtPlayer(). null: nobody's, or the hero's */
+let attacker = null;
+
 const playerAim = { dx: 0, dz: 0, dist: 0, nx: 0, nz: 0, speed: 0 }; // what update() gets, one object for all foes
 
 function updateEnemies(dt) {
   const p = G.player, aim = playerAim;
   for (let i = G.enemies.length - 1; i >= 0; i--) {
     const e = G.enemies[i], def = e.def;
+    attacker = e;
     if (e.dead) {
       G.enemies.splice(i, 1);
       // Not in killEnemy(): the blow that killed it would also hit what it leaves behind
@@ -68,8 +73,11 @@ function updateEnemies(dt) {
     aim.dx = dx; aim.dz = dz; aim.dist = dist;
     aim.nx = dx / dist; aim.nz = dz / dist;
     aim.speed = e.speed * (e.slowTimer > 0 ? def.slowed : 1);
+    const rest = e.atkCd;
     try {
       def.update(e, dt, aim);
+      // The rests of a boss go by faster, but not their last second: there it announces what comes next
+      if (def.role && e.atkCd < rest && e.atkCd > 1) e.atkCd = Math.max(1, e.atkCd - dt * (grown(G.difficulty.bossPace) - 1));
       checkFoe(e);
     } catch (err) {
       reportFoe(e, "update()", err);
@@ -107,4 +115,5 @@ function updateEnemies(dt) {
       hurtPlayer(e.dmg);
     }
   }
+  attacker = null;
 }

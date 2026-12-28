@@ -9,6 +9,7 @@ function addHazard(h) {
   const { hurts, mark } = findUsed("addHazard()", h.kind, HAZARDS, "hazard"), { x, y, z, dmg } = h;
   checkNumbers("addHazard", { x, y, z });
   if (hurts === "hero" && mark !== "lane") checkNumbers("addHazard", { dmg }); // in a lane it is the foe that hurts
+  h.by = attacker;
   G.hazards.push(h);
 }
 
@@ -21,9 +22,11 @@ function updateHazards(dt) {
     h.life -= dt;
     const hazard = HAZARDS[h.kind];
     let over = true;
+    attacker = h.by;
     try { over = isOver(hazard.update(h, dt)); } catch (err) { reportMistake("hazard", hazard, "update()", err); }
     if (over) list.splice(i, 1);
   }
+  attacker = null;
 }
 
 // How far the hero is from the middle of a hazard, and how high above the ground

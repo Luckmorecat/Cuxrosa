@@ -173,7 +173,7 @@ module.exports = [
     },
   },
   {
-    name: "rule:difficulty-grows-with-the-run", // little in the first minutes, all of it from the end of the stage on. On Easy every number is as it stands in the content
+    name: "rule:difficulty-grows-with-the-run", // along its curve, all of it from the end of the stage on. On Easy every number is as it stands in the content
     async run(env) {
       const { page } = await env.open(frozen);
       const TIMES = [0, 75, 150, 225, 300, 480];
@@ -182,7 +182,7 @@ module.exports = [
         G = freshState({ difficulty });
         Object.assign(G, { weapons: {}, elapsed, timeLeft: MAP.duration - elapsed, finalSwarm: elapsed >= MAP.duration });
         const golem = (spawnFoe("golem", 30, 0), G.enemies.pop());
-        G.player.hp = 1e4;
+        G.player.hp = G.stats.maxHp = 1e4;
         hurtPlayer(1000);
         const hurt = 1e4 - G.player.hp;
         G.spawnTimer = 0;
@@ -195,92 +195,126 @@ module.exports = [
         const boar = addBoss(BOSS_DEFS.boar, 0, 0).maxHp;
         G.enemies = [];
         summonMainBoss();
-        return { foeHp: golem.maxHp, dmg: golem.dmg, speed: golem.speed, damage: hurt, foes: 1 / wait, elites: elites / 1000, eliteChests: chests / 1000, bossHp: boar, king: G.enemies[0].maxHp };
+        G.spawnTimer = 0;
+        updateSpawner(G, TICK);
+        const escort = 1 / G.spawnTimer;
+        return { foeHp: golem.maxHp, dmg: golem.dmg, speed: golem.speed, damage: hurt, foes: 1 / wait, elites: elites / 1000, eliteChests: chests / 1000, bossHp: boar, king: G.enemies[0].maxHp, escort };
       })])), TIMES);
       const { easy, normal, hard } = out, factors = await page.evaluate(() => DIFFICULTIES);
       if (process.env.SHOW) for (const id in out) { console.log(id); console.table(out[id]); }
       // As it was before there were difficulties
-      assert.deepEqual([easy[0], easy[4]].map(({ foeHp, dmg, damage, foes, bossHp, king }) => [foeHp, dmg, damage, +(1 / foes).toFixed(3), bossHp, king]),
-        [[135, 20, 1000, 1.35, 1050, 4800], [Math.round(135 * 3.25), 34, 1000, 0.32, 1575, 4800]]);
+      assert.deepEqual([easy[0], easy[4]].map(({ foeHp, dmg, damage, foes, bossHp, king, escort }) => [foeHp, dmg, damage, +(1 / foes).toFixed(3), bossHp, king, +(1 / escort).toFixed(3)]),
+        [[135, 20, 1000, 1.35, 1050, 4800, 3.2], [Math.round(135 * 3.25), 34, 1000, 0.32, 1575, 4800, 3.2]]);
       assert.deepEqual(easy.map((x) => x.elites), [0, 0.085, 0.085, 0.085, 0.085, 0.085]);
       assert(easy.every((x) => Math.abs(x.eliteChests - 0.65) < 0.06), "free chests on Easy");
       const near = (a, b, what) => assert(Math.abs(a / b - 1) < 0.03, `${what}: ${a}, not ${b}`);
       for (const [id, list] of Object.entries({ normal, hard })) {
         list.forEach((now, i) => {
-          const t = Math.min(1, TIMES[i] / 300), at = `${id} after ${TIMES[i]} s`;
-          for (const field of ["foes", "foeHp", "damage", "bossHp"]) near(now[field] / easy[i][field], 1 + (factors[id][field] - 1) * t ** 3, `${at}, ${field}`);
-          if (i) near(now.elites / 0.085, 1 + (factors[id].elites - 1) * t ** 3, `${at}, elites`);
+          const t = Math.min(1, TIMES[i] / 300) ** factors[id].curve, at = `${id} after ${TIMES[i]} s`;
+          for (const field of ["foes", "foeHp", "damage", "bossHp"]) near(now[field] / easy[i][field], 1 + (factors[id][field] - 1) * t, `${at}, ${field}`);
+          if (i) near(now.elites / 0.085, 1 + (factors[id].elites - 1) * t, `${at}, elites`);
           assert(Math.abs(now.eliteChests - factors[id].eliteChests) < 0.06, `${at}: ${now.eliteChests} of the elites leave a chest`);
-          // The king has all of it whenever he is called. A foe is not faster, and its own dmg does not have the factor: that comes when it hits
+          // The king and his escort have all of it whenever he is called. A foe is not faster, and its own dmg does not have the factor: that comes when it hits
           near(now.king / 4800, factors[id].bossHp, `${at}, the king`);
+          near(now.escort * 3.2, factors[id].foes, `${at}, his escort`);
           assert.deepEqual([now.dmg, now.speed], [easy[i].dmg, easy[i].speed], at);
         });
       }
-      // Beginners fall in the first 75 seconds as it is
-      for (const field of ["foes", "foeHp", "damage", "bossHp", "elites"]) assert(normal[1][field] <= easy[1][field] * 1.05, `${field} is ${normal[1][field]} on Normal after 75 s, and ${easy[1][field]} on Easy`);
+      // Beginners fall in the first 75 seconds as it is. Who wants it hard notices that from the first mini-boss on
+      for (const field of ["foes", "foeHp", "damage", "bossHp", "elites"]) assert(normal[1][field] <= easy[1][field] * 1.1, `${field} is ${normal[1][field]} on Normal after 75 s, and ${easy[1][field]} on Easy`);
+      for (const field of ["foes", "foeHp", "damage", "bossHp", "elites"]) assert(hard[1][field] >= easy[1][field] * 1.1, `${field} is ${hard[1][field]} on Hard after 75 s, and ${easy[1][field]} on Easy`);
       for (const field of ["foes", "foeHp", "damage", "bossHp", "elites"]) assert(easy[4][field] < normal[4][field] && normal[4][field] < hard[4][field], `${field}: Easy, Normal and Hard are no steps`);
+      for (const field of ["bossPace", "mainBossDamage"]) assert(factors.easy[field] === 1 && factors.normal[field] > 1 && factors.hard[field] > factors.normal[field], `${field}: Easy, Normal and Hard are no steps`);
       assert(easy[4].eliteChests > normal[4].eliteChests && normal[4].eliteChests > hard[4].eliteChests, "free chests are no steps");
     },
   },
   {
-    name: "rule:difficulty-changes-no-attack", // the same ways, warnings and times. Whatever hurts gets the factor once, and nothing kills at full health
+    name: "rule:difficulty-changes-no-attack", // the same ways and warnings; only the rests of bosses are shorter. Whatever hurts gets its factor once, and nothing kills at full health
     async run(env) {
       const { page } = await env.open(frozen);
       const out = await page.evaluate(() => {
         window.drawScene = () => {}; // faster
         const hurt = hurtPlayer;
         // The hero runs around and stands still in front of one foe or boss from the end of the stage on, or from the start. What does it do, and what does a blow take?
-        const fight = (difficulty, id, { elite = false, elapsed = MAP.duration, phase = 1, shield = false } = {}) => {
+        const fight = (difficulty, id, { elite = false, elapsed = MAP.duration, phase = 1, shield = false, beside = [] } = {}) => {
           __T.begin(5);
-          G = freshState({ difficulty });
-          Object.assign(G, { weapons: {}, spawnTimer: 1e6, elapsed, timeLeft: 1e6, props: [], pots: [], shrines: [], chests: [] });
-          const p = G.player, blows = {};
+          G = freshState();
+          Object.assign(G, { difficulty, weapons: {}, spawnTimer: 1e6, elapsed, timeLeft: 1e6, props: [], pots: [], shrines: [], chests: [] });
+          const p = G.player, blows = {}, rests = {}, known = new Set(), warnings = new Set();
           p.x = PORTAL_X; p.z = PORTAL_Z + 16;
           if (id === MAP.mainBoss) summonMainBoss(); else if (BOSS_DEFS[id]) addBoss(BOSS_DEFS[id], p.x, p.z - 9); else spawnFoe(id, p.x, p.z - 9, elite);
           const [foe] = G.enemies;
+          for (const other of beside) spawnFoe(other, p.x, p.z + 9);
           if (phase > 1) { foe.phase = phase; if (shield) { foe.phase--; enterBossShieldPhase(foe, 1); G.altars = []; } }
-          p.hp = 1e6;
+          p.hp = G.stats.maxHp = 1e6; // too much for worstBlow, see below
           window.hurtPlayer = (dmg) => { const { hp } = p; hurt(dmg); if (p.hp < hp) blows[dmg] = hp - p.hp; };
-          let did = "", warnings = 0;
+          let did = "", rest = null;
           for (let i = 0; i < 60 * 24; i++) {
             __T.steer(Math.cos(i * 0.02), Math.sin(i * 0.02), i % 600 < 300 ? 0.9 : 0);
+            const { atkCd, state } = foe;
             for (const t = G.elapsed; G.elapsed === t;) stepGameplay(TICK); // a hard blow stops the time for a moment
-            warnings += G.hazards.length + G.projectiles.length;
+            // How many seconds does each rest take that it gives itself?
+            const calm = state === "chase", begins = foe.atkCd > atkCd || (state === "charge" && foe.state === "chase");
+            if (rest && calm) rest.time += TICK;
+            if (rest && calm && (begins || foe.state !== "chase")) { rests[rest.long] = +rest.time.toFixed(2); rest = null; }
+            if (begins) rest = foe.state === "chase" ? { long: foe.atkCd.toFixed(1), time: 0 } : null;
+            for (const x of [...G.hazards, ...G.projectiles]) if (!known.has(x)) { known.add(x); warnings.add([x.kind, x.maxLife, x.delay, x.speed, x.r].join()); }
             did += JSON.stringify([foe.x, foe.z, foe.state, foe.stateTimer, foe.atkCd, G.hazards.map((h) => [h.kind, h.x, h.z, h.r, h.life, h.len, h.width]), G.projectiles.map((q) => [q.x, q.z, q.r])]);
           }
-          return { blows, did, warnings };
+          window.hurtPlayer = hurt;
+          return { blows, did, rests, warnings: [...warnings].sort() };
         };
-        const cases = [
-          ...Object.keys(FOE_DEFS).flatMap((id) => [false, true].flatMap((elite) => [0, MAP.duration, 480].map((elapsed) => [id, { elite, elapsed }]))),
-          ...Object.keys(MINIBOSS_DEFS).flatMap((n) => [75, MAP.duration].map((elapsed) => [MINIBOSS_DEFS[n].id, { elapsed }])),
-          ["king", { elapsed: 0 }], ["king", { phase: 2 }], ["king", { phase: 3 }], ["king", { phase: 3, shield: true }],
+        const full = MAP.duration, cases = [
+          ...Object.keys(FOE_DEFS).flatMap((id) => [false, true].flatMap((elite) => [0, full, 480].map((elapsed) => [id, { elite, elapsed }]))),
+          ...Object.keys(MINIBOSS_DEFS).flatMap((n) => [75, full].map((elapsed) => [MINIBOSS_DEFS[n].id, { elapsed }])),
+          ["king", { elapsed: 0 }], ["king", { phase: 2 }], ["king", { phase: 3 }], ["king", { phase: 3, shield: true }], ["king", { beside: ["golem", "archer"] }],
         ];
+        const { easy, normal, hard } = DIFFICULTIES;
+        // What a hero has left after a blow that would kill him three times: with full health, and with a shield as well
+        const left = [easy, normal, hard].map((difficulty) => [0, 30].map((shield) => {
+          __T.begin(5);
+          Object.assign(G, { difficulty });
+          G.player.shield = shield;
+          hurtPlayer(300 + shield);
+          return G.player.hp / G.stats.maxHp;
+        }));
         const list = cases.map(([id, o]) => {
-          const easy = fight("easy", id, o), others = ["normal", "hard"].map((d) => fight(d, id, o));
-          return { what: `${id} ${JSON.stringify(o)}`, warnings: easy.warnings, same: others.every((x) => x.did === easy.did), blows: [easy, ...others].map((x) => x.blows), full: id === "king" || !(o.elapsed < MAP.duration) };
+          const [first, ...same] = [easy, { ...normal, bossPace: 1 }, { ...hard, bossPace: 1 }].map((d) => fight(d, id, o));
+          return { id, what: `${id} ${JSON.stringify(o)}`, full: id === "king" || o.elapsed >= full, attacks: first.warnings.length, ways: same.every((x) => x.did === first.did), blows: [first, ...same].map((x) => x.blows) };
         });
-        window.hurtPlayer = hurt;
-        return { list, factors: ["easy", "normal", "hard"].map((id) => DIFFICULTIES[id].damage) };
+        const paces = [["boar", 1], ["lich", 1], ["king", 1], ["king", 2], ["king", 3]].map(([id, phase]) => ({
+          what: `${id}, phase ${phase}`, fights: [easy, normal, hard].map((d) => fight(d, id, { phase })).map(({ rests, warnings }) => ({ rests, warnings })),
+        }));
+        return { list, left, paces, factors: [easy, normal, hard] };
       });
       const sources = new Set();
-      let worst = 0;
-      for (const { what, warnings, same, blows, full } of out.list) {
+      for (const { id, what, full, attacks, ways, blows } of out.list) {
         if (process.env.SHOW) console.log(what, JSON.stringify(blows));
-        assert(warnings > 50 || /goblin/.test(what), `${what}: it does not attack`);
-        assert(same, `${what}: it moves or attacks in another way when the game is harder`);
+        assert(attacks || id === "goblin", `${what}: it does not attack`);
+        assert(ways, `${what}: it moves or attacks in another way when the game is harder`);
         const [easy, normal, hard] = blows;
         assert(Object.keys(easy).length, `${what}: never hits`);
         assert.deepEqual([Object.keys(normal), Object.keys(hard)], [Object.keys(easy), Object.keys(easy)], `${what}: a number has the factor already`);
         for (const dmg in easy) {
           sources.add(dmg);
           assert.equal(easy[dmg], Number(dmg), `${what}: on Easy a blow of ${dmg} takes ${easy[dmg]}`);
+          const field = id === "king" && !["21", "34"].includes(dmg) ? "mainBossDamage" : "damage"; // 21 and 34 are those of the archer and the golem beside him
           if (full) // else the factor still grows during the fight
-            [normal, hard].forEach((list, i) => assert.equal(list[dmg], Math.round(dmg * out.factors[i + 1]), `${what}: a blow of ${dmg}`));
-          worst = Math.max(worst, normal[dmg]);
+            [normal, hard].forEach((list, i) => assert.equal(list[dmg], Math.round(dmg * out.factors[i + 1][field]), `${what}: a blow of ${dmg}`));
         }
       }
-      for (const dmg of [18, 20, 22, 24, 25, 26, 28]) assert(sources.has(String(dmg)), `the test has not seen the ${dmg} of a boss: ${[...sources]}`); // touches, waves, shots, meteors
-      assert(worst < 100, `on Normal one blow takes ${worst} from a hero without armor, who has 100`);
+      for (const dmg of [18, 20, 21, 22, 24, 25, 26, 28, 34]) assert(sources.has(String(dmg)), `the test has not seen a blow of ${dmg}: ${[...sources]}`); // touches, waves, shots, meteors
+      out.left.forEach((left, i) => left.forEach((share) => assert.equal(share, +(1 - out.factors[i].worstBlow).toFixed(2), `${out.factors[i].name}: left after the worst blow`)));
+      assert.equal(out.left[0][0], 0, "Easy is as it was");
+      assert(out.left[1][0] > 0 && out.left[2][0] > 0, "one blow can kill a hero with full health");
+      // Only the rests of bosses go by faster, but for their last second: it has the gesture that announces the next attack
+      for (const { what, fights } of out.paces) fights.forEach(({ rests, warnings }, i) => {
+        if (process.env.SHOW) console.log(what, JSON.stringify(rests), warnings.join(" "));
+        assert.deepEqual(warnings, fights[0].warnings, `${what}: other warnings`);
+        assert.deepEqual(Object.keys(rests), Object.keys(fights[0].rests), `${what}: other rests`);
+        assert(Object.keys(rests).length, `${what}: it never rests`);
+        for (const long in rests) assert(Math.abs(rests[long] - (1 + (long - 1) / out.factors[i].bossPace)) < 0.04, `${what}: a rest of ${long} s takes ${rests[long]} s with a pace of ${out.factors[i].bossPace}`);
+      });
     },
   },
   ...["normal", "hard"].map((difficulty) => ({
