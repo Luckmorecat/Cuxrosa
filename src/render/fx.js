@@ -15,7 +15,7 @@ const UPRIGHT = { puff: true, glow: true, plus: true };
 // Opacity of shapes that must not flash, see mayFlash(). The rest of their calm form is in the shaders
 const CALM = { rays: 0.35, glow: 0.35, puff: 0.5, beacon: 0.45, ring: 0.6, star: 0.8 }, CALM_KIND = 0.25;
 const fxNumbers = new Float32Array(12);
-let ownLight = 1; // factor for the opacity of all shapes, below 1 while the effects of the hero are put, see stepBack()
+let ownLight = 1; // factor for the opacity of all shapes, below 1 while the effects of the hero and all sparks are put, see stepBack()
 
 function putShape(mesh, color, opacity, bright, light, pass = isInFront(fxNumbers[0], fxNumbers[2]) ? IN_FRONT : PLAIN, solid = 1) {
   engine.put(mesh, pass, fxNumbers, packBytes(color[0] / 2, color[1] / 2, color[2] / 2, opacity * ownLight), packBytes(bright[0], bright[1], bright[2], light), solid);

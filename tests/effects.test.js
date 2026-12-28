@@ -87,7 +87,8 @@ const calmKing = (name, difficulty) => ({
   async run(env) {
     const { page } = await openFlashes((o) => env.open(o), "desktop"), said = [];
     for (const seed of [9, 1, 8]) {
-      const { light, red, at } = await page.evaluate((options) => measureFight("typical", "king", 2, options), { difficulty, seed });
+      const { light, red, at, played } = await page.evaluate((options) => ({ ...measureFight("typical", "king", 2, options), played: G.difficulty.id }), { difficulty, seed });
+      assert.equal(played, difficulty);
       assert(light <= 3 && red <= 3, `the king on ${difficulty}, seed ${seed}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
       said.push(light);
     }

@@ -191,6 +191,8 @@ Still open: strong heroes flash too often at the end of the king, and always did
 | strongest with banana | 7, 10.5 | 3, 6 | 3, 6 | 3, 6 |
 | mostly banana | 8, 8 | 6, 4 | 5, 5 | 5, 5.5 |
 
+On `portrait` there are fewer such windows, but the worst ones are worse: with strongest and banana 9 on Normal and 10 on Hard, 12 before.
+
 It is a sum of his marks and the hero's own light. That is why the hero makes room while many warnings are around him, see `noteCrowd()`
 in `src/render/fx.js`. If a hero had no light at all there, 1 of 48 windows would be left on Hard for the builds strong and with bananas.
 

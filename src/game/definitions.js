@@ -485,7 +485,7 @@ const HAZARD_FORMAT = {
   id: TEXT,
   hurts: oneOf("hero", "foes"), // "hero": lies on top of all other marks, and is the same at every level
   mark: oneOf(...Object.keys(HAZARD_MARKS)),
-  color: [COLOR], bright: [COLOR], // of its filling and its lines
+  color: [COLOR], bright: [COLOR], // of its filling and its lines. Best left out if it hurts the hero: many marks in pure red flash, see DANGER in render/marks.js
   look: [listOf(group(ROW_FORMAT)), []], // what is in the air above it
   falls: [POSITIVE],         // `look` comes down from so many metres, and arrives when life ends
   update: [FUNCTION, (h) => h.life <= 0], // update(h, dt) runs every tick after h.life went down. Returns true when it is over, else false
