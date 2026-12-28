@@ -52,8 +52,8 @@ function renderMinimap() {
   const square = (x, y, s) => ctx.rect(x - s, y - s, 2 * s, 2 * s);
   const ring = (x, y, s) => { ctx.arc(x, y, s, 0, Math.PI * 2); ctx.closePath(); ctx.moveTo(x + s * 0.45, y); ctx.arc(x, y, s * 0.45, 0, Math.PI * 2, true); };
   /* Something to look for. Where there is no room for it, it goes to the rim: smaller, with a dark edge and a point outwards. It keeps its
-     shape, because not everybody can tell red from green. Nothing covers another one there: in the same direction the later one sits
-     further inside, so what matters most has to come first. Everything else is just cut off at the rim */
+     shape, because not everybody can tell red from green. In the same direction the later one sits further inside, so that none covers
+     another, and what matters most has to come first. Everything else is just cut off at the rim */
   const atRim = [];
   function mark(wx, wz, shape, size, color, edge = "#0c121a") {
     const [x, y] = toMini(wx, wz);
@@ -62,8 +62,9 @@ function renderMinimap() {
     let inside = 1; // pixels from the rim to its point
     for (const o of atRim) {
       const apart = Math.abs(Math.atan2(Math.sin(way - o.way), Math.cos(way - o.way)));
-      inside = Math.max(inside, (o.inside + o.small * 2 + 6) * clamp(4 - 12 * apart, 0, 1)); // softly, or one that moves would jump
+      inside = Math.max(inside, (o.inside + o.small * 2 + 5) * clamp(4 - 12 * apart, 0, 1)); // softly, or one that moves would jump
     }
+    inside = Math.min(inside, R * 0.62); // four fit. More would come too close to the hero, or beyond him
     atRim.push({ way, inside, shape, small, color, edge });
   }
   function drawAtRim({ way, inside, shape, small, color, edge }) {

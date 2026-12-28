@@ -243,6 +243,13 @@ module.exports = [
         let red = 0;
         for (let i = 0; i < both.length; i += 4) if (isLike(both, i, out.found.portal.far.colour)) red++;
         out.together.push(["portal behind a boss", red / out.found.portal.far.n]);
+        // Ten in the same direction: how near to the hero does the last one come?
+        empty();
+        const mine = picture();
+        G.shrines = Array.from({ length: 10 }, () => ({ x, z, y: 0, r: 4.5, progress: 0, used: false }));
+        const ten = picture();
+        out.nearest = Infinity;
+        for (let i = 0; i < ten.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(ten[i + k] - mine[i + k]) >= 40)) out.nearest = Math.min(out.nearest, Math.hypot(i / 4 % (2 * R) + 0.5 - R, Math.floor(i / 4 / (2 * R)) + 0.5 - R));
         // Without colours: how many pixels of one are much lighter or darker in the mark of another?
         const grey = four.map((id) => { empty(); FOUND[id](x, z); const px = picture(); return Array.from({ length: px.length / 4 }, (_, i) => px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11); });
         out.apart = four.flatMap((a, i) => four.slice(i + 1).map((b, k) => [`${a} and ${b}`, grey[i].filter((v, at) => Math.abs(v - grey[i + 1 + k][at]) > 50).length]));
@@ -263,6 +270,7 @@ module.exports = [
       }
       assert(Object.values(out.not).every((n) => n === 0), `nothing points to these: ${JSON.stringify(out.not)}`);
       for (const [id, left] of out.together) assert(left > 0.75, `${id}: others in the same direction hide it, ${(left * 100).toFixed(0)}% of it are left`);
+      assert(out.nearest > 8 && out.nearest < 30, `many in the same direction come as near as ${out.nearest.toFixed(1)} pixels to the middle, where the hero is`);
       for (const [both, n] of out.apart) assert(n >= 12, `${both} look alike to somebody who does not see their colours: ${n} pixels differ`);
       for (const [radius, range] of Object.entries(out.scale)) assert(Math.abs(range - Math.min(Number(radius) + 2, 76)) < 2, `radius ${radius}: the map shows ${range.toFixed(1)} m`);
     },
