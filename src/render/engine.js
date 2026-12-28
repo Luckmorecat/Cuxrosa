@@ -6,14 +6,15 @@
    "this mesh, here, with this colour". send() sorts them by mesh and hands them over in one go; then every mesh is drawn once,
    with all its instances and its outline. So a crowd of 100 foes takes as many calls as a crowd of 5.
 
-   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawPortal()  drawSky()  drawGlass()
-   drawEffects()  drawWarnings() */
+   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawTerrain(true)  drawModels()  drawPortal()  drawSky()
+   drawGlass()  drawEffects()  drawWarnings() */
 
 const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres, and pixels of the page
 const LINES_FADE = [LINES_END - 14, LINES_END - 2];   // in between they fade. Done a little early, because large models reach nearer than their middle
 /* Foes near the camera are like glass, so that they do not hide the hero and what threatens him. Shares of the way from the camera
    to what it looks at: solid from `solid` on, as thin as they get up to `thin`. least: how solid they are there */
 const GLASS = { solid: 0.63, thin: 0.5, least: 0.28 }; // what hides the hero is not solid either, wherever it is: see sight.js
+const HIGH_SUN = Math.sin(Math.acos(GLOW) + Math.asin(HAZE)); // from there on, its glow does not reach what isLostInFog() leaves out
 const FIELD_OF_VIEW = 58 * Math.PI / 180, NEAREST = 0.5, FURTHEST = 220;
 
 /* How an instance is drawn: without its outline, with it, like glass with it, or with it and after all effects, so that none of them
@@ -58,15 +59,9 @@ const UNIFORMS = {
       gl.uniform4f(at, now[i], now[i + 1], now[i + 2], 1 / e.canvas.height);
     },
   },
-  uSun: {
-    when: "light",
-    set(gl, at) { // half-way between two themes it would be too short
-      const { now } = lighting, i = THEME_COLORS.indexOf("sun") * 3, l = Math.hypot(now[i], now[i + 1], now[i + 2]) || 1;
-      gl.uniform3f(at, now[i] / l, now[i + 1] / l, now[i + 2] / l);
-    },
-  },
+  uSun: { when: "light", set: (gl, at) => gl.uniform3fv(at, lighting.sun) },
   uHalf: { when: "light", set: (gl, at, e) => gl.uniform2f(at, e.canvas.width / 2, e.canvas.height / 2) },
-  uFog: { when: "map", set: (gl, at) => gl.uniform2f(at, MAP.fog[0], 1 / Math.max(1, MAP.fog[1] - MAP.fog[0])) },
+  uFog: { when: "map", set: (gl, at, e) => gl.uniform2f(at, MAP.fog[0], 1 / (e.fogEnd - MAP.fog[0])) },
   uGrid: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3f(at, g.size, g.square, g.half) },
   uHeights: { when: "map", set: (gl, at, { ground: g }) => gl.uniform2f(at, g.low, g.range) },
   uGround: { when: "map", set: (gl, at, { ground: g }) => gl.uniform2f(at, g.patches, g.blades) },
@@ -397,6 +392,7 @@ class Engine {
   beginFrame({ x, y, z, atX, atY, atZ }) {
     const { gl, vp, proj, planes } = this;
     this.frame++;
+    this.fogEnd = Math.max(MAP.fog[0] + 1, MAP.fog[1]);
     this.updatePrograms();
     this.drawCalls = this.instances = this.glassCount = this.stats.outOfSight = 0;
     this.dangerFrom = Infinity;
@@ -437,6 +433,13 @@ class Engine {
     }
     return true;
   }
+  /* Is it so deep in the fog that nobody can tell whether it is there? What is wholly beyond the end of the fog has one colour, and what
+     is behind it has the same: more ground in the fog, or the sky up to a little above the horizon, unless a low sun glows there.
+     top: its highest point. near: metres to its nearest one */
+  isLostInFog(top, near) { return this.use.culling && near > this.fogEnd && top - this.eyeY < HAZE * near && lighting.sun[1] > HIGH_SUN; }
+  /* The same for a ball. It has to be further away by one piece of the ground: then the ground behind it is made of pieces that are wholly
+     in the fog, and drawTerrain() draws those after the marks */
+  isBallLost(x, y, z, radius) { return this.isLostInFog(y + radius, this.distanceTo(x, y, z) - radius - this.ground.pieceLength); }
   // How far into the picture, straight ahead
   depthOf(x, y, z) { const { vp } = this; return vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; }
   // Does a ball at this place reach so near that a foe is no longer solid there?
@@ -540,16 +543,21 @@ class Engine {
     }
   }
 
-  /* The pieces that can be in the picture, with at most one call per row: from the first one in sight to the last. What is out of sight
-     between two of them, behind a hill top at the lower edge for example, costs less than another call */
-  drawTerrain() {
-    const { pieces } = this.ground;
+  /* The pieces that can be in the picture. In a row, one call draws them all from the first to the last. What is out of sight between two
+     of them, behind a hill top at the lower edge for example, costs less than another call.
+     inFog: those that are wholly in the fog, else all others. They come after the marks: at a crest these stand out by a pixel. Before the
+     fog one would see that, and it would be there or not with what is left out */
+  drawTerrain(inFog = false) {
+    const { ground: { pieces }, eyeX, eyeZ, fogEnd } = this;
     this.useProgram("terrain");
     this.useModelLayout(this.groundBuffers);
     let first = 0, end = 0, row = null;
     for (let i = 0; i < pieces.length; i++) {
       const piece = pieces[i];
       if (!this.boxInSight(piece)) continue;
+      const near = Math.hypot(Math.max(0, Math.abs(piece.x - eyeX) - piece.halfX), Math.max(0, Math.abs(piece.z - eyeZ) - piece.halfZ));
+      if (near > fogEnd !== inFog) { row = null; continue; }
+      if (this.isLostInFog(piece.y + piece.halfY, near)) continue;
       if (piece.first !== end && piece.z !== row) { this.drawGround(first, end); first = piece.first; }
       end = piece.end; row = piece.z;
     }

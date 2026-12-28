@@ -108,6 +108,7 @@ function drawScene() {
 
   engine.drawTerrain();
   engine.drawMarks();
+  engine.drawTerrain(true);
   engine.drawModels();
   engine.drawPortal();
   engine.drawSky();

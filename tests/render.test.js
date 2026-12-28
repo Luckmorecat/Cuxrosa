@@ -1201,6 +1201,64 @@ module.exports = [
     },
   },
   {
+    /* At the rim and behind the portal one looks over the whole valley. A picture from there must not cost much more than one from the
+       middle: what is lost in the fog is not drawn. And nobody can tell, not even where marks stand out over a crest in front of it */
+    name: "render:lost-in-the-fog",
+    async run(env) {
+      const { page } = await open(env);
+      const out = await page.evaluate(() => {
+        const most = {}, other = [], left = [], valley = MAPS["sunlit-valley"];
+        let triangles;
+        engine.drawGround = function (first, end) { triangles += (end - first) / 3; return Engine.prototype.drawGround.call(this, first, end); };
+        engine.drawInstances = function (mesh, from, count, indices = mesh.count) { triangles += indices / 3 * count; return Engine.prototype.drawInstances.call(this, mesh, from, count, indices); };
+        // Pictures from there into the valley
+        const from = (x, z, yaw, look) => {
+          Object.assign(G.player, { x, z, y: terrainHeight(x, z) });
+          for (let i = 0; i < 5; i++) { camYaw = yaw + (i - 2) * 0.3; camPitch = [0.44, 0.22, 0.6][i % 3]; look(`${Math.round(x)}, ${Math.round(z)}, ${i}`); }
+        };
+        const fromRim = (look) => { const r = ARENA_RADIUS - 3; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; from(Math.sin(a) * r, Math.cos(a) * r, a, look); } };
+        const fromPortal = (look) => { for (const x of [-8, 0, 8]) from(x, PORTAL_Z - 8, Math.PI, look); };
+
+        // Triangles, with all foes in front of the hero
+        const count = (where) => () => {
+          const p = G.player;
+          G.enemies.forEach((e, i) => { const a = camYaw + (i % 9 - 4) * 0.12, r = 5 + i * 0.4; e.x = p.x - Math.sin(a) * r; e.z = p.z - Math.cos(a) * r; e.y = terrainHeight(e.x, e.z); });
+          triangles = 0; shot();
+          most[where] = Math.max(most[where] || 0, triangles);
+        };
+        __GAME__.setQuality("low");
+        stage("final-swarm"); fromRim(count("rim")); fromPortal(count("portal"));
+        stage("boss-swarm"); fromPortal(count("king"));
+
+        // The same picture as with everything, with marks all over the valley
+        const compare = (where) => (view) => {
+          triangles = 0;
+          const some = shot(), few = triangles;
+          engine.use.culling = false;
+          triangles = 0;
+          if (differ(some, shot())) other.push(`${where} ${view}`);
+          engine.use.culling = true;
+          left.push(few / triangles);
+        };
+        const marks = () => { G.hazards = Array.from({ length: 90 }, (_, i) => { const a = i * 2.4, r = Math.sqrt(i / 90) * ARENA_RADIUS; return { kind: "meteor", x: Math.sin(a) * r, z: Math.cos(a) * r, r: 4, life: 1, maxLife: 2 }; }); };
+        stage("valley"); marks(); fromRim(compare("rim")); fromPortal(compare("portal"));
+        // So low that it glows down to the horizon
+        const low = { ...valley, themes: { ...valley.themes, day: { ...valley.themes.day, sun: [0, 0.3, 1] } } };
+        const real = useMap; useMap = () => real(low);
+        stage("valley"); G.map = low; from(0, 3 - ARENA_RADIUS, Math.PI, compare("low sun")); from(20, 5 - ARENA_RADIUS, Math.PI, compare("low sun"));
+        const sun = lighting.sun[1];
+        useMap = real; delete engine.drawGround; delete engine.drawInstances;
+        return { most, other, share: left.reduce((a, b) => a + b) / left.length, sun };
+      });
+      if (process.env.SHOW) console.log(out);
+      assert(out.sun < 0.3, "the sun has to be low");
+      assert.deepEqual(out.other, [], "these pictures are others when nothing is left out");
+      // As many as the benchmark allows for the fight with the king, see BUDGETS
+      for (const [where, n] of Object.entries(out.most)) assert(n <= 105000, `${where}: up to ${n} triangles in the lowest setting`);
+      return Object.entries(out.most).map(([where, n]) => `${where} ${(n / 1000).toFixed(1)}k`).join(", ") + " triangles at most";
+    },
+  },
+  {
     name: "render:ground-in-pieces", // only those in sight are drawn, and nobody can tell: at the edge, over the ridge, from high and low, on every map
     async run(env) {
       const { page } = await open(env);
@@ -1257,10 +1315,11 @@ module.exports = [
       for (const [map, { bad, other, most, rows }] of Object.entries(out)) {
         assert.deepEqual(bad, [], map);
         assert.equal(other, -1, `${map}: view ${other} is another picture without the pieces that are not in sight`);
-        assert(most <= rows, `${map}: ${most} calls for the ground, there are ${rows} rows of pieces`);
+        // One for each row, and more where a row reaches into the fog: that part of it is drawn later
+        assert(most <= rows * 2, `${map}: ${most} calls for the ground, there are ${rows} rows of pieces`);
       }
-      assert(out.valley.calls <= 8 && out.valley.most <= 12, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
-      assert(out.valley.share < 0.35 && out.huge.share < 0.25, `${(out.valley.share * 100).toFixed(0)}% of the valley are drawn, ${(out.huge.share * 100).toFixed(0)}% of a huge map`);
+      assert(out.valley.calls <= 8 && out.valley.most <= 18, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
+      assert(out.valley.share < 0.25 && out.huge.share < 0.1, `${(out.valley.share * 100).toFixed(0)}% of the valley are drawn, ${(out.huge.share * 100).toFixed(0)}% of a huge map`);
       return `valley: ${(out.valley.share * 100).toFixed(0)}% of the ground with ${out.valley.calls.toFixed(1)} calls`;
     },
   },

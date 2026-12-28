@@ -467,9 +467,10 @@ These do not, so look here first:
 - **Triangles.** At most 700 for a foe, 1090 for a hero, 1260 for a boss and 300 for a prop, and 10 parts with 8 different shapes for
   each. A run can have a hundred foes at once, on old phones, too. The model viewer shows the number, and says in red when it is too
   much. The usual cause: the last two numbers of `addBall()` are too high; 8 and 5 are enough for something small.
-- **Size of a map.** A larger one costs little, because only what is in sight is drawn: the ground in pieces, props one by one. What counts
-  is how close together these stand: far away the fog hides them, but they are drawn all the same. The valley has a radius of 110,
-  and 5 trees, rocks and pots on 1000 square metres. With a radius of more than 240 the squares of the ground get larger than 2 metres,
+- **Size of a map.** A larger one costs little, because only what can be seen is drawn: the ground in pieces, props one by one, and of what
+  is lost in the fog only what stands out against the sky. So what counts is how far one can see and how close together props stand.
+  The fog of the valley ends at 112 metres, and it has 5 trees, rocks and pots on 1000 square metres. While the sun stands low, with
+  the second number of `sun` less than about half as long as the whole arrow, its glow lies on the horizon, and everything is drawn. With a radius of more than 240 the squares of the ground get larger than 2 metres,
   so feet and marks fit less exactly. Foes stay with the hero on any map: they appear near him, and come back when he leaves them behind.
   The minimap shows 76 metres around him, and arrows to what is further away.
 - **See-through things.** Lanes, rings and large effects that lie on top of each other make phones slow. A foe may cover as much as a

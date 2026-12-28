@@ -170,7 +170,7 @@ const BOLT = { color: [0.42, 0.3, 1], bright: [1, 1, 1] };
 const BOLT_HEIGHT = 15, BOLT_FROM = [1.6, 0.6]; // where it starts, seen from the place that it hits
 
 function putEffects(s) {
-  // Lights that show the way from afar. They fade with the fog like everything else
+  // Lights that show the way from afar. They fade with the fog like everything else, but are not left out at its end as things are
   const { shrineLight, altarLight, chestLight, portalLight } = EFFECTS;
   for (let i = 0; i < s.shrines.length; i++) { const sh = s.shrines[i]; if (!sh.used) putLook(shrineLight.rows, sh.x, sh.y, sh.z, 0, 0, 1, i * 0.37); }
   for (let i = 0; i < s.altars.length; i++) { const a = s.altars[i]; if (!a.done) putLook(altarLight.rows, a.x, a.y, a.z, 0, 0, 1, i * 0.37); }
