@@ -583,18 +583,27 @@ module.exports = [
     name: "effects:room-for-warnings", // the light of the hero steps back while many are around him, but can be seen all the same
     async run(env) {
       const { page } = await open(env);
-      const { shares, list, same } = await page.evaluate((OWN) => {
+      const { shares, counts, list, same } = await page.evaluate((OWN) => {
         // Behind the camera, so that only what they do to his light is in the picture
-        const wait = (n, steps) => {
-          G.hazards = Array.from({ length: n }, (_, i) => ({ kind: "meteor", x: i - 4, y: 0, z: 21, r: 1, life: 1, maxLife: 1.25 }));
+        const wait = (n, steps, change) => {
+          G.hazards = Array.from({ length: n }, (_, i) => ({ kind: "meteor", x: i - 4, y: 0, z: 21, r: 1, life: 1, maxLife: 1.25, ...change }));
           for (let i = 0; i < steps; i++) { fxTime += 1 / 60; noteCrowd(G.hazards); }
           return +crowd.share.toFixed(2);
         };
-        bare(0.6, 17.5); clearFlashes(); fxTime = 100; noteCrowd([]);
+        bare(0.6, 17.5); clearEffects(); fxTime = 100; noteCrowd([]);
         const shares = [wait(1, 60), wait(9, 1), wait(9, 14), wait(9, 60), wait(1, 15), wait(1, 60)], list = [];
+        // Only what can hurt him soon: a wave counts where its ring is, and when it has started
+        const wave = { kind: "shockwave", r: 1, maxR: 60, speed: 10 }, counts = {
+          "far away": wait(9, 60, { z: 27 }), "his own fire": wait(9, 60, { kind: "firepatch" }), "waves that wait": wait(9, 60, { ...wave, delay: 1 }),
+          "waves far away": wait(9, 60, { ...wave, z: 60 }), "waves that have come near": wait(9, 60, { ...wave, z: 60, r: 40 }),
+        };
+        // The clock of the effects starts over after ten minutes. That is no reason to be bright at once, a new run is
+        wait(0, 60); mayFlash("often", 3); wait(9, 60); fxTime = 0; mayFlash("often", 3);
+        counts["when the clock starts over"] = wait(9, 1);
+        clearEffects(); counts["in a new run"] = +crowd.share.toFixed(2);
         // How much a thing changes the picture, and how many pixels of it: usual, and beside many warnings
         const own = (put) => [0, 9].map((n) => {
-          bare(0.6, 17.5); setLevel(2); clearFlashes();
+          bare(0.6, 17.5); setLevel(2); clearEffects();
           fxTime = 100;
           noteCrowd([]); wait(n, 60);
           const none = shot();
@@ -616,12 +625,14 @@ module.exports = [
         const same = { "a foe that is hit": own(() => { spawnFoe("golem", 0, 0); G.enemies[0].flash = 0.12; }) };
         for (const id in SHOTS) if (SHOTS[id].hurts === "hero") same[id] = flying(id);
         same["a falling rock"] = own(() => G.hazards.push({ kind: "meteor", x: 0, y: 0, z: 0, r: 3, life: 0.2, maxLife: 1.25 }));
-        return { shares, list, same };
+        return { shares, counts, list, same };
       }, OWN);
-      if (process.env.SHOW) console.log(shares.join(", "), "\n" + list.map(([id, sum, seen, share]) => `${id.padEnd(10)} ${(sum * 100).toFixed(0)}% of its light, ${seen} pixels (${(share * 100).toFixed(0)}%)`).join("\n"), same);
+      if (process.env.SHOW) console.log(shares.join(", "), counts, "\n" + list.map(([id, sum, seen, share]) => `${id.padEnd(10)} ${(sum * 100).toFixed(0)}% of its light, ${seen} pixels (${(share * 100).toFixed(0)}%)`).join("\n"), same);
       assert.deepEqual(shares, [0, 0.03, 0.5, 1, 0.5, 0], "one warning changes nothing, many do in half a second");
+      assert.deepEqual(counts, { "far away": 0, "his own fire": 0, "waves that wait": 0, "waves far away": 0, "waves that have come near": 1, "when the clock starts over": 1, "in a new run": 0 });
       for (const [id, sum, seen, share] of list) {
-        assert(seen >= 25 && share > 0.2, `${id}: only ${seen} pixels show it beside many warnings, ${(share * 100).toFixed(0)}% of the usual ones`);
+        const least = id === "banana" ? 0.4 : 0.2; // a solid shot has to stay about as large as what it hits
+        assert(seen >= 25 && share > least, `${id}: only ${seen} pixels show it beside many warnings, ${(share * 100).toFixed(0)}% of the usual ones`);
         if (["explosion", "zap", "shatter", "slash", "bolt", "fireball", "banana"].includes(id)) assert(sum < 0.6, `${id}: ${(sum * 100).toFixed(0)}% of its light is left beside many warnings`);
       }
       for (const [what, [usual, room]] of Object.entries(same)) {

@@ -135,7 +135,7 @@ function mayFlash(sort, radius) {
   f.next = Math.max(f.next, now + RARE_GAP);
   return true;
 }
-function clearFlashes() { flashes.at = flashes.rare = flashes.next = bodiesAt = -9; crowd.share = 0; }
+function clearFlashes() { flashes.at = flashes.rare = flashes.next = bodiesAt = -9; }
 const sinceTime = (t) => fxTime < t ? 9 : fxTime - t;
 const calmOnes = new WeakMap(); // blade, bolt or hazard -> 0 or 1, for as long as it is there
 function calmOf(o, radius) {

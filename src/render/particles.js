@@ -100,6 +100,7 @@ function clearEffects() {
   particles.started.clear();
   shield.age = 9; shield.hit = shield.rest = 0;
   clearFlashes();
+  crowd.share = 0;
 }
 const countParticles = () => particles.row.reduce((n, row) => n + (row ? 1 : 0), 0);
 

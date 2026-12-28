@@ -479,7 +479,8 @@ const defineShot = (def) => { register("shot", SHOTS, SHOT_FORMAT, def); checkDa
 
 /* ---------- Hazards ----------
    Places on the ground that hurt somebody: addHazard({ kind: "...", x, y, z, r, life, maxLife, dmg, ... }). What hurts the
-   hero needs `dmg`. The mark on the ground has exactly the size of what is hit. Hazards of the same mark can have other colours. */
+   hero needs `dmg`. The mark on the ground has exactly the size of what is hit. Hazards of the same mark can have other colours.
+   Two or more near the hero that hurt him make his own effects paler, for as long as they lie there, see noteCrowd() in render/fx.js. */
 const HAZARD_FORMAT = {
   id: TEXT,
   hurts: oneOf("hero", "foes"), // "hero": lies on top of all other marks, and is the same at every level
