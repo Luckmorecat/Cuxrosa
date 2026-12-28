@@ -232,26 +232,34 @@ module.exports = [
           out.found[id] = { near: see(FOUND[id], 40), far: see(FOUND[id], 120), least: Math.min(...steps.map((s) => s.n)), off: Math.max(...steps.map((s) => s.off)), edge: steps.every((s, i) => i < 18 || s.inner > R - 16) };
         }
         for (const id in NOT) out.not[id] = see(NOT[id], 120).n;
-        // Four of them in the same direction: how much of each is left?
-        empty();
-        const four = ["portal", "mini-boss", "free chest", "shrine"], x = Math.cos(WAY) * 120, z = Math.sin(WAY) * 120;
-        for (const id of [...four].reverse()) FOUND[id](x, z);
-        const all = picture();
-        out.together = four.map((id) => { let n = 0; for (let i = 0; i < all.length; i += 4) if (isLike(all, i, out.found[id].far.colour)) n++; return [id, n / out.found[id].far.n]; });
-        empty(); FOUND.portal(x, z); FOUND["mini-boss"](x * 68 / 120, z * 68 / 120); // that is just inside
-        const both = picture();
-        let red = 0;
-        for (let i = 0; i < both.length; i += 4) if (isLike(both, i, out.found.portal.far.colour)) red++;
-        out.together.push(["portal behind a boss", red / out.found.portal.far.n]);
+        const there = (id, dist, beside = 0) => FOUND[id](Math.cos(WAY + beside) * dist, Math.sin(WAY + beside) * dist);
+        // How much of one is left with others around, and how far from the middle is it?
+        const find = (id) => {
+          const px = picture(), { colour, n: whole } = out.found[id].far;
+          let n = 0, x = 0, y = 0;
+          for (let i = 0; i < px.length; i += 4) if (isLike(px, i, colour)) { n++; x += i / 4 % (2 * R) + 0.5 - R; y += Math.floor(i / 4 / (2 * R)) + 0.5 - R; }
+          return { left: n / whole, at: Math.hypot(x, y) / n };
+        };
+        // Four of them in the same direction, and one just inside the rim in front of the portal
+        const four = ["portal", "mini-boss", "free chest", "shrine"];
+        empty(); for (const id of four) there(id, 120);
+        out.together = four.map((id) => [id, find(id).left]);
+        for (const id of ["mini-boss", "free chest"]) {
+          empty(); there("portal", 120); there(id, 67);
+          out.together.push([`${id} in front of the portal`, find(id).left], [`portal behind the ${id}`, find("portal").left]);
+        }
+        // A boss goes out over the rim: how far does a golden chest at his side move with each metre?
+        const steps = Array.from({ length: 70 }, (_, i) => { empty(); there("mini-boss", 50 + i); there("free chest", 110, 0.2); return find("free chest").at; });
+        out.jump = Math.max(...steps.slice(1).map((at, i) => Math.abs(at - steps[i])));
         // Ten in the same direction: how near to the hero does the last one come?
         empty();
         const mine = picture();
-        G.shrines = Array.from({ length: 10 }, () => ({ x, z, y: 0, r: 4.5, progress: 0, used: false }));
+        there("shrine", 120); G.shrines = Array(10).fill(G.shrines[0]);
         const ten = picture();
         out.nearest = Infinity;
         for (let i = 0; i < ten.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(ten[i + k] - mine[i + k]) >= 40)) out.nearest = Math.min(out.nearest, Math.hypot(i / 4 % (2 * R) + 0.5 - R, Math.floor(i / 4 / (2 * R)) + 0.5 - R));
         // Without colours: how many pixels of one are much lighter or darker in the mark of another?
-        const grey = four.map((id) => { empty(); FOUND[id](x, z); const px = picture(); return Array.from({ length: px.length / 4 }, (_, i) => px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11); });
+        const grey = four.map((id) => { empty(); there(id, 120); const px = picture(); return Array.from({ length: px.length / 4 }, (_, i) => px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11); });
         out.apart = four.flatMap((a, i) => four.slice(i + 1).map((b, k) => [`${a} and ${b}`, grey[i].filter((v, at) => Math.abs(v - grey[i + 1 + k][at]) > 50).length]));
         // Maps that are smaller than that fill it
         for (const radius of [30, 74, 75, 110, 200]) {
@@ -271,6 +279,7 @@ module.exports = [
       assert(Object.values(out.not).every((n) => n === 0), `nothing points to these: ${JSON.stringify(out.not)}`);
       for (const [id, left] of out.together) assert(left > 0.75, `${id}: others in the same direction hide it, ${(left * 100).toFixed(0)}% of it are left`);
       assert(out.nearest > 8 && out.nearest < 30, `many in the same direction come as near as ${out.nearest.toFixed(1)} pixels to the middle, where the hero is`);
+      assert(out.jump < 3, `a mark moves by ${out.jump.toFixed(1)} pixels when another one goes a metre`);
       for (const [both, n] of out.apart) assert(n >= 12, `${both} look alike to somebody who does not see their colours: ${n} pixels differ`);
       for (const [radius, range] of Object.entries(out.scale)) assert(Math.abs(range - Math.min(Number(radius) + 2, 76)) < 2, `radius ${radius}: the map shows ${range.toFixed(1)} m`);
     },

@@ -51,28 +51,27 @@ function renderMinimap() {
   const diamond = (x, y, s) => { ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); };
   const square = (x, y, s) => ctx.rect(x - s, y - s, 2 * s, 2 * s);
   const ring = (x, y, s) => { ctx.arc(x, y, s, 0, Math.PI * 2); ctx.closePath(); ctx.moveTo(x + s * 0.45, y); ctx.arc(x, y, s * 0.45, 0, Math.PI * 2, true); };
-  /* Something to look for. Where there is no room for it, it goes to the rim: smaller, with a dark edge and a point outwards. It keeps its
-     shape, because not everybody can tell red from green. In the same direction the later one sits further inside, so that none covers
-     another, and what matters most has to come first. Everything else is just cut off at the rim */
-  const atRim = [];
+  /* Something to look for. Where the map ends it stops at the rim: smaller, with a dark edge and a point outwards. It keeps its shape,
+     because not everybody can tell red from green. In the same direction the later one stops further inside, so that none covers another,
+     and what matters most has to come first. Everything else is just cut off at the rim */
+  const marks = [];
   function mark(wx, wz, shape, size, color, edge = "#0c121a") {
-    const [x, y] = toMini(wx, wz);
-    if (Math.hypot(x - R, y - R) < R - 2 - size) { ctx.fillStyle = color; ctx.beginPath(); shape(x, y, size); ctx.fill(); return; }
-    const way = Math.atan2(y - R, x - R), small = size * 0.7;
-    let inside = 1; // pixels from the rim to its point
-    for (const o of atRim) {
-      const apart = Math.abs(Math.atan2(Math.sin(way - o.way), Math.cos(way - o.way)));
-      inside = Math.max(inside, (o.inside + o.small * 2 + 5) * clamp(4 - 12 * apart, 0, 1)); // softly, or one that moves would jump
-    }
+    const [x, y] = toMini(wx, wz), far = Math.hypot(x - R, y - R) || 1, dx = (x - R) / far, dy = (y - R) / far, small = size * 0.7;
+    let inside = 1; // pixels from the rim to its point. Others push it, softly when their direction changes or when they come to the rim, or it would jump
+    for (const o of marks) inside = Math.max(inside, (o.inside + o.small * 2 + 5) * o.push * clamp((dx * o.dx + dy * o.dy - 0.87) * 10, 0, 1));
     inside = Math.min(inside, R * 0.62); // four fit. More would come too close to the hero, or beyond him
-    atRim.push({ way, inside, shape, small, color, edge });
+    const most = R - 6 - inside - small; // from the middle
+    marks.push({ far, dx, dy, inside, most, push: clamp(1 + (far - most) / 10, 0, 1), shape, size, small, color, edge });
   }
-  function drawAtRim({ way, inside, shape, small, color, edge }) {
-    const cos = Math.cos(way), sin = Math.sin(way), end = R - 2 - inside, middle = end - 4 - small;
-    const point = () => { ctx.beginPath(); ctx.moveTo(R + cos * end, R + sin * end); for (const side of [2.5, -2.5]) ctx.lineTo(R + cos * (end - 5) - sin * side, R + sin * (end - 5) + cos * side); ctx.closePath(); };
-    const body = () => { ctx.beginPath(); shape(R + cos * middle, R + sin * middle, small); };
-    ctx.fillStyle = color; ctx.strokeStyle = edge; ctx.lineWidth = 2.5;
-    point(); ctx.stroke(); body(); ctx.stroke(); ctx.fill(); point(); ctx.fill();
+  function drawMark({ far, dx, dy, inside, most, shape, size, small, color, edge }) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (far <= most) { shape(R + dx * far, R + dy * far, size); ctx.fill(); return; }
+    const end = R - 2 - inside, back = end - 5; // of the point
+    shape(R + dx * most, R + dy * most, small);
+    ctx.moveTo(R + dx * end, R + dy * end); ctx.lineTo(R + dx * back - dy * 2.5, R + dy * back + dx * 2.5); ctx.lineTo(R + dx * back + dy * 2.5, R + dy * back - dx * 2.5); ctx.closePath();
+    ctx.strokeStyle = edge; ctx.lineWidth = 2.5;
+    ctx.stroke(); ctx.fill();
   }
 
   // Arena border
@@ -93,7 +92,7 @@ function renderMinimap() {
   for (let i = 0; i < G.pots.length; i++) {
     if (!G.pots[i].alive) continue;
     const [x, y] = toMini(G.pots[i].x, G.pots[i].z);
-    ctx.fillRect(x - 1, y - 1, 2, 2);
+    if (x > 0 && x < S && y > 0 && y < S) ctx.fillRect(x - 1, y - 1, 2, 2); // on a large map half of them are further away
   }
   // Paid chests (orange squares)
   ctx.fillStyle = "#f59e0b";
@@ -126,7 +125,7 @@ function renderMinimap() {
   for (let i = 0; i < G.chests.length; i++) { const c = G.chests[i]; if (c.free && !c.opened) mark(c.x, c.z, square, 3, "#fde047"); }
   for (let i = 0; i < G.altars.length; i++) if (!G.altars[i].done) mark(G.altars[i].x, G.altars[i].z, diamond, 5, "#7dd3fc");
   for (let i = 0; i < G.shrines.length; i++) if (!G.shrines[i].used) mark(G.shrines[i].x, G.shrines[i].z, diamond, 4.5, "#34d399");
-  while (atRim.length) drawAtRim(atRim.pop()); // what matters most comes last, on top of what is just inside
+  while (marks.length) drawMark(marks.pop()); // what matters most comes last, on top
   // Player center dot
   ctx.fillStyle = "#ffffff";
   ctx.beginPath(); ctx.moveTo(R, R - 5); ctx.lineTo(R + 4, R + 4); ctx.lineTo(R - 4, R + 4); ctx.closePath(); ctx.fill();

@@ -1242,19 +1242,23 @@ module.exports = [
         };
         const marks = () => { G.hazards = Array.from({ length: 90 }, (_, i) => { const a = i * 2.4, r = Math.sqrt(i / 90) * ARENA_RADIUS; return { kind: "meteor", x: Math.sin(a) * r, z: Math.cos(a) * r, r: 4, life: 1, maxLife: 2 }; }); };
         stage("valley"); marks(); fromRim(compare("rim")); fromPortal(compare("portal"));
+        // In the light of the final swarm fog and sky have other colours
+        stage("final-swarm"); G.enemies = []; marks(); from(0, PORTAL_Z - 8, Math.PI, compare("portal, swarm")); from(ARENA_RADIUS - 3, 0, Math.PI / 2, compare("rim, swarm"));
+        const swarm = G.finalSwarm;
         // So low that it glows down to the horizon
         const low = { ...valley, themes: { ...valley.themes, day: { ...valley.themes.day, sun: [0, 0.3, 1] } } };
         const real = useMap; useMap = () => real(low);
         stage("valley"); G.map = low; from(0, 3 - ARENA_RADIUS, Math.PI, compare("low sun")); from(20, 5 - ARENA_RADIUS, Math.PI, compare("low sun"));
         const sun = lighting.sun[1];
         useMap = real; delete engine.drawGround; delete engine.drawInstances;
-        return { most, other, share: left.reduce((a, b) => a + b) / left.length, sun };
+        return { most, swarm, other, share: left.reduce((a, b) => a + b) / left.length, sun };
       });
       if (process.env.SHOW) console.log(out);
-      assert(out.sun < 0.3, "the sun has to be low");
+      assert(out.swarm && out.sun < 0.3, "it has to be the swarm, and then the sun has to be low");
       assert.deepEqual(out.other, [], "these pictures are others when nothing is left out");
-      // As many as the benchmark allows for the fight with the king, see BUDGETS
-      for (const [where, n] of Object.entries(out.most)) assert(n <= 105000, `${where}: up to ${n} triangles in the lowest setting`);
+      // Never more than 105000, which the benchmark allows for the fight with the king, see BUDGETS. These limits are 3% above what it takes now
+      const LIMITS = { rim: 102000, portal: 102000, king: 104000 };
+      for (const where in LIMITS) assert(out.most[where] <= LIMITS[where], `${where}: up to ${out.most[where]} triangles in the lowest setting`);
       return Object.entries(out.most).map(([where, n]) => `${where} ${(n / 1000).toFixed(1)}k`).join(", ") + " triangles at most";
     },
   },
@@ -1318,7 +1322,7 @@ module.exports = [
         // One for each row, and more where a row reaches into the fog: that part of it is drawn later
         assert(most <= rows * 2, `${map}: ${most} calls for the ground, there are ${rows} rows of pieces`);
       }
-      assert(out.valley.calls <= 8 && out.valley.most <= 18, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
+      assert(out.valley.calls <= 7 && out.valley.most <= 16, `the ground of the valley takes ${out.valley.calls.toFixed(1)} calls, at most ${out.valley.most}`);
       assert(out.valley.share < 0.25 && out.huge.share < 0.1, `${(out.valley.share * 100).toFixed(0)}% of the valley are drawn, ${(out.huge.share * 100).toFixed(0)}% of a huge map`);
       return `valley: ${(out.valley.share * 100).toFixed(0)}% of the ground with ${out.valley.calls.toFixed(1)} calls`;
     },

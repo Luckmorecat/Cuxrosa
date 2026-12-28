@@ -20,6 +20,7 @@ function buildAllModels(engine) {
   M.terrain = groundMesh();
   engine.loadTerrain(M.terrain);
   M._totalAssetTris = triangles + M.terrain.count / 3;
+  M._propReach = Math.max(0, ...Object.values(PROP_MODELS).flat().map((name) => M[name].reach + Math.abs(M[name].middle))); // no tree or rock is further than that from its foot
   fitToModels(M);
   return M;
 }
@@ -324,7 +325,7 @@ function lift(by) { target.y += by; }
 function modelInSight(rig) {
   const t = target, size = Math.max(t.sx, t.sy, t.sz), leans = t.rx || t.rz;
   const y = leans ? t.y : t.y + rig.middle * t.sy, reach = (leans ? rig.reach + Math.abs(rig.middle) : rig.reach) * size;
-  return engine.inSight(t.x, y, t.z, reach) && !engine.isBallLost(t.x, y, t.z, reach);
+  return engine.canBeSeen(t.x, y, t.z, reach);
 }
 
 const rootRows = new Float32Array(12), ownRows = new Float32Array(12), wholeRows = new Float32Array(12);

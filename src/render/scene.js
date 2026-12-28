@@ -109,7 +109,7 @@ function drawScene() {
 
   engine.drawTerrain();
   engine.drawMarks();
-  engine.drawTerrain(true);
+  engine.drawFoggyGround();
   engine.drawModels();
   engine.drawPortal();
   engine.drawSky();
@@ -161,6 +161,7 @@ function putPlaces(s) {
   const lines = engine.look.lines.thing, C = COLORS;
   for (let i = 0; i < s.props.length; i++) {
     const pr = s.props[i];
+    if (!engine.canBeSeen(pr.x, pr.y, pr.z, models._propReach * pr.sc)) continue; // most of them. It takes longer to find out what model it has
     const kinds = PROP_MODELS[pr.kind];
     place(pr.x, pr.y, pr.z, 0, pr.ry, 0, pr.sc);
     drawThing(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, stateOfThing());

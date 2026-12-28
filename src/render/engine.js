@@ -6,7 +6,7 @@
    "this mesh, here, with this colour". send() sorts them by mesh and hands them over in one go; then every mesh is drawn once,
    with all its instances and its outline. So a crowd of 100 foes takes as many calls as a crowd of 5.
 
-   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawTerrain(true)  drawModels()  drawPortal()  drawSky()
+   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawFoggyGround()  drawModels()  drawPortal()  drawSky()
    drawGlass()  drawEffects()  drawWarnings() */
 
 const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres, and pixels of the page
@@ -341,6 +341,7 @@ class Engine {
   // The ground of a map, see groundMesh()
   loadTerrain(ground) {
     this.ground = ground;
+    this.foggy = []; this.foggyCount = 0; // see drawTerrain()
     this.mapVersion++;
     this.sendTerrain();
   }
@@ -438,8 +439,9 @@ class Engine {
      top: its highest point. near: metres to its nearest one */
   isLostInFog(top, near) { return this.use.culling && near > this.fogEnd && top - this.eyeY < HAZE * near && lighting.sun[1] > HIGH_SUN; }
   /* The same for a ball. It has to be further away by one piece of the ground: then the ground behind it is made of pieces that are wholly
-     in the fog, and drawTerrain() draws those after the marks */
+     in the fog, and those come after the marks */
   isBallLost(x, y, z, radius) { return this.isLostInFog(y + radius, this.distanceTo(x, y, z) - radius - this.ground.pieceLength); }
+  canBeSeen(x, y, z, radius) { return this.inSight(x, y, z, radius) && !this.isBallLost(x, y, z, radius); }
   // How far into the picture, straight ahead
   depthOf(x, y, z) { const { vp } = this; return vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; }
   // Does a ball at this place reach so near that a foe is no longer solid there?
@@ -545,23 +547,39 @@ class Engine {
 
   /* The pieces that can be in the picture. In a row, one call draws them all from the first to the last. What is out of sight between two
      of them, behind a hill top at the lower edge for example, costs less than another call.
-     inFog: those that are wholly in the fog, else all others. They come after the marks: at a crest these stand out by a pixel. Before the
-     fog one would see that, and it would be there or not with what is left out */
-  drawTerrain(inFog = false) {
-    const { ground: { pieces }, eyeX, eyeZ, fogEnd } = this;
+     Those that are wholly in the fog are only noted, for drawFoggyGround() */
+  drawTerrain() {
+    const { ground: { pieces, rows }, eyeX, eyeZ, fogEnd } = this;
     this.useProgram("terrain");
     this.useModelLayout(this.groundBuffers);
-    let first = 0, end = 0, row = null;
-    for (let i = 0; i < pieces.length; i++) {
-      const piece = pieces[i];
-      if (!this.boxInSight(piece)) continue;
-      const near = Math.hypot(Math.max(0, Math.abs(piece.x - eyeX) - piece.halfX), Math.max(0, Math.abs(piece.z - eyeZ) - piece.halfZ));
-      if (near > fogEnd !== inFog) { row = null; continue; }
-      if (this.isLostInFog(piece.y + piece.halfY, near)) continue;
-      if (piece.first !== end && piece.z !== row) { this.drawGround(first, end); first = piece.first; }
-      end = piece.end; row = piece.z;
+    this.foggyCount = 0;
+    let first = 0, end = 0, inFog = false, last = null; // of the pieces that the next call draws, and the row of the last one
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      if (!this.boxInSight(row)) continue;
+      for (let i = row.from; i < row.to; i++) {
+        const piece = pieces[i];
+        if (!this.boxInSight(piece)) continue;
+        const dx = Math.max(0, Math.abs(piece.x - eyeX) - piece.halfX), dz = Math.max(0, Math.abs(piece.z - eyeZ) - piece.halfZ);
+        const near = Math.sqrt(dx * dx + dz * dz), foggy = near > fogEnd;
+        if (foggy && this.isLostInFog(piece.y + piece.halfY, near)) continue;
+        if (foggy !== inFog || (piece.first !== end && row !== last)) { this.drawOrNote(first, end, inFog); first = piece.first; inFog = foggy; }
+        end = piece.end; last = row;
+      }
     }
-    this.drawGround(first, end);
+    this.drawOrNote(first, end, inFog);
+  }
+  drawOrNote(first, end, inFog) {
+    if (!inFog) this.drawGround(first, end);
+    else { this.foggy[this.foggyCount++] = first; this.foggy[this.foggyCount++] = end; }
+  }
+  /* The rest comes after the marks: at a crest these stand out by a pixel. Before the fog one would see that, and it would be there or
+     not with what is left out */
+  drawFoggyGround() {
+    if (!this.foggyCount) return;
+    this.useProgram("terrain");
+    this.useModelLayout(this.groundBuffers);
+    for (let i = 0; i < this.foggyCount; i += 2) this.drawGround(this.foggy[i], this.foggy[i + 1]);
   }
   drawGround(first, end) {
     const { gl } = this;
