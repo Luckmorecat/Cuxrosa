@@ -48,6 +48,37 @@ async function open(env, options) {
   return game;
 }
 
+/* A sample of `node tests/flashes.js`: the builds and formats that were worst. Two tests, because one took almost all of the time that
+   a test has. A number at the end: this fight is over the limit of 3. Nobody has found a way yet, but it must not get worse */
+const calmFights = (name, sample) => ({
+  name, slow: true,
+  async run(env) {
+    const said = [];
+    for (const format in sample) {
+      const { page, close } = await openFlashes((o) => env.open(o), format);
+      // Does it measure at all? The whole picture gets white and usual again five times in a second
+      const white = await page.evaluate(() => {
+        const draw = putEffects;
+        let i = 0;
+        __T.begin(5);
+        G.finalSwarm = true;
+        putEffects = (s) => { draw(s); if (i % 12 < 6) putSprite(SPRITES.glow, G.player.x, G.player.y + 1, G.player.z, 60, 0, 0, 0, 0, 0, 0, 0, [1, 1, 1], 1, [1, 1, 1], 1); };
+        const { light } = measureFlashes({ steps: 90, live(n) { i = n; G.player.hp = 100; } });
+        putEffects = draw;
+        return light;
+      });
+      assert(white >= 4.5 && white <= 5.5, `${format}: five flashes in a second are measured as ${white}`);
+      for (const [build, place, level, most = 3] of sample[format]) {
+        const { light, red, at } = await page.evaluate(([build, place, level]) => measureFight(build, place, level), [build, place, level]);
+        assert(light <= most && red <= 3, `${build}, ${place}, ${format}, level ${level}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
+        said.push(light > 3 ? `${light} (${build}, ${place}, ${format}: known)` : light);
+      }
+      await close();
+    }
+    return `${said.join(", ")} in a second`;
+  },
+});
+
 const LEVELS = [0, 1, 2];
 // What the rules start for the hero, with sizes from the game
 const OWN = {
@@ -458,36 +489,8 @@ module.exports = [
       assert(runs[1] === runs[0] && runs[2] === runs[0], "the run goes differently at another level of the effects");
     },
   },
-  {
-    name: "effects:calm", slow: true, // a sample of `node tests/flashes.js`: the builds and formats that were worst
-    async run(env) {
-      // The last number: this one is over the limit of 3. Nobody has found a way yet, but it must not get worse
-      const SAMPLE = { portrait: [["strong", "swarm", 2], ["strongest with banana", "boss", 0]], desktop: [["strongest with banana", "day", 2, 3.5], ["strongest", "boss", 2], ["typical", "day", 1]], phone: [["strongest with banana", "swarm", 2]] };
-      const said = [];
-      for (const format in SAMPLE) {
-        const { page, close } = await openFlashes((o) => env.open(o), format);
-        // Does it measure at all? The whole picture gets white and usual again five times in a second
-        const white = await page.evaluate(() => {
-          const draw = putEffects;
-          let i = 0;
-          __T.begin(5);
-          G.finalSwarm = true;
-          putEffects = (s) => { draw(s); if (i % 12 < 6) putSprite(SPRITES.glow, G.player.x, G.player.y + 1, G.player.z, 60, 0, 0, 0, 0, 0, 0, 0, [1, 1, 1], 1, [1, 1, 1], 1); };
-          const { light } = measureFlashes({ steps: 90, live(n) { i = n; G.player.hp = 100; } });
-          putEffects = draw;
-          return light;
-        });
-        assert(white >= 4.5 && white <= 5.5, `${format}: five flashes in a second are measured as ${white}`);
-        for (const [build, place, level, most = 3] of SAMPLE[format]) {
-          const { light, red, at } = await page.evaluate(([build, place, level]) => measureFight(build, place, level), [build, place, level]);
-          assert(light <= most && red <= 3, `${build}, ${place}, ${format}, level ${level}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
-          said.push(light > 3 ? `${light} (${build}, ${place}, ${format}: known)` : light);
-        }
-        await close();
-      }
-      return `${said.join(", ")} in a second`;
-    },
-  },
+  calmFights("effects:calm", { desktop: [["strongest with banana", "day", 2, 3.5], ["strongest", "boss", 2], ["typical", "day", 1]] }),
+  calmFights("effects:calm-on-a-phone", { portrait: [["strong", "swarm", 2], ["strongest with banana", "boss", 0]], phone: [["strongest with banana", "swarm", 2]] }),
   {
     name: "effects:calm-one-weapon", slow: true, // the same for builds that put everything into one weapon
     async run(env) {
