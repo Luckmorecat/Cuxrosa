@@ -140,8 +140,8 @@ module.exports = [
       await page.waitForTimeout(150); // keep drawing behind the summary
     },
   },
-  // The difficulty and the button that starts a run fit on the screen together, on both screens and without scrolling. The last two: the smallest iPhone, sideways, and beside a second app
-  ...Object.entries({ phone: [390, 844], sideways: [844, 390], small: [320, 568], desktop: [1280, 720], "small-sideways": [568, 320], "half-screen": [320, 460] }).map(([size, [width, height]]) => ({
+  // The difficulty and the button that starts a run fit on the screen together, on both screens and without scrolling. The last four: the smallest iPhone, sideways, an older phone, sideways, and beside a second app
+  ...Object.entries({ phone: [390, 844], sideways: [844, 390], small: [320, 568], desktop: [1280, 720], "small-sideways": [568, 320], "old-sideways": [480, 320], "half-screen": [320, 460], "low-half-screen": [360, 400] }).map(([size, [width, height]]) => ({
     name: "smoke:difficulty-" + size,
     async run(env) {
       const touch = size !== "desktop";
