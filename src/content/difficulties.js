@@ -14,7 +14,7 @@ defineDifficulty({
 
 defineDifficulty({
   id: "normal", name: "Normal",
-  help: "Grows harder with every minute.",
+  help: "Late in a run, foes and boss get tough.",
   curve: 2.5, // late, because many fall to the first mini-boss as it is
   foes: 2, foeHp: 2, elites: 2, bossHp: 2,
   damage: 2, mainBossDamage: 4.5, mainBossPace: 3, worstBlow: 0.8,
@@ -23,7 +23,7 @@ defineDifficulty({
 
 defineDifficulty({
   id: "hard", name: "Hard",
-  help: "Strong blows, tough foes, few free chests.",
+  help: "Late in a run, foes and boss get brutal.",
   curve: 2.5,
   foes: 3, foeHp: 3, elites: 3, bossHp: 2.25,
   damage: 3, mainBossDamage: 5, mainBossPace: 4, worstBlow: 0.8,
