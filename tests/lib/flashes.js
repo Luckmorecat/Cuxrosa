@@ -142,21 +142,37 @@
   // A weapon that no build above has gets one of its own
   const unknown = Object.keys(WEAPONS).filter((id) => !Object.values(BUILDS).some((b) => b.weapons.includes(id))).map((id) => [`mostly ${id}`, { ...BUILDS["mostly firestaff"], weapons: [id] }]);
   Object.assign(BUILDS, Object.fromEntries(unknown));
-  window.flashFights = { added: unknown.map(([name]) => name), builds: Object.keys(BUILDS), limits: Object.fromEntries(Object.entries(BUILDS).map(([name, b]) => [name, b.most || 3])), places: ["swarm", "boss", "day"] };
-  window.measureFight = (name, place, level, { steps = 180, seed = 9, weapons } = {}) => {
+  window.flashFights = { added: unknown.map(([name]) => name), builds: Object.keys(BUILDS), limits: Object.fromEntries(Object.entries(BUILDS).map(([name, b]) => [name, b.most || 3])), places: ["swarm", "boss", "king", "day"], difficulties: Object.keys(DIFFICULTIES) };
+  /* boss: the king comes, and dozens of foes are there already. king: the end of a fight with him, after `wait` seconds. He charges in
+     his last phase, whoever comes to help him, too, and the hero runs around. On Normal and Hard most of them are still alive then */
+  window.measureFight = (name, place, level, { steps = 180, seed = 9, weapons, difficulty = "easy", wait = place === "king" ? 9 : 0 } = {}) => {
     const build = { ...BUILDS[name], ...(weapons && { weapons }) }, better = RARITIES[1];
     engine.look = { ...engine.look, effects: level };
     engine.resize();
+    const live = (i) => {
+      const p = G.player;
+      if (place === "king") { const a = (i + 60 * wait) / 90; __T.steer(Math.cos(a), Math.sin(a)); G.xp = 0; }
+      p.hp = G.stats.maxHp;
+      if (build.over) G.overchargeTimer = 5;
+      if (build.tough && i % 10 === 0) for (const e of G.enemies) if (!e.isMainBoss) e.hp = e.maxHp;
+      if (!build.events) return;
+      if (i === 40) playEffect("levelUp", p.x, p.y, p.z);
+      if (i === 60) playEffect("treasure", p.x + 2, p.y + 1, p.z);
+      if (i === 90) dropPickup(p.x, p.z, "pow_nuke", 1);
+      if (i === 105) dropPickup(p.x, p.z, "heart", 1);
+      if (i === 120) dropPickup(p.x, p.z, "pow_magnet", 1);
+    };
     return measureFlashes({
-      steps,
+      steps, live,
       stage() {
-        __T.begin(seed);
+        __T.begin(seed, { difficulty });
         fxTime = 0; fxSeed = seed; // the same pictures each time
         lastPicture = Infinity; // also in a page that has shown nothing yet: else all foes would come out of the ground at once there
         Object.assign(G, place === "day" ? { elapsed: 250, timeLeft: 50 } : { elapsed: 330, timeLeft: -30, finalSwarm: true });
         Object.assign(G, { mini1Spawned: true, mini2Spawned: true, swarmWave: 2, level: 16, xpNext: 1e9 });
         Object.assign(G.player, { x: 0, z: 14, y: terrainHeight(0, 14) });
-        if (place === "boss") { G.spawnTimer = 1e6; summonMainBoss(); }
+        if (place === "boss" || place === "king") { G.spawnTimer = 1e6; summonMainBoss(); }
+        if (place === "king") Object.assign(G.enemies[0], { phase: 3, hp: 1e7, maxHp: 1e7, harmless: 0, atkCd: 0.3 });
         for (const id of build.weapons) for (let i = 0; i < build.lvl; i++) applyUpgrade(G, { kind: "weapon", id, rarity: better });
         for (const id in build.tomes) for (let i = 0; i < build.tomes[id]; i++) applyUpgrade(G, { kind: "tome", id, rarity: better });
         const n = build.foes || 46;
@@ -166,25 +182,14 @@
           if (build.tough) { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = 1e6; }
         }
         camYaw = 0; camPitch = 0.44; camDist = 17.5;
-      },
-      live(i) {
-        const p = G.player;
-        p.hp = G.stats.maxHp;
-        if (build.over) G.overchargeTimer = 5;
-        if (build.tough && i % 10 === 0) for (const e of G.enemies) if (!e.isMainBoss) e.hp = e.maxHp;
-        if (!build.events) return;
-        if (i === 40) playEffect("levelUp", p.x, p.y, p.z);
-        if (i === 60) playEffect("treasure", p.x + 2, p.y + 1, p.z);
-        if (i === 90) dropPickup(p.x, p.z, "pow_nuke", 1);
-        if (i === 105) dropPickup(p.x, p.z, "heart", 1);
-        if (i === 120) dropPickup(p.x, p.z, "pow_magnet", 1);
+        for (let i = -60 * wait; i < 0; i++) { live(i); stepGameplay(1 / 60); passFxTime(1 / 60); }
       },
     });
   };
 
   /* A bot plays a run by the rules of the game: in a wide circle, away from what is close, and it takes every new weapon. Three
      seconds out of every `every` are measured */
-  window.measureRun = (seed, { from = 48, to = 420, every = 12, level = 2 } = {}) => {
+  window.measureRun = (seed, { from = 48, to = 420, every = 12, level = 2, difficulty = "easy" } = {}) => {
     let tick = 0;
     const list = [], bot = () => {
       const p = G.player, a = ++tick / 240;
@@ -197,7 +202,7 @@
       if (tick % 150 === 0) __T.jump();
       while (appMode === "upgrade") { __T.now += 200; pickUpgrade(Math.max(0, pendingChoices.findIndex((c) => c.kind === "weapon")), true); }
     };
-    __T.begin(seed);
+    __T.begin(seed, { difficulty });
     engine.look = { ...engine.look, effects: level };
     while (tick < to * 60 && appMode !== "end") {
       if (tick >= from * 60 && tick % (every * 60) === 0) list.push({ second: tick / 60, foes: G.enemies.length, weapons: Object.values(G.weapons).map((w) => w.id + w.lvl).join(" "), ...measureFlashes({ live: bot }) });

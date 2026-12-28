@@ -136,7 +136,7 @@
 
   /* ---------- Driving ---------- */
   // A fresh run from a seed, with every top-level variable that startRun() leaves alone put back to its default.
-  T.begin = function (seed) {
+  T.begin = function (seed, { difficulty = "easy" } = {}) { // the recorded runs are played on Easy
     T.seed(seed);
     T.now = 1000;
     for (const k in keys) keys[k] = false;
@@ -145,7 +145,7 @@
     shakeAmt = 0; hitstopTimer = 0; camDist = 17.5; camManualCooldown = 0; autoCam = false;
     bannerTimer = 0; toastTimer = 0;
     sfx.xpCombo = 0; sfx.lastXpT = 0;
-    startRun({ difficulty: "easy" }); // the recorded runs are played on it
+    startRun({ difficulty });
   };
   // Point the joystick so that the player walks along a world direction whatever the camera does.
   T.steer = function (dx, dz, mag = 1) {

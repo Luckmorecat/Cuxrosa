@@ -164,9 +164,16 @@ node tests/flashes.js                          every build, place, format and le
 node tests/flashes.js strongest day portrait   only these
 node tests/flashes.js "mostly hex"             a new weapon with this id, about a minute. effects:calm-one-weapon takes a sample
 node tests/flashes.js --runs 3,5               whole runs that a bot plays. They find what nobody has thought of
+node tests/flashes.js king --difficulty easy,normal,hard     any of them on other difficulties than Easy, --runs as well
 ```
 
-What helps: `flash` in `defineEffect()`, mid-tones in place of white, large areas that appear and go over several pictures. It is
+A harder game must not flash more than Easy. Foes live longer there, so more of them charge at once, more are hit at once, and all their
+marks lie over each other. That shows best at the end of a fight with the king and in whole runs: compare the difficulties there after a
+change of foes, of their marks or of `src/content/difficulties.js`. `effects:calm-when-it-is-hard` takes a sample. One window of a run
+says little, because the sparks fall differently each time: count hundreds of them.
+
+What helps: `flash` in `defineEffect()`, mid-tones in place of white, large areas that appear and go over several pictures, and for the
+edge of a mark a thin bright line between two dark ones, which together are as light as the ground. It is
 no certified test, and it leaves out the texts above the picture.
 
 Only what is missing in the second picture is counted, see `added()`: put your own function there if you draw something new that is

@@ -499,9 +499,21 @@ module.exports = [
         said.push(light);
       }
       // Does it see the solid part of a shot?
-      const large = await page.evaluate(() => { SHOTS.banana.upTo = 99; return measureFight("large bananas", "day", 2, { steps: 100 }).light; });
-      assert(large >= 5, `bananas with models of 4 m are measured as ${large}`);
+      const [usual, large] = await page.evaluate((upTo) => upTo.map((most) => { SHOTS.banana.upTo = most ?? SHOTS.banana.upTo; return measureFight("large bananas", "day", 2, { steps: 100 }).light; }), [null, 99]);
+      assert(large > 3 && large >= usual + 3, `bananas with models of 4 m are measured as ${large}, usual ones as ${usual}`);
       return `${said.join(", ")} in a second`;
+    },
+  },
+  {
+    name: "effects:calm-when-it-is-hard", slow: true, // foes live longer there, so more of them warn at once: ten lanes in three seconds
+    async run(env) {
+      const { page } = await openFlashes((o) => env.open(o), "desktop"), said = [];
+      for (const difficulty of ["normal", "hard"]) {
+        const { light, red, at } = await page.evaluate((difficulty) => measureFight("typical", "king", 2, { difficulty }), difficulty);
+        assert(light <= 3 && red <= 3, `the king on ${difficulty}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
+        said.push(`${difficulty} ${light}, red ${red}`);
+      }
+      return said.join(", ");
     },
   },
   {

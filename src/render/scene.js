@@ -63,8 +63,9 @@ const STATES = {
   // changes, or five golems would be a flash
   windupLight: { tint: [1.28, 0.86, 0.8], glow: [1, 0.72, 0.6], line: 1 },
   windup: { tint: [1.25, 0.82, 0.78], glow: [1, 0.16, 0.08], line: 0.8 },
-  // No more than that: a hundred foes that turn white together, or their outlines, would harm players with epilepsy
-  hit: { glow: [0.75, 1, 1], line: 0.5, flash: 0.2 },
+  /* No more than that: a hundred foes that turn white together, or their outlines, would harm players with epilepsy. The line is grey
+     blue and not white, because on Hard foes live longer, so more of them are hit again and again */
+  hit: { glow: [0.56, 0.6, 0.74], line: 0.5, flash: 0.2 },
   slowed: { tint: [0.75, 0.95, 1.25], glow: [0.2, 0.7, 1], line: 0.4 },
   lastPhase: { tint: [1, 1, 1], glow: [1, 0.3, 0.05], line: 0.7 },
   usual: { tint: [1, 1, 1], glow: [0, 0, 0], line: 0 },

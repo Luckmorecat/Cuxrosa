@@ -450,10 +450,10 @@ module.exports = [
           const sooner = shot();
           G.hazards = [h];
           const alone = shot();
-          // Dark and bright edge, on the side where the fire is
+          // Dark and bright edge, in the middle of it and on the side where the fire is
           let kept = 0, all = 0;
           for (let i = -8; i <= 8; i++) {
-            const v = i / 8 * 1.9 + 0.5, at = { meteor: [Math.sqrt(4.5 ** 2 - v * v) - 0.22, v], lane: [1.3, v], shockwave: [Math.sqrt(5.35 ** 2 - v * v) - 0.5, v] }[name];
+            const v = i / 8 * 1.9 + 0.5, at = { meteor: [Math.sqrt(4.5 ** 2 - v * v) - 0.13, v], lane: [1.3, v], shockwave: [Math.sqrt(5.35 ** 2 - v * v) - 0.25, v] }[name];
             const s = projectToScreen(h.x + at[0], groundAt(h.x + at[0], p.z + v), p.z + v, engine.vp, 640, 360), k = ((359 - Math.round(s.y)) * 640 + Math.round(s.x)) * 4;
             all++;
             if (Math.abs(later[k] - alone[k]) + Math.abs(later[k + 1] - alone[k + 1]) + Math.abs(later[k + 2] - alone[k + 2]) < 40) kept++;
@@ -1329,13 +1329,15 @@ module.exports = [
                   h.y = terrainHeight(h.x, h.z);
                   G.hazards = [h];
                   const px = shot(), w = engine.canvas.width, H = engine.canvas.height;
+                  G.hazards = [{ ...h, life: 0.01 }];
+                  const late = kind === "shockwave" ? null : shot(); // the others fill up until they strike
                   G.hazards = [];
                   // All the ground that it covers, except below the hero: how different is it from before?
-                  const inside = [], edge = [];
+                  const inside = [], edge = [], clock = [];
                   const pixel = (x, z) => { const p = projectToScreen(x, groundAt(x, z), z, engine.vp, w, H), X = Math.round(p.x), Y = H - 1 - Math.round(p.y); return X < 6 || Y < 6 || X > w - 6 || Y > H - 6 ? -1 : (Y * w + X) * 4; };
                   const hero = (x, z) => Math.hypot(x, z) < 3;
                   const test = (x, z, into) => { const i = pixel(x, z); if (i >= 0 && !hero(x, z)) into(i); };
-                  const fill = (i) => inside.push(far(px, i, none, i));
+                  const fill = (i) => { inside.push(far(px, i, none, i)); if (late) clock.push(far(late, i, px, i)); };
                   // Dark and bright side by side: the largest difference around that point
                   const contrast = (i) => { let most = 0; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) most = Math.max(most, far(px, i, px, i + (y * w + x) * 4)); edge.push(most); };
                   if (kind === "lane") {
@@ -1352,7 +1354,7 @@ module.exports = [
                   const low = (v) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.05)];
                   let covered = 0;
                   for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - none[i]) + Math.abs(px[i + 1] - none[i + 1]) + Math.abs(px[i + 2] - none[i + 2]) > 12) covered++;
-                  list.push({ where: `${q}/${bend ? "bent" : "flat"}/${ground}/${light}/${kind}/${map.id}`, fill: low(inside), edge: low(edge), n: [inside.length, edge.length], covered });
+                  list.push({ where: `${q}/${bend ? "bent" : "flat"}/${ground}/${light}/${kind}/${map.id}`, fill: low(inside), edge: low(edge), clock: late && low(clock), n: [inside.length, edge.length], covered });
                 }
               }
             }
@@ -1360,12 +1362,13 @@ module.exports = [
         }
         return list;
       }, QUALITIES);
-      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} fill ${x.fill.toFixed(0)} edge ${x.edge.toFixed(0)} ${x.n} ${x.covered}`).join("\n"));
+      if (process.env.SHOW) console.log(out.map((x) => `${x.where.padEnd(50)} fill ${x.fill.toFixed(0)} edge ${x.edge.toFixed(0)} clock ${x.clock?.toFixed(0)} ${x.n} ${x.covered}`).join("\n"));
       // Measured as CIE76. 20 is a difference that nobody overlooks, black and white are 100 apart
-      for (const { where, fill, edge, n } of out) {
+      for (const { where, fill, edge, clock, n } of out) {
         assert(n[0] > 30 && n[1] > 20, `${where}: too few points in the picture (${n})`);
         if (!where.includes("/flat/")) assert(fill > 20, `${where}: 5% of its area differ from the ground by only ${fill.toFixed(1)}`);
         assert(edge > (where.includes("/flat/") ? 15 : 35), `${where}: 5% of its edge have a contrast of only ${edge.toFixed(1)}`);
+        assert(clock === null || clock > 7, `${where}: when it strikes, 5% of its area differ from its beginning by only ${clock?.toFixed(1)}`);
       }
       // The same size in every setting
       for (const a of out.filter((x) => x.where.startsWith("high/"))) for (const q of QUALITIES) {

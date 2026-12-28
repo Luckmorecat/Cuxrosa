@@ -58,8 +58,10 @@ function putBlast(x, z, r, left, calm, color, opacity, bright) {
   putRound(MARK.blast, x, z, r, 1 - left, left, 0, calm, color, opacity, bright);
 }
 
-// Usual colours of what hurts the hero, and of the fire that he makes himself
-const DANGER = { fill: [1, 0.16, 0.1], bright: [1, 0.86, 0.6] };
+/* Usual colours of what hurts the hero, and of the fire that he makes himself. Pure red harms people with epilepsy soonest, so the
+   filling is a red with less than 80% red light in it, however many marks lie over each other. More blue than green, because sand
+   in the evening is orange. The line is golden and not pale: as easy to see, but less light that comes and goes */
+const DANGER = { fill: [1, 0.33, 0.45], bright: [1, 0.72, 0.16] };
 const MAGIC_FIRE = { fill: [0.55, 0.24, 1], bright: [1, 0.97, 0.86] };
 
 const FLAMES = 1.25; // the longest flames leave the circle of a burning patch by that much, others stay inside

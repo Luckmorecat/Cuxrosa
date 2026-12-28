@@ -290,7 +290,14 @@ void main() {
 };
 
 /* Every kind mixes three things: `a` the filling, `hot` the bright lines in the second colour, `ink` the dark edge. Dark and
-   bright side by side can be seen on every ground and in every light. */
+   bright side by side can be seen on every ground and in every light.
+
+   Ten lanes and three waves at once, seen by a camera that turns, must not flash. So the edge of what warns is a thin bright line
+   between two dark ones: they stand out, but together they are about as light as the ground. Wide bright lines alone made most of
+   the flashes in the fight with the king. The filling is dense, so that it changes less where marks lie over each other, but the
+   part that a clock has filled must stand out from the rest: it says when.
+   Far away such a line is thinner than two pixels and would fade, so there the whole edge grows inwards (`w`). Only there: near
+   the camera a wide edge flashes, a dark one, too. */
 PROGRAMS.mark = {
   attributes: MARK_ATTRIBUTES,
   vertex: MARK_VERTEX,
@@ -323,15 +330,17 @@ void main() {
   } else if (k < 3.5) { // 3 shockwave: the ring is exactly where it hits
     float u = (r - vP.x) / (vP.y - vP.x); // 0 inside to 1 in front
     float n = texture2D(uNoise, vec2(atan(vL.x, vL.y) * 0.95493, r * 0.10 - uTime * 0.9)).g;
-    a = max(0.46 * smoothstep(0.0, 0.06, u), smoothstep(0.10, 0.70, u + (n - 0.5) * 0.7) * 0.88);
-    hot = smoothstep(0.62, 0.70, u) * (1.0 - smoothstep(0.90, 0.93, u));
-    ink = smoothstep(0.90, 0.93, u) * 0.8;
+    float e = max(px / (vP.y - vP.x), 0.008);
+    a = max(0.60 * smoothstep(0.0, 0.06, u), smoothstep(0.10, 0.70, u + (n - 0.5) * 0.7) * 0.80);
+    hot = line(u - 0.905, 0.025, e);
+    ink = smoothstep(0.83 - e, 0.83 + e, u);
   } else if (k < 4.5) { // 4 where a meteor lands: full when it does
     float R = vP.y - 0.10, d = r - R;
     float stripes = smoothstep(0.44, 0.50, abs(fract((vL.x + vL.y) * 0.55 + uTime * 0.25) - 0.5));
-    a = (0.56 + 0.08 * stripes) * step(d, 0.0) + step(r, R * vP.z) * 0.24;
-    hot = max(line(d + 0.12, 0.12, px), 0.35 * line(r - R * vP.z, 0.07, px)); // its clock is pale: many marks that slide through the picture would flicker
-    ink = line(d, 0.10, px) * 0.9;
+    a = (0.64 + 0.08 * stripes) * step(d, 0.0) + step(r, R * vP.z) * 0.28;
+    float w = max(1.0, px / 0.055), at = 0.13 * w - 0.10; // it ends where the meteor hits, however wide
+    hot = max(line(d + at, 0.055 * w, px), 0.35 * line(r - R * vP.z, 0.07, px)); // its clock is pale: many marks that slide through the picture would flicker
+    ink = line(d + at, 0.13 * w, px) * 0.9;
   } else if (k < 5.5) { // 5 burning ground: flames of any shape, but as large as the circle in which it hurts
     float n = texture2D(uNoise, vL * 0.16 + vec2(vQ.z, -uTime * 0.55)).g * 0.6 + texture2D(uNoise, vL * 0.31 + vec2(uTime * 0.2, vQ.z)).r * 0.4;
     float f = (1.0 - r / vP.x * vQ.w) * 1.5 + n - 0.45 - (1.0 - sat(vP.w * 7.0)) * 0.8;
@@ -349,9 +358,10 @@ void main() {
     vec2 q = vP.xy - abs(vL);
     float d = min(q.x, q.y), v = (vL.y + vP.y) / (2.0 * vP.y);
     float arrows = smoothstep(0.40, 0.46, abs(fract((vL.y + abs(vL.x) * 0.9) * 0.36 - uTime * 0.6) - 0.5)); // they point where it goes. Slow, or five lanes would flicker
-    a = 0.56 + 0.18 * arrows * step(0.35, d) + 0.16 * step(v, vP.z);
-    hot = line(d - 0.20, 0.09, px);
-    ink = 1.0 - smoothstep(0.09 - px, 0.09 + px, d);
+    a = 0.66 + 0.12 * arrows * step(0.35, d) + 0.22 * step(v, vP.z);
+    float w = max(1.0, px / 0.06);
+    hot = line(d - 0.13 * w, 0.06 * w, px);
+    ink = 1.0 - smoothstep(0.26 * w - px, 0.26 * w + px, d);
   } else {              // 8 fire around the arena of the boss
     float u = (r - vP.x) / (vP.y - vP.x) * 0.8; // no flame is longer than that
     float n = texture2D(uNoise, vec2(atan(vL.x, vL.y) * 7.6394, u * 0.35 - uTime * 0.35)).g;

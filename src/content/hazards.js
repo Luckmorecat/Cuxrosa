@@ -5,7 +5,7 @@
 
 // A ring that runs outwards. The hero can jump over it
 defineHazard({
-  id: "shockwave", hurts: "hero", mark: "shockwave", color: "#ff4d0d", bright: "#ffcc29",
+  id: "shockwave", hurts: "hero", mark: "shockwave",
   update(h, dt) {
     h.r += h.speed * dt;
     if (!h.hit && Math.abs(heroFrom(h) - h.r) < WAVE_REACH && heroAbove() < 1.5) {
