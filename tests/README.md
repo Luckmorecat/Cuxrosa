@@ -172,6 +172,9 @@ marks lie over each other. That shows best at the end of a fight with the king a
 change of foes, of their marks or of `src/content/difficulties.js`. `effects:calm-when-it-is-hard` takes a sample. One window of a run
 says little, because the sparks fall differently each time: count hundreds of them.
 
+Still open: with the strong builds the end of the king (`king`) is over the limit on every difficulty, up to 8.5 on `desktop` and 10 on
+`portrait`. It is a sum of his marks and the hero's own effects. In five such fights each of the two alone gave 3.5 at most.
+
 What helps: `flash` in `defineEffect()`, mid-tones in place of white, large areas that appear and go over several pictures, and for the
 edge of a mark a thin bright line between two dark ones, which together are as light as the ground. It is
 no certified test, and it leaves out the texts above the picture.
