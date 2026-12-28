@@ -98,6 +98,7 @@ function drawScene() {
   isLive = fxTime > lastPicture && fxTime - lastPicture < 0.5;
   lastPicture = fxTime;
 
+  noteCrowd(s.hazards);
   putGroundMarks(s, isMenu);
   putPlaces(s);
   if (!isMenu) putHero(s);

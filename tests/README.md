@@ -177,11 +177,22 @@ node tests/flashes.js king --difficulty easy,normal,hard     any of them on othe
 
 A harder game must not flash more than Easy. Foes live longer there, so more of them charge at once, more are hit at once, and all their
 marks lie over each other. That shows best at the end of a fight with the king and in whole runs: compare the difficulties there after a
-change of foes, of their marks or of `src/content/difficulties.js`. `effects:calm-when-it-is-hard` takes a sample. One window of a run
-says little, because the sparks fall differently each time: count hundreds of them.
+change of foes, of their marks or of `src/content/difficulties.js`. `effects:calm-on-normal` and `effects:calm-on-hard` take a sample.
+One window of 3 seconds says little, because foes and sparks do something else with each seed: use several (`--seed`), or whole runs.
 
-Still open: with the strong builds the end of the king (`king`) is over the limit on every difficulty, up to 8.5 on `desktop` and 10 on
-`portrait`. It is a sum of his marks and the hero's own effects. In five such fights each of the two alone gave 3.5 at most.
+Still open: strong heroes flash too often at the end of the king, and always did. So many of 16 windows (four seeds of 12 seconds, on
+`desktop`) were above 3, and this was the worst one:
+
+| | before there were difficulties | Easy | Normal | Hard |
+|---|---|---|---|---|
+| typical | 4, 4 | 0, 1.5 | 0, 3 | 0, 2 |
+| strong | 4, 6 | 2, 4 | 0, 2.5 | 1, 4 |
+| strongest | 5, 8.5 | 0, 2.5 | 2, 4 | 0, 3 |
+| strongest with banana | 7, 10.5 | 3, 6 | 3, 6 | 3, 6 |
+| mostly banana | 8, 8 | 6, 4 | 5, 5 | 5, 5.5 |
+
+It is a sum of his marks and the hero's own light. That is why the hero makes room while many warnings are around him, see `noteCrowd()`
+in `src/render/fx.js`. If a hero had no light at all there, 1 of 48 windows would be left on Hard for the builds strong and with bananas.
 
 What helps: `flash` in `defineEffect()`, mid-tones in place of white, large areas that appear and go over several pictures, and for the
 edge of a mark a thin bright line between two dark ones, which together are as light as the ground. It is

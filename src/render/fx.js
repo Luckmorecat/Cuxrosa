@@ -15,9 +15,10 @@ const UPRIGHT = { puff: true, glow: true, plus: true };
 // Opacity of shapes that must not flash, see mayFlash(). The rest of their calm form is in the shaders
 const CALM = { rays: 0.35, glow: 0.35, puff: 0.5, beacon: 0.45, ring: 0.6, star: 0.8 }, CALM_KIND = 0.25;
 const fxNumbers = new Float32Array(12);
+let ownLight = 1; // factor for the opacity of all shapes, below 1 while the effects of the hero are put, see stepBack()
 
 function putShape(mesh, color, opacity, bright, light, pass = isInFront(fxNumbers[0], fxNumbers[2]) ? IN_FRONT : PLAIN, solid = 1) {
-  engine.put(mesh, pass, fxNumbers, packBytes(color[0] / 2, color[1] / 2, color[2] / 2, opacity), packBytes(bright[0], bright[1], bright[2], light), solid);
+  engine.put(mesh, pass, fxNumbers, packBytes(color[0] / 2, color[1] / 2, color[2] / 2, opacity * ownLight), packBytes(bright[0], bright[1], bright[2], light), solid);
 }
 // (sx, sy, sz): stretched that way by so many metres. soft: it fades out so many metres above the ground
 function putSprite(kind, x, y, z, size, age, seed, turn, sx, sy, sz, soft, color, opacity, bright, light) {
@@ -122,6 +123,7 @@ function mayFlash(sort, radius) {
   const f = flashes, now = fxTime;
   if (now < f.at) clearFlashes(); // the time starts over after ten minutes
   if (sort === "often") {
+    if (crowd.share > 0.5) return false;
     const together = now - f.at < SAME_MOMENT && (f.room > 0 || !radius);
     if (!together && now < f.next) return false;
     if (!together) { f.at = now; f.next = now + FLASH_GAP; f.room = FLASH_ROOM; }
@@ -133,7 +135,7 @@ function mayFlash(sort, radius) {
   f.next = Math.max(f.next, now + RARE_GAP);
   return true;
 }
-function clearFlashes() { flashes.at = flashes.rare = flashes.next = bodiesAt = -9; }
+function clearFlashes() { flashes.at = flashes.rare = flashes.next = bodiesAt = -9; crowd.share = 0; }
 const sinceTime = (t) => fxTime < t ? 9 : fxTime - t;
 const calmOnes = new WeakMap(); // blade, bolt or hazard -> 0 or 1, for as long as it is there
 function calmOf(o, radius) {
@@ -141,6 +143,24 @@ function calmOf(o, radius) {
   if (calm === undefined) calmOnes.set(o, calm = mayFlash("often", radius) ? 0 : 1);
   return calm;
 }
+
+/* The king fills the ground with warnings at the end, and a strong hero fills the air. Each of them alone is calm enough, both
+   together flash. So the light of the hero steps back while many warnings are around him: it gets paler, nothing of it is bright,
+   and his large shots are smaller. His hits show at the foes as always. It takes a while, or that would be a flash itself. */
+// One warning changes nothing. With four of them within 24 metres 30% of his light is left, and large shots have 60% of their size
+const CROWD = { near: 24, from: 1, full: 4, secs: 0.5, light: 0.3, shots: 0.6 };
+const crowd = { share: 0, at: 0 }; // from 0 to 1, and the time of the last picture
+function noteCrowd(hazards) {
+  let n = 0;
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i], reach = h.maxR ? h.r : 0; // a wave is where its ring is
+    if (HAZARDS[h.kind].hurts === "hero" && !(h.delay > 0) && heroFrom(h) - reach < CROWD.near) n++;
+  }
+  const most = Math.max(0, fxTime - crowd.at) / CROWD.secs, share = clamp((n - CROWD.from) / (CROWD.full - CROWD.from), 0, 1);
+  crowd.share += clamp(share - crowd.share, -most, most);
+  crowd.at = fxTime;
+}
+const stepBack = (least) => 1 - (1 - least) * crowd.share;
 
 /* How much a foe lights up because he was hit, from 1 to 0. A fast aura hits all foes in the picture twelve times in a second:
    each of them shows it twice at most. That is for the outline. The whole body gets lighter only in moments that all foes share,
@@ -185,6 +205,7 @@ function putEffects(s) {
   }
   putPickupLights(s.gems);
 
+  ownLight = stepBack(CROWD.light);
   for (let i = 0; i < s.slashes.length; i++) {
     const sl = s.slashes[i];
     putSlash(sl.x, sl.y, sl.z, sl.yaw, sl.range, 1 - sl.life / sl.maxLife, SLASH_ANGLE, 0.12, seedOf(sl) < 0.5 ? 1 : -1, calmOf(sl, sl.range / 2), sl.color || BLADE.color, 1, BLADE.bright, 0.1);
@@ -196,6 +217,7 @@ function putEffects(s) {
   putParticles(LAYERS.flame);
   putParticles(LAYERS.glow);
   putParticles(LAYERS.star);
+  ownLight = 1;
   engine.putDanger(); noteDanger();
   putFallingHazards(s.hazards);
   putShotLooks(s, "hero");
@@ -263,7 +285,7 @@ function isOneOfMany(pr) {
 }
 function modelSize(pr, shot) {
   if (!shot.size) return 1;
-  return Math.min(shot.size(pr), shot.upTo * (shot.hurts === "foes" && isOneOfMany(pr) ? SMALL_MODEL : 1));
+  return Math.min(shot.size(pr), shot.upTo * (shot.hurts === "foes" ? (isOneOfMany(pr) ? SMALL_MODEL : 1) * stepBack(CROWD.shots) : 1));
 }
 function putShotLooks(s, hurts) {
   let areas = 0, shots = 0;

@@ -49,7 +49,7 @@ async function open(env, options) {
 }
 
 /* A sample of `node tests/flashes.js`: the builds and formats that were worst. Two tests, because one took almost all of the time that
-   a test has. A number at the end: this fight is over the limit of 3. Nobody has found a way yet, but it must not get worse */
+   a test has */
 const calmFights = (name, sample) => ({
   name, slow: true,
   async run(env) {
@@ -68,12 +68,28 @@ const calmFights = (name, sample) => ({
         return light;
       });
       assert(white >= 4.5 && white <= 5.5, `${format}: five flashes in a second are measured as ${white}`);
-      for (const [build, place, level, most = 3] of sample[format]) {
+      for (const [build, place, level] of sample[format]) {
         const { light, red, at } = await page.evaluate(([build, place, level]) => measureFight(build, place, level), [build, place, level]);
-        assert(light <= most && red <= 3, `${build}, ${place}, ${format}, level ${level}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
-        said.push(light > 3 ? `${light} (${build}, ${place}, ${format}: known)` : light);
+        assert(light <= 3 && red <= 3, `${build}, ${place}, ${format}, level ${level}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
+        said.push(light);
       }
       await close();
+    }
+    return `${said.join(", ")} in a second`;
+  },
+});
+
+/* The end of the king on a harder difficulty: foes live longer there, so more of them warn at once, up to nine lanes beside three
+   waves. How often that flashes differs much from seed to seed, so there are three: those that were the hardest of twelve while the
+   hero did not make room for warnings, 3.5 to 4.5. Now none of the twelve is above 2.5 */
+const calmKing = (name, difficulty) => ({
+  name, slow: true,
+  async run(env) {
+    const { page } = await openFlashes((o) => env.open(o), "desktop"), said = [];
+    for (const seed of [9, 1, 8]) {
+      const { light, red, at } = await page.evaluate((options) => measureFight("typical", "king", 2, options), { difficulty, seed });
+      assert(light <= 3 && red <= 3, `the king on ${difficulty}, seed ${seed}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
+      said.push(light);
     }
     return `${said.join(", ")} in a second`;
   },
@@ -489,7 +505,7 @@ module.exports = [
       assert(runs[1] === runs[0] && runs[2] === runs[0], "the run goes differently at another level of the effects");
     },
   },
-  calmFights("effects:calm", { desktop: [["strongest with banana", "day", 2, 3.5], ["strongest", "boss", 2], ["typical", "day", 1]] }),
+  calmFights("effects:calm", { desktop: [["strongest with banana", "day", 2], ["strongest", "boss", 2], ["typical", "day", 1]] }),
   calmFights("effects:calm-on-a-phone", { portrait: [["strong", "swarm", 2], ["strongest with banana", "boss", 0]], phone: [["strongest with banana", "swarm", 2]] }),
   {
     name: "effects:calm-one-weapon", slow: true, // the same for builds that put everything into one weapon
@@ -507,18 +523,8 @@ module.exports = [
       return `${said.join(", ")} in a second`;
     },
   },
-  {
-    name: "effects:calm-when-it-is-hard", slow: true, // foes live longer there, so more of them warn at once: ten lanes in three seconds
-    async run(env) {
-      const { page } = await openFlashes((o) => env.open(o), "desktop"), said = [];
-      for (const difficulty of ["normal", "hard"]) {
-        const { light, red, at } = await page.evaluate((difficulty) => measureFight("typical", "king", 2, { difficulty }), difficulty);
-        assert(light <= 3 && red <= 3, `the king on ${difficulty}: ${light} flashes in a second, ${red} of them red, at step ${at}`);
-        said.push(`${difficulty} ${light}, red ${red}`);
-      }
-      return said.join(", ");
-    },
-  },
+  calmKing("effects:calm-on-normal", "normal"),
+  calmKing("effects:calm-on-hard", "hard"),
   {
     name: "effects:brake", // one shared brake for all that is large and bright
     async run(env) {
@@ -566,6 +572,57 @@ module.exports = [
       assert(out.lines === 20 && out.moments.length >= 2 && shared, `${out.lines} of 20 hits show, bodies get lighter at the steps ${out.moments}`);
       assert.deepEqual(out.without, [], "these effects flash, but do not take part in the brake");
       assert.deepEqual([out.together, out.later, out.again], [[true, true, true, false, false], [false, true, true], [true, true, true]]); // what starts together with a rare one may be bright, too
+    },
+  },
+  {
+    name: "effects:room-for-warnings", // the light of the hero steps back while many are around him, but can be seen all the same
+    async run(env) {
+      const { page } = await open(env);
+      const { shares, list, same } = await page.evaluate((OWN) => {
+        // Behind the camera, so that only what they do to his light is in the picture
+        const wait = (n, steps) => {
+          G.hazards = Array.from({ length: n }, (_, i) => ({ kind: "meteor", x: i - 4, y: 0, z: 21, r: 1, life: 1, maxLife: 1.25 }));
+          for (let i = 0; i < steps; i++) { fxTime += 1 / 60; noteCrowd(G.hazards); }
+          return +crowd.share.toFixed(2);
+        };
+        bare(0.6, 17.5); clearFlashes(); fxTime = 100; noteCrowd([]);
+        const shares = [wait(1, 60), wait(9, 1), wait(9, 14), wait(9, 60), wait(1, 15), wait(1, 60)], list = [];
+        // How much a thing changes the picture, and how many pixels of it: usual, and beside many warnings
+        const own = (put) => [0, 9].map((n) => {
+          bare(0.6, 17.5); setLevel(2); clearFlashes();
+          fxTime = 100;
+          noteCrowd([]); wait(n, 60);
+          const none = shot();
+          fxSeed = 3; // the rocks behind the camera took some numbers
+          put();
+          passEffects(0.08);
+          const px = shot();
+          let sum = 0, seen = 0;
+          for (let i = 0; i < px.length; i += 4) { sum += Math.abs(px[i] - none[i]) + Math.abs(px[i + 1] - none[i + 1]) + Math.abs(px[i + 2] - none[i + 2]); if (differs(px, none, i, 40)) seen++; }
+          return [sum, seen];
+        });
+        const add = (id, [usual, room]) => list.push([id, room[0] / usual[0], room[1], room[1] / usual[1]]);
+        for (const id in OWN) add(id, own(() => playEffect(id, 0, 0.4, 0, { size: Math.min(OWN[id], 6), color: [0.2, 0.8, 0.4], count: 12, toX: 1 })));
+        add("slash", own(() => G.slashes.push({ x: 0, y: 1.15, z: 0, life: 0.15, maxLife: 0.2, yaw: 0.6, range: 6.2 })));
+        add("bolt", own(() => G.bolts.push({ x: 0, y: 0, z: 0, life: 0.18, maxLife: 0.24 })));
+        const flying = (id) => own(() => G.projectiles.push({ kind: id, fromPlayer: SHOTS[id].hurts === "foes", x: 0, y: 1.5, z: 0, vx: 14, vy: 0, vz: 3, dmg: 0, life: 9, r: 0.65, splash: 4, sizeMult: 1, angle: 0, spin: 0, size: 1 }));
+        for (const id in SHOTS) if (SHOTS[id].hurts === "foes") add(id, flying(id));
+        // A foe that is hit, and what can hurt the hero
+        const same = { "a foe that is hit": own(() => { spawnFoe("golem", 0, 0); G.enemies[0].flash = 0.12; }) };
+        for (const id in SHOTS) if (SHOTS[id].hurts === "hero") same[id] = flying(id);
+        same["a falling rock"] = own(() => G.hazards.push({ kind: "meteor", x: 0, y: 0, z: 0, r: 3, life: 0.2, maxLife: 1.25 }));
+        return { shares, list, same };
+      }, OWN);
+      if (process.env.SHOW) console.log(shares.join(", "), "\n" + list.map(([id, sum, seen, share]) => `${id.padEnd(10)} ${(sum * 100).toFixed(0)}% of its light, ${seen} pixels (${(share * 100).toFixed(0)}%)`).join("\n"), same);
+      assert.deepEqual(shares, [0, 0.03, 0.5, 1, 0.5, 0], "one warning changes nothing, many do in half a second");
+      for (const [id, sum, seen, share] of list) {
+        assert(seen >= 25 && share > 0.2, `${id}: only ${seen} pixels show it beside many warnings, ${(share * 100).toFixed(0)}% of the usual ones`);
+        if (["explosion", "zap", "shatter", "slash", "bolt", "fireball", "banana"].includes(id)) assert(sum < 0.6, `${id}: ${(sum * 100).toFixed(0)}% of its light is left beside many warnings`);
+      }
+      for (const [what, [usual, room]] of Object.entries(same)) {
+        assert(usual[1] > 100, `${what}: cannot be seen`);
+        assert.deepEqual(room, usual, `${what}: looks different beside many warnings`);
+      }
     },
   },
   {
