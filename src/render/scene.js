@@ -161,7 +161,7 @@ function putPlaces(s) {
   const lines = engine.look.lines.thing, C = COLORS;
   for (let i = 0; i < s.props.length; i++) {
     const pr = s.props[i];
-    if (!engine.canBeSeen(pr.x, pr.y, pr.z, models._propReach * pr.sc)) continue; // most of them. It takes longer to find out what model it has
+    if (!engine.inSight(pr.x, pr.y, pr.z, models._propReach * pr.sc)) continue; // most of them. It takes longer to find out what model it has
     const kinds = PROP_MODELS[pr.kind];
     place(pr.x, pr.y, pr.z, 0, pr.ry, 0, pr.sc);
     drawThing(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, stateOfThing());
@@ -169,7 +169,7 @@ function putPlaces(s) {
   for (let i = 0; i < s.pots.length; i++) {
     const pot = s.pots[i];
     if (!pot.alive) continue;
-    const near = Math.max(0, 1 - Math.hypot(pot.x - s.player.x, pot.z - s.player.z) / 3.5); // it shakes when the hero comes
+    const dx = pot.x - s.player.x, dz = pot.z - s.player.z, near = Math.max(0, 1 - Math.sqrt(dx * dx + dz * dz) / 3.5); // it shakes when the hero comes
     place(pot.x, pot.y, pot.z, 0, i * 0.7, near && Math.sin(fxTime * 26) * 0.14 * near, 1.1);
     drawThing(models.clayPot, lines, null);
   }

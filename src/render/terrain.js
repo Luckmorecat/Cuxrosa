@@ -20,7 +20,7 @@ function drawnHeight(x, z) {
   return h < top - 4 ? h : top - 4 * Math.exp(-(h - top + 4) / 4);
 }
 
-/* Makes the grid of the active map. Returns { vertices, indices, pieces, rows, pieceLength, size, square, half, heights, low, range, colors }, ready
+/* Makes the grid of the active map. Returns { vertices, indices, pieces, rows, pieceX, pieceZ, size, square, half, heights, low, range, colors }, ready
    for engine.loadTerrain(). Corners are packed like those of models, see MeshBuilder.bake().
    Squares that lie together are also together in `indices`, piece after piece and row after row, so that engine.drawTerrain() can
    leave out the pieces that are not in the picture and draws neighbours with one call. The triangles are those of groundAt(). */
@@ -66,7 +66,7 @@ function groundMesh() {
     rows.push({ from, to: pieces.length, x: 0, y: (bottom + top) / 2, z, halfX: half, halfY: (top - bottom) / 2, halfZ });
   }
   return {
-    vertices, indices, pieces, rows, pieceLength: Math.hypot(PIECE_X, PIECE_Z) * square, count: indices.length, size, square, half, heights, low, range: Math.max(1, high - low),
+    vertices, indices, pieces, rows, pieceX: PIECE_X * square, pieceZ: PIECE_Z * square, count: indices.length, size, square, half, heights, low, range: Math.max(1, high - low),
     path: path ? toRgb(path.color) : DEFAULT_GROUND.path, edge: path ? toRgb(path.edge) : DEFAULT_GROUND.edge, rock: rock ? toRgb(rock.color) : DEFAULT_GROUND.rock,
     patches: MAP.patches, blades: MAP.grass ? 0.16 : 0,
   };

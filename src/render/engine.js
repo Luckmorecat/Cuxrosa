@@ -90,6 +90,12 @@ function gpuNameOf(gl) {
   return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : name;
 }
 
+// Along x or z: how far is the eye from the pieces of the ground on which a ball at `at` can stand? size: that of a piece. They begin at -half
+function metresTo(at, radius, eye, half, size) {
+  const ahead = at > eye, near = ahead ? at - radius : at + radius, row = (near + half) / size;
+  return Math.max(0, ahead ? Math.floor(row) * size - half - eye : eye - Math.ceil(row) * size + half);
+}
+
 class Engine {
   /* watchCanvas(canvas) is called for every canvas that is used: smooth edges can only be chosen when a canvas is new, so a
      change of the settings may put another one in its place. */
@@ -438,10 +444,19 @@ class Engine {
      is behind it has the same: more ground in the fog, or the sky up to a little above the horizon, unless a low sun glows there.
      top: its highest point. near: metres to its nearest one */
   isLostInFog(top, near) { return this.use.culling && near > this.fogEnd && top - this.eyeY < HAZE * near && lighting.sun[1] > HIGH_SUN; }
-  /* The same for a ball. It has to be further away by one piece of the ground: then the ground behind it is made of pieces that are wholly
-     in the fog, and those come after the marks */
-  isBallLost(x, y, z, radius) { return this.isLostInFog(y + radius, this.distanceTo(x, y, z) - radius - this.ground.pieceLength); }
-  canBeSeen(x, y, z, radius) { return this.inSight(x, y, z, radius) && !this.isBallLost(x, y, z, radius); }
+  /* Can one see anything of a ball at this place? This is for every thing in every picture, so what is before the end of the fog, like most, is
+     sorted out here, and the rest is a function of its own. In one piece it is slower */
+  canBeSeen(x, y, z, radius) {
+    if (!this.inSight(x, y, z, radius)) return false;
+    const awayX = x - this.eyeX, awayZ = z - this.eyeZ, end = this.fogEnd + radius;
+    return awayX * awayX + awayZ * awayZ < end * end || !this.isBallLost(x, y, z, radius);
+  }
+  /* Is it lost in the fog? For that the piece of the ground where it stands has to be wholly in there. Then so are all behind it, because
+     none of them is in a nearer row or column, and what is in the fog comes after the marks, see drawFoggyGround() */
+  isBallLost(x, y, z, radius) {
+    const { half, pieceX, pieceZ } = this.ground, dx = metresTo(x, radius, this.eyeX, half, pieceX), dz = metresTo(z, radius, this.eyeZ, half, pieceZ);
+    return this.isLostInFog(y + radius, Math.sqrt(dx * dx + dz * dz));
+  }
   // How far into the picture, straight ahead
   depthOf(x, y, z) { const { vp } = this; return vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; }
   // Does a ball at this place reach so near that a foe is no longer solid there?

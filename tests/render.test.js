@@ -1230,7 +1230,7 @@ module.exports = [
         stage("final-swarm"); fromRim(count("rim")); fromPortal(count("portal"));
         stage("boss-swarm"); fromPortal(count("king"));
 
-        // The same picture as with everything, with marks all over the valley
+        // The same picture as with everything, with trees and marks all over the valley: at a crest a mark stands out by a pixel, before the fog behind it
         const compare = (where) => (view) => {
           triangles = 0;
           const some = shot(), few = triangles;
@@ -1240,7 +1240,11 @@ module.exports = [
           engine.use.culling = true;
           left.push(few / triangles);
         };
-        const marks = () => { G.hazards = Array.from({ length: 90 }, (_, i) => { const a = i * 2.4, r = Math.sqrt(i / 90) * ARENA_RADIUS; return { kind: "meteor", x: Math.sin(a) * r, z: Math.cos(a) * r, r: 4, life: 1, maxLife: 2 }; }); };
+        const spread = (n, turn, make) => Array.from({ length: n }, (_, i) => { const a = i * turn, r = Math.sqrt(i / n) * ARENA_RADIUS; return make(Math.sin(a) * r, Math.cos(a) * r); });
+        const marks = () => {
+          G.hazards = spread(200, 2.4, (x, z) => ({ kind: "meteor", x, z, r: 4, life: 1, maxLife: 2 }));
+          G.props = spread(1200, 3.9, (x, z) => ({ kind: "tree", x, z, y: terrainHeight(x, z), r: 1, sc: 1, ry: x }));
+        };
         stage("valley"); marks(); fromRim(compare("rim")); fromPortal(compare("portal"));
         // In the light of the final swarm fog and sky have other colours
         stage("final-swarm"); G.enemies = []; marks(); from(0, PORTAL_Z - 8, Math.PI, compare("portal, swarm")); from(ARENA_RADIUS - 3, 0, Math.PI / 2, compare("rim, swarm"));
@@ -1257,7 +1261,7 @@ module.exports = [
       assert(out.swarm && out.sun < 0.3, "it has to be the swarm, and then the sun has to be low");
       assert.deepEqual(out.other, [], "these pictures are others when nothing is left out");
       // Never more than 105000, which the benchmark allows for the fight with the king, see BUDGETS. These limits are 3% above what it takes now
-      const LIMITS = { rim: 102000, portal: 102000, king: 104000 };
+      const LIMITS = { rim: 100000, portal: 100000, king: 102000 };
       for (const where in LIMITS) assert(out.most[where] <= LIMITS[where], `${where}: up to ${out.most[where]} triangles in the lowest setting`);
       return Object.entries(out.most).map(([where, n]) => `${where} ${(n / 1000).toFixed(1)}k`).join(", ") + " triangles at most";
     },
