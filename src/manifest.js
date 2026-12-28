@@ -163,4 +163,5 @@ function showFatal(title, ...lines) {
   }
   box.addEventListener("selectstart", (e) => e.stopPropagation()); // input.js forbids selecting, but this is worth copying
   document.body.appendChild(box);
+  if (document.pointerLockElement) document.exitPointerLock(); // the camera had the mouse
 }

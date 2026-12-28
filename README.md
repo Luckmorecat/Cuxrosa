@@ -52,7 +52,7 @@ A self-contained, zero-dependency, low-poly 3D browser survival roguelike engine
   - Mouse: Orbit camera, no button needed. The pointer is hidden while you play; menus, cards and `Esc` bring it back
   - Click: Open the Chest nearby. For the Boss Skull Portal, stand in front of it for a moment
   - `Q` / `E`: Orbit camera with the keys
-  - `Mouse Look` on the pause screen: Slow, Normal, Fast or Off. With Off the pointer stays free, and dragging the right side orbits
+  - `Mouse Look` on the pause screen: Slow, Normal, Fast or Off. With Off the pointer stays free, and dragging the right side orbits. Blocked: the browser does not allow it for this page
   - `Camera` next to it: Free, or Auto to turn with the hero. Auto waits for 4 seconds after you have moved the mouse
   - `1` / `2` / `3`: Choose upgrade / shrine cards
   - `P` / `Esc`: Pause

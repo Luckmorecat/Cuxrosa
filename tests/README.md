@@ -63,7 +63,8 @@ hidden or loses the focus). `rule:*` are decisions about the rules.
 
 The camera follows the mouse without a button, and the browser really holds the pointer meanwhile. `page.click()` moves the mouse only once,
 which the game takes for a finger that the browser reports as a mouse, so all other tests keep a free pointer. Use `clickOn()` and `move()`
-of `mouse.test.js` for a real mouse. Tests cannot press Esc the way the browser sees it; they free the pointer instead.
+of `mouse.test.js` for a real mouse. The keys of Playwright do not reach the browser itself, so its Esc does not free the pointer; the tests do that
+instead. A real one takes a browser with a window (Xvfb) and keys from the system (XTest).
 
 ## Layers over the 3D picture (`layers:*`)
 

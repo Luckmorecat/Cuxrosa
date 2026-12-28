@@ -197,16 +197,32 @@ module.exports = [
           return Promise.reject(new DOMException("no", "SecurityError"));
         };
       });
+      const label = () => page.evaluate(() => $("btn-pause-mouse").textContent);
       await play(page);
+      await page.waitForFunction(() => asked === 2, null, { timeout: 5000 }).catch(() => assert.fail("no second chance"));
+      assert.equal(await label(), "Mouse Look: Normal", "it gives up too soon");
+      await page.keyboard.press("KeyW");
       await page.waitForFunction(() => mouseRefused, null, { timeout: 5000 });
       assert.equal((await turned(page, 60)).yaw, 0, "the camera follows a pointer that will stop at the edge");
       await moveTo(page, 700, 250, 1); await page.mouse.down();
       assert((await turned(page, 100)).yaw < -0.5, "dragging does not turn the camera");
       await page.mouse.up();
-      assert(await page.evaluate(() => asked) >= 2, "it asks only once");
       await moveTo(page, 200, 400, 1); await page.mouse.down();
       assert.notEqual(await page.evaluate(() => joyPtrId), null, "no stick");
       await page.mouse.up();
+      // It does not ask again and again: every time the browser writes an error into its console. The pause screen says why
+      for (const key of ["KeyW", "KeyA", "Space", "KeyD"]) await page.keyboard.press(key);
+      await page.waitForTimeout(2500);
+      await page.keyboard.press("KeyW");
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => asked), 3, "it goes on asking");
+      await page.keyboard.press("KeyP"); await untilMode(page, "pause", "P");
+      assert.equal(await label(), "Mouse Look: Blocked");
+      // Another chance for the same speed
+      await page.evaluate(() => { delete document.body.requestPointerLock; });
+      await clickOn(page, "#btn-pause-mouse");
+      assert.equal(await label(), "Mouse Look: Normal");
+      await clickOn(page, "#btn-resume"); await untilHeld(page, true, "allowed after all");
     },
   },
   {
@@ -379,6 +395,115 @@ module.exports = [
       await move(still, 60, 0);
       await untilHeld(still, true, "moved after PLAY");
       await still.keyboard.up("KeyW");
+    },
+  },
+  {
+    name: "mouse:asks-only-when-it-may",
+    async run(env) {
+      const { page } = await env.open();
+      const asked = () => page.evaluate(() => asks);
+      await page.evaluate(() => {
+        window.asks = 0;
+        const { requestPointerLock } = document.body;
+        document.body.requestPointerLock = function () { asks++; return requestPointerLock.call(this); };
+      });
+      await play(page); await untilHeld(page, true, "after PLAY");
+      // Not right after Esc, Chromium would refuse
+      await page.evaluate(() => { asks = 0; document.exitPointerLock(); }); await untilMode(page, "pause", "Esc");
+      await page.keyboard.press("KeyP"); await page.keyboard.press("KeyW");
+      assert.equal(await asked(), 0, "right after Esc");
+      await untilHeld(page, true, "some time after Esc");
+      assert.equal(await asked(), 1);
+      // Not while Esc is down, which may go on with the run, too: Chromium would free the pointer as soon as it is let go
+      await page.keyboard.press("KeyP"); await untilHeld(page, false, "pause");
+      await page.evaluate(() => { asks = 0; });
+      await page.keyboard.down("Escape"); await untilMode(page, "play", "Esc");
+      await page.waitForTimeout(150);
+      assert.equal(await asked(), 0, "while Esc is down");
+      await page.keyboard.up("Escape"); await untilHeld(page, true, "Esc is let go");
+      // Nobody has told that it was let go
+      await page.keyboard.press("KeyP"); await untilHeld(page, false, "pause");
+      await page.keyboard.down("Escape"); await untilMode(page, "play", "Esc");
+      await page.keyboard.press("KeyW"); await untilHeld(page, true, "the next key");
+      await page.keyboard.up("Escape");
+      // Not when the last key or click is long ago
+      await page.keyboard.press("KeyP"); await untilHeld(page, false, "pause");
+      await page.evaluate(() => { asks = 0; Object.defineProperty(navigator, "userActivation", { value: { isActive: false }, configurable: true }); setModeUI("play"); });
+      assert.equal(await asked(), 0, "without a key or a click");
+    },
+  },
+  {
+    name: "mouse:only-within-a-key-or-click", // Safari looks whether one is being handled right now: nothing that comes later counts
+    async run(env) {
+      const { page } = await env.open();
+      await page.evaluate(() => {
+        const { requestPointerLock } = document.body;
+        document.body.requestPointerLock = function () {
+          if (window.event && ["keydown", "pointerdown", "click"].includes(window.event.type)) return requestPointerLock.call(this);
+          setTimeout(() => document.dispatchEvent(new Event("pointerlockerror")), 0);
+          return Promise.reject(new DOMException("no gesture", "NotAllowedError"));
+        };
+      });
+      await play(page); await untilHeld(page, true, "after PLAY");
+      await page.evaluate(() => document.exitPointerLock()); await untilMode(page, "pause", "Esc");
+      await clickOn(page, "#btn-resume"); await untilMode(page, "play", "RESUME");
+      await page.waitForTimeout(1500); // it has asked by itself, in vain
+      for (let i = 0; i < 6; i++) { near((await turned(page, i % 2 ? 40 : -40)).yaw, i % 2 ? -0.1 : 0.1, "meanwhile"); }
+      await page.keyboard.press("KeyW");
+      await untilHeld(page, true, "the next key");
+    },
+  },
+  {
+    name: "mouse:no-card-by-accident", // clicks that were meant for a chest, or for nothing
+    async run(env) {
+      const { page } = await env.open();
+      await play(page); await untilHeld(page, true, "after PLAY");
+      await page.evaluate(() => { window.picked = 0; const pick = pickUpgrade; pickUpgrade = (...how) => { const was = appMode; pick(...how); if (was !== appMode) picked++; }; });
+      await page.evaluate(() => __GAME__.triggerLevelUp()); await untilHeld(page, false, "cards");
+      const b = await page.locator(".upg-card").nth(1).boundingBox();
+      await moveTo(page, b.x + b.width / 2, b.y + b.height / 2, 1);
+      for (let i = 0; i < 6; i++) { await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(200); } // on and on
+      assert.equal(await page.evaluate(() => picked), 0, "a card was picked by somebody who only goes on clicking");
+      await page.waitForTimeout(500);
+      await page.mouse.down(); await page.mouse.up();
+      await untilMode(page, "play", "a click after a look at the cards");
+      // The keys count at once
+      await page.evaluate(() => __GAME__.triggerLevelUp());
+      await page.keyboard.press("Digit1");
+      assert.equal(await mode(page), "play", "a key has to wait");
+    },
+  },
+  {
+    name: "mouse:held-keys-do-not-flicker",
+    async run(env) {
+      const { page } = await env.open();
+      await play(page); await untilHeld(page, true, "after PLAY");
+      for (const key of ["KeyP", "Escape"]) {
+        await page.keyboard.down(key);
+        for (let i = 0; i < 5; i++) { await page.waitForTimeout(80); await page.keyboard.down(key); assert.equal(await mode(page), "pause", `${key} is held, repeat ${i + 1}`); }
+        await page.keyboard.up(key);
+        await page.waitForTimeout(350);
+        await page.keyboard.press(key); await untilMode(page, "play", `${key} again`);
+      }
+      // Out of the graphics menu, but not on into the run
+      await page.keyboard.press("KeyP"); await clickOn(page, "#btn-pause-gfx");
+      for (let i = 0; i < 5; i++) await page.keyboard.down("Escape");
+      await page.keyboard.up("Escape");
+      assert.deepEqual(await page.evaluate(() => [appMode, graphicsMenuIsOpen()]), ["pause", false]);
+    },
+  },
+  {
+    name: "mouse:free-on-the-error-screen", // to read, to select and to reload
+    async run(env) {
+      const game = await env.open(), { page } = game;
+      await play(page); await untilHeld(page, true, "after PLAY");
+      await page.evaluate(() => { stepGameplay = () => { throw new Error("broken on purpose"); }; });
+      await page.waitForFunction(() => document.getElementById("fatal-error"), null, { timeout: 15000 });
+      game.errors.length = 0;
+      await untilHeld(page, false, "the error screen");
+      for (const key of ["KeyP", "KeyP", "KeyW"]) await page.keyboard.press(key);
+      await page.waitForTimeout(1600);
+      await untilHeld(page, false, "keys on the error screen");
     },
   },
 ];

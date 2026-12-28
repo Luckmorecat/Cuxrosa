@@ -25,8 +25,9 @@ let realMouse = false;   // some browsers report fingers as a mouse, but no fing
 let seenX, seenY;        // where the mouse was last, on the screen
 let mouseWasHeld = false;    // as far as the browser has told
 let givingMouseBack = false; // the game has asked for it, not the player
-let mouseRefused = false;    // the browser does not want to, for example for a page in a frame
-let firstRefusal = 0, lastRefusal = -Infinity; // when it did not want to
+let mouseRefused = false;    // the browser does not want to at all, for example for a page in a frame
+let refusals = 0, lastRefusal = -Infinity; // since it held the pointer
+let askedOnInput = false;    // the last time
 let freedByFinger = null;    // pointer id
 let mouseFreedAt = -Infinity, takeLater = 0;
 
@@ -35,13 +36,16 @@ const mouseIsHeld = () => document.pointerLockElement === document.body;
 const mouseShouldSteer = () => CAN_HOLD_MOUSE && mouseSpeed.turn > 0 && realMouse && appMode === "play" && !G.pendingLevelUps && document.body.classList.contains("keyboard");
 const mouseSteers = () => mouseShouldSteer() && (mouseIsHeld() || !mouseRefused);
 
-function takeMouse() {
+// onInput: a key or a click is being handled right now. Safari does not listen otherwise
+function takeMouse(onInput = true) {
   clearTimeout(takeLater);
-  if (!mouseShouldSteer() || mouseIsHeld()) return;
+  if (!mouseShouldSteer() || mouseIsHeld() || mouseRefused || document.getElementById("fatal-error")) return;
+  if (keys.Escape) return; // it goes on with the run, too. Chromium would free the pointer again when the key is let go
   const rest = Math.max(mouseFreedAt + REST_AFTER_ESC, lastRefusal + REST_AFTER_REFUSAL) - performance.now();
-  if (rest > 0) { takeLater = setTimeout(takeMouse, rest); return; }
+  if (rest > 0) { takeLater = setTimeout(takeMouse, rest, false); return; }
   if (navigator.userActivation && !navigator.userActivation.isActive) return; // it would be refused. The next key asks again
   mouseWasHeld = givingMouseBack = false; // what the browser still has to tell is about the time before
+  askedOnInput = onInput;
   const done = document.body.requestPointerLock();
   if (done) done.catch(() => {}); // there is an event for it, too, also in browsers that return no promise
 }
@@ -61,22 +65,29 @@ document.addEventListener("pointerlockchange", () => {
   mouseWasHeld = mouseIsHeld();
   document.body.classList.toggle("mouse-held", mouseWasHeld);
   if (mouseWasHeld) {
-    mouseRefused = false; firstRefusal = 0; lastRefusal = -Infinity;
+    forgetRefusals();
     if (!mouseShouldSteer()) giveMouseBack(); // it took a while, and there is a menu now
     return;
   }
   givingMouseBack = false;
-  if (!byPlayer) { takeMouse(); return; } // a card may have been picked before the browser was done
+  if (!byPlayer) { takeMouse(false); return; } // a card may have been picked before the browser was done
   mouseFreedAt = performance.now();
   pauseRun();
 });
 document.addEventListener("pointerlockerror", () => {
   if (mouseIsHeld()) return; // asked twice, and once was enough
-  lastRefusal = performance.now();
-  if (!firstRefusal) firstRefusal = lastRefusal;
-  mouseRefused = lastRefusal - firstRefusal > REST_AFTER_REFUSAL / 2; // it has had a second chance
-  if (!mouseRefused) takeMouse(); // after the rest
+  if (!askedOnInput) return; // the next key asks again
+  const now = performance.now();
+  if (now - lastRefusal > REST_AFTER_REFUSAL / 2) refusals++; // two keys at once are one
+  lastRefusal = now;
+  // Only once more, after the rest. In a frame that forbids it, the browser writes an error into its console every time
+  mouseRefused = refusals > 1;
+  if (mouseRefused) showMouseSpeed(); else takeMouse(false);
 });
+function forgetRefusals() {
+  mouseRefused = false; refusals = 0; lastRefusal = -Infinity;
+  showMouseSpeed();
+}
 
 // Not every browser tells with pointermove how far a mouse has moved, but all of them tell where it is
 window.addEventListener("pointermove", (e) => {
@@ -84,10 +95,11 @@ window.addEventListener("pointermove", (e) => {
   seenX = e.screenX; seenY = e.screenY;
   if (++hovers < 3) return;
   realMouse = true;
-  takeMouse(); // it lay still when PLAY was clicked
+  takeMouse(false); // it lay still when PLAY was clicked
 }, { capture: true, passive: true });
 window.addEventListener("pointerdown", (e) => {
   hovers = 0;
+  keys.Escape = false; // as with the other keys, see input.js
   if (e.pointerType === "mouse") return;
   if (realMouse) camManualCooldown = 0; // AUTO need not wait for the mouse any more
   realMouse = false;
@@ -102,5 +114,9 @@ window.addEventListener("mousemove", (e) => {
   camManualCooldown = AUTO_WAITS;
 }, { passive: true });
 
-$("btn-pause-mouse").addEventListener("click", () => choose("mouse", MOUSE_SPEEDS[(MOUSE_SPEEDS.indexOf(mouseSpeed) + 1) % MOUSE_SPEEDS.length].id));
+function showMouseSpeed() { $("btn-pause-mouse").textContent = `Mouse Look: ${mouseRefused ? "Blocked" : mouseSpeed.label}`; }
+$("btn-pause-mouse").addEventListener("click", () => { // blocked: another chance for the same speed
+  const next = mouseRefused ? mouseSpeed : MOUSE_SPEEDS[(MOUSE_SPEEDS.indexOf(mouseSpeed) + 1) % MOUSE_SPEEDS.length];
+  choose("mouse", next.id);
+});
 $("row-mouse").hidden = !CAN_HOLD_MOUSE;

@@ -34,8 +34,7 @@ const SETTINGS = {
     valid: (v) => MOUSE_SPEEDS.some(({ id }) => id === v),
     use(v) {
       mouseSpeed = MOUSE_SPEEDS.find(({ id }) => id === v);
-      mouseRefused = false; firstRefusal = 0; // another chance
-      $("btn-pause-mouse").textContent = `Mouse Look: ${mouseSpeed.label}`;
+      forgetRefusals();
     },
   },
 };

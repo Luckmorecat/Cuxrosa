@@ -31,28 +31,35 @@ const PLAY_KEYS = /^(Key[WASDCQE]|Arrow\w+|Space|Shift\w+|Digit[123])$/; // othe
 window.addEventListener("keydown", (e) => {
   if (!e.repeat && PLAY_KEYS.test(e.code)) { // a key that is held does not take them away from a finger
     showTouchControls(false);
+    keys.Escape = false; // in case the browser has kept it to itself that it was let go
     takeMouse();
   }
   if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullScreen(); // Ctrl+F is the search of the browser
+  const back = !e.repeat && (e.code === "KeyP" || e.code === "Escape"); // once per press, or the screens would flicker
   if (graphicsMenuIsOpen()) { // it has keys of its own: Tab, arrows, Space
-    if (e.code === "KeyP" || e.code === "Escape") closeGraphicsMenu();
+    if (back) closeGraphicsMenu();
     return;
   }
   keys[e.code] = true;
   if (!e.repeat) pressed(e.code);
   if (appMode === "play") {
     if (e.code === "Space") { e.preventDefault(); inputState.jumpQueue = 0.14; }
-    if (e.code === "KeyP" || e.code === "Escape") setModeUI("pause");
+    if (back) setModeUI("pause");
   } else if (appMode === "upgrade") {
     if (e.code === "Digit1") pickUpgrade(0, true);
     if (e.code === "Digit2") pickUpgrade(1, true);
     if (e.code === "Digit3") pickUpgrade(2, true);
   } else if (appMode === "pause") {
     // Not with the same press of Esc that has just freed the mouse, in case the browser tells about it after all
-    if (e.code === "KeyP" || (e.code === "Escape" && performance.now() - mouseFreedAt > 300)) setModeUI("play");
+    if (back && (e.code === "KeyP" || performance.now() - mouseFreedAt > 300)) setModeUI("play");
   }
 });
-window.addEventListener("keyup", (e) => { released(e.code, () => { keys[e.code] = false; }); });
+window.addEventListener("keyup", (e) => {
+  released(e.code, () => {
+    keys[e.code] = false;
+    if (e.code === "Escape") takeMouse(false); // it has waited for that
+  });
+});
 
 // Suppress browser long-press menus, selection, and pinch/callout gestures during gameplay
 window.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -241,11 +248,9 @@ window.addEventListener("pointerdown", (e) => {
   if (e.pointerId === freedByFinger) return;
   if (isUiControl(el)) return;
   if (e.pointerType === "mouse") {
-    const steers = mouseSteers();
-    takeMouse(); // also if it was refused before
-    if (steers) return;
+    if (mouseSteers()) { takeMouse(); return; }
+    e.preventDefault();
   }
-  if (e.pointerType === "mouse") e.preventDefault();
   const splitX = window.innerWidth * 0.50;
   if (el && el.closest && el.closest("#btn-jump")) {
     sfx.unlock();
