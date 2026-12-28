@@ -18,6 +18,10 @@
      iSolid        how solid it is as a whole, see sight.js */
 const INSTANCE = ["iM0", "iM1", "iM2", "iTint", "iGlow", "iSolid"];
 
+const HAZE = 0.02; // sine of the angle above the horizon at which the sky begins to get darker. Clouds are higher
+const GLOW = 0.86; // cosine of the angle from the sun at which its glow ends
+const FULL = 1.001; // for what goes up to 1 at the corners: between two that have a 1 there is not always a 1
+
 const GLSL = {
   head: `
 precision mediump float;
@@ -112,7 +116,7 @@ void main() {
   vec3 base = aCol.rgb * iTint.rgb * 2.0;
   vV = (uEye - w) / dist;
   vN = vec3(dot(iM0.xyz, aNorm.xyz), dot(iM1.xyz, aNorm.xyz), dot(iM2.xyz, aNorm.xyz));
-  vMat = vec4(aNorm.w, aCol.a, clamp((dist - uFog.x) * uFog.y, 0.0, 1.0), iTint.a);
+  vMat = vec4(aNorm.w, aCol.a, clamp((dist - uFog.x) * uFog.y, 0.0, ${FULL}), iTint.a);
   vGlow = iGlow.rgb;
   float solid = min(iSolid, clamp(1.0 - (uGlass.x - clip.w) * uGlass.y * uSeeThrough.y, uGlass.z, 1.0));
   vCol = vec4(base, uSeeThrough.x > 0.5 ? solid : 1.0);
@@ -153,8 +157,9 @@ void main() {
     c += vGlow * (0.08 + 0.5 * vMat.y);
     c = mix(c, vec3(1.0), vMat.w); // a hit makes the body white, the dark line stays
   }
-  c = mix(c, uSky, vMat.z);
-  gl_FragColor = vec4(grade(c) * vCol.a, vCol.a);
+  c = mix(uSky, c, max(1.0 - vMat.z, 0.0)); // as on the ground
+  float solid = min(vCol.a * ${FULL}, 1.0); // solid foes may be blended together with one like glass, see drawGlass()
+  gl_FragColor = vec4(grade(c) * solid, solid);
 }`,
   },
 
@@ -179,7 +184,7 @@ void main() {
   vN.xyz = aNorm.xyz + vec3(0.0, min(aCol.a * 2.0, 1.0), 0.0); vCol = aCol.rgb;
   vN.w = 1.0 - 0.65 * smoothstep(20.0, 45.0, d); // from afar the patches would look like rows of ovals
   // Beyond 34 m a blade is less than a pixel and would flicker
-  vWhat = vec4(aCol.a, aNorm.w, clamp((d - uFog.x) * uFog.y, 0.0, 1.0), uGround.y * (1.0 - smoothstep(20.0, 34.0, d)) * (1.0 - aCol.a) * (1.0 - aNorm.w));
+  vWhat = vec4(aCol.a, aNorm.w, clamp((d - uFog.x) * uFog.y, 0.0, ${FULL}), uGround.y * (1.0 - smoothstep(20.0, 34.0, d)) * (1.0 - aCol.a) * (1.0 - aNorm.w));
   // Waves much longer than a square of the ground: here they cost nothing for the pixels
   vec2 p = aPos.xz;
   vWhere = vec4(p, p + vec2(sin(p.y * 0.31), sin(p.x * 0.27)) * 2.2 + vec2(sin(p.y * 0.083 + p.x * 0.041), sin(p.x * 0.097 - p.y * 0.033)) * 4.5);
@@ -210,12 +215,12 @@ void main() {
   c = mix(c, uRock, smoothstep(0.46, 0.52, vWhat.y + blot * 0.08));
   // Softer bands than on models: a hard edge would show the squares that the hills are made of
   c = toon(c, normalize(vN.xyz), 0.10);
-  gl_FragColor = vec4(grade(mix(c, uSky, vWhat.z)), 1.0);
+  gl_FragColor = vec4(grade(mix(uSky, c, max(1.0 - vWhat.z, 0.0))), 1.0); // this way round, full fog is the colour of the sky to the last bit
 }`,
   },
 
   /* ---------- The sky ----------
-     One triangle over the whole picture, behind everything. At the horizon it has the colour of the fog. */
+     One triangle over the whole picture, behind everything. Up to HAZE it has the colour of the fog and nothing else, see isLostInFog() */
   sky: {
     attributes: ["aPos"],
     vertex: `
@@ -230,9 +235,9 @@ uniform HP float uTime;
 void main() {
   vec3 d = normalize(vDir);
   float y = max(d.y, 0.0);
-  vec3 c = mix(uSky, uSkyTop, smoothstep(0.02, 0.62, y));
+  vec3 c = mix(uSky, uSkyTop, smoothstep(${HAZE}, 0.62, y));
   float s = dot(d, uSun);
-  c = mix(c, mix(c, uSunColor, 0.45), smoothstep(0.86, 1.0, s));
+  c = mix(c, mix(c, uSunColor, 0.45), smoothstep(${GLOW}, 1.0, s));
   c = mix(c, uSunColor, smoothstep(0.9905, 0.9925, s));
 #ifdef CLOUDS
   HP vec2 p = d.xz / (y + 0.16) * 1.6 + vec2(uTime * 0.012, 0.0);

@@ -73,6 +73,9 @@ starts a run fit on small and large screens together.
 The 2D layer, the minimap and the HUD only change when they have to. The tests count how often that is, and look for anything old
 that stays on the screen because of it. Something new on the 2D layer sets `fxUsed` (`src/render/scene.js`) and gets a line in
 `layers:effects-leave-nothing-behind`; a new text of the HUD goes through `setHud()` (`src/ui/hud.js`).
+`layers:minimap-shows-what-is-around` puts everything that the minimap marks at every distance: what matters stays at the rim, smaller and
+with a point outwards, and the rest is cut off. Several in the same direction must not hide each other, one stays calm when a boss comes to
+the rim beside it (in a row of five it may still move by some pixels), and one can tell them apart without their colours. Something new to look for goes through `mark()` and gets a line there.
 
 ## Recorder (`recorder:*`)
 
@@ -101,6 +104,11 @@ wrong on purpose are called after their mistake (`bad`, `no-end`).
 
 These compare pictures inside the page: without instancing and without the height texture (what rare devices lack), with and
 without leaving out what is not in sight, before and after the graphics were lost, after a change of the graphics setting.
+`render:ground-in-pieces` does so for the ground, on maps with a radius from 22 to 400 m: from the edge, over the ridge, from high, low and
+the start screen. It also counts the calls, and looks for squares that are missing or stand out of the box of their piece.
+`render:lost-in-the-fog` looks over the whole valley, from its rim and from behind the portal: with nearly 50 foes in front of the hero, the
+lowest setting may draw 3% more triangles there than it does now, and in a forest full of marks the picture has to be the same when nothing
+is left out. `render:ground-under-what-is-lost` checks the rule behind that by numbers, for thousands of places.
 `render:marks-lie-on-the-ground` asks the shader for its heights and compares them with the ground that is drawn.
 `render:warnings-can-be-seen` measures the contrast of every danger mark on each kind of ground of each map, in every light and setting;
 `SHOW=1 node tests/run.js render:warnings` prints the numbers. Look at them before you make a map with a red or orange ground.

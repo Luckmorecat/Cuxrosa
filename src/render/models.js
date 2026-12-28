@@ -20,6 +20,7 @@ function buildAllModels(engine) {
   M.terrain = groundMesh();
   engine.loadTerrain(M.terrain);
   M._totalAssetTris = triangles + M.terrain.count / 3;
+  M._propReach = Math.max(0, ...Object.values(PROP_MODELS).flat().map((name) => M[name].reach + Math.abs(M[name].middle))); // no tree or rock is further than that from its foot
   fitToModels(M);
   return M;
 }
@@ -320,11 +321,11 @@ function place(x, y, z, rx, ry, rz, sx, sy = sx, sz = sx, spin = 0) {
 }
 function lift(by) { target.y += by; }
 
-// Is any of the model in sight at that place? Before anything is worked out: most things are behind the camera
+// Can one see any of the model at that place? Before anything is worked out: most things are behind the camera, or lost in the fog
 function modelInSight(rig) {
-  const t = target, size = Math.max(t.sx, t.sy, t.sz);
-  if (t.rx || t.rz) return engine.inSight(t.x, t.y, t.z, (rig.reach + Math.abs(rig.middle)) * size);
-  return engine.inSight(t.x, t.y + rig.middle * t.sy, t.z, rig.reach * size);
+  const t = target, size = Math.max(t.sx, t.sy, t.sz), leans = t.rx || t.rz;
+  const y = leans ? t.y : t.y + rig.middle * t.sy, reach = (leans ? rig.reach + Math.abs(rig.middle) : rig.reach) * size;
+  return engine.canBeSeen(t.x, y, t.z, reach);
 }
 
 const rootRows = new Float32Array(12), ownRows = new Float32Array(12), wholeRows = new Float32Array(12);

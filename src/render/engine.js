@@ -6,14 +6,15 @@
    "this mesh, here, with this colour". send() sorts them by mesh and hands them over in one go; then every mesh is drawn once,
    with all its instances and its outline. So a crowd of 100 foes takes as many calls as a crowd of 5.
 
-   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawModels()  drawPortal()  drawSky()  drawGlass()
-   drawEffects()  drawWarnings() */
+   A picture:  beginFrame()  put()...  send()  drawTerrain()  drawMarks()  drawFoggyGround()  drawModels()  drawPortal()  drawSky()
+   drawGlass()  drawEffects()  drawWarnings() */
 
 const LINE = { width: 0.042, least: 1.2, most: 3.2 }; // of the outline: metres, and pixels of the page
 const LINES_FADE = [LINES_END - 14, LINES_END - 2];   // in between they fade. Done a little early, because large models reach nearer than their middle
 /* Foes near the camera are like glass, so that they do not hide the hero and what threatens him. Shares of the way from the camera
    to what it looks at: solid from `solid` on, as thin as they get up to `thin`. least: how solid they are there */
 const GLASS = { solid: 0.63, thin: 0.5, least: 0.28 }; // what hides the hero is not solid either, wherever it is: see sight.js
+const HIGH_SUN = Math.sin(Math.acos(GLOW) + Math.asin(HAZE)); // from there on, its glow does not reach what isLostInFog() leaves out
 const FIELD_OF_VIEW = 58 * Math.PI / 180, NEAREST = 0.5, FURTHEST = 220;
 
 /* How an instance is drawn: without its outline, with it, like glass with it, or with it and after all effects, so that none of them
@@ -58,15 +59,9 @@ const UNIFORMS = {
       gl.uniform4f(at, now[i], now[i + 1], now[i + 2], 1 / e.canvas.height);
     },
   },
-  uSun: {
-    when: "light",
-    set(gl, at) { // half-way between two themes it would be too short
-      const { now } = lighting, i = THEME_COLORS.indexOf("sun") * 3, l = Math.hypot(now[i], now[i + 1], now[i + 2]) || 1;
-      gl.uniform3f(at, now[i] / l, now[i + 1] / l, now[i + 2] / l);
-    },
-  },
+  uSun: { when: "light", set: (gl, at) => gl.uniform3fv(at, lighting.sun) },
   uHalf: { when: "light", set: (gl, at, e) => gl.uniform2f(at, e.canvas.width / 2, e.canvas.height / 2) },
-  uFog: { when: "map", set: (gl, at) => gl.uniform2f(at, MAP.fog[0], 1 / Math.max(1, MAP.fog[1] - MAP.fog[0])) },
+  uFog: { when: "map", set: (gl, at, e) => gl.uniform2f(at, MAP.fog[0], 1 / (e.fogEnd - MAP.fog[0])) },
   uGrid: { when: "map", set: (gl, at, { ground: g }) => gl.uniform3f(at, g.size, g.square, g.half) },
   uHeights: { when: "map", set: (gl, at, { ground: g }) => gl.uniform2f(at, g.low, g.range) },
   uGround: { when: "map", set: (gl, at, { ground: g }) => gl.uniform2f(at, g.patches, g.blades) },
@@ -93,6 +88,12 @@ function packBytes(r, g, b, a) {
 function gpuNameOf(gl) {
   const name = String(gl.getParameter(gl.RENDERER)), info = name === "WebKit WebGL" && gl.getExtension("WEBGL_debug_renderer_info");
   return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : name;
+}
+
+// Along x or z: how far is the eye from the pieces of the ground on which a ball at `at` can stand? size: that of a piece. They begin at -half
+function metresTo(at, radius, eye, half, size) {
+  const ahead = at > eye, near = ahead ? at - radius : at + radius, row = (near + half) / size;
+  return Math.max(0, ahead ? Math.floor(row) * size - half - eye : eye - Math.ceil(row) * size + half);
 }
 
 class Engine {
@@ -346,6 +347,7 @@ class Engine {
   // The ground of a map, see groundMesh()
   loadTerrain(ground) {
     this.ground = ground;
+    this.foggy = []; this.foggyCount = 0; // see drawTerrain()
     this.mapVersion++;
     this.sendTerrain();
   }
@@ -397,6 +399,7 @@ class Engine {
   beginFrame({ x, y, z, atX, atY, atZ }) {
     const { gl, vp, proj, planes } = this;
     this.frame++;
+    this.fogEnd = Math.max(MAP.fog[0] + 1, MAP.fog[1]);
     this.updatePrograms();
     this.drawCalls = this.instances = this.glassCount = this.stats.outOfSight = 0;
     this.dangerFrom = Infinity;
@@ -425,6 +428,34 @@ class Engine {
       if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -radius) { this.stats.outOfSight++; return false; }
     }
     return true;
+  }
+  /* The same for a box, see groundMesh(). A long and flat one fits much better than a ball around it. With a hand's width to spare,
+     because the graphics card rounds in its own way */
+  boxInSight({ x, y, z, halfX, halfY, halfZ }) {
+    if (!this.use.culling) return true;
+    const { planes: p } = this;
+    for (let i = 0; i < 20; i += 4) {
+      const a = p[i], b = p[i + 1], c = p[i + 2], reach = Math.abs(a) * halfX + Math.abs(b) * halfY + Math.abs(c) * halfZ;
+      if (a * x + b * y + c * z + p[i + 3] < -reach - 0.1) return false;
+    }
+    return true;
+  }
+  /* Is it so deep in the fog that nobody can tell whether it is there? What is wholly beyond the end of the fog has one colour, and what
+     is behind it has the same: more ground in the fog, or the sky up to a little above the horizon, unless a low sun glows there.
+     top: its highest point. near: metres to its nearest one */
+  isLostInFog(top, near) { return this.use.culling && near > this.fogEnd && top - this.eyeY < HAZE * near && lighting.sun[1] > HIGH_SUN; }
+  /* Can one see anything of a ball at this place? This is for every thing in every picture, so what is before the end of the fog, like most, is
+     sorted out here, and the rest is a function of its own. In one piece it is slower */
+  canBeSeen(x, y, z, radius) {
+    if (!this.inSight(x, y, z, radius)) return false;
+    const awayX = x - this.eyeX, awayZ = z - this.eyeZ, end = this.fogEnd + radius;
+    return awayX * awayX + awayZ * awayZ < end * end || !this.isBallLost(x, y, z, radius);
+  }
+  /* Is it lost in the fog? For that the piece of the ground where it stands has to be wholly in there. Then so are all behind it, because
+     none of them is in a nearer row or column, and what is in the fog comes after the marks, see drawFoggyGround() */
+  isBallLost(x, y, z, radius) {
+    const { half, pieceX, pieceZ } = this.ground, dx = metresTo(x, radius, this.eyeX, half, pieceX), dz = metresTo(z, radius, this.eyeZ, half, pieceZ);
+    return this.isLostInFog(y + radius, Math.sqrt(dx * dx + dz * dz));
   }
   // How far into the picture, straight ahead
   depthOf(x, y, z) { const { vp } = this; return vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; }
@@ -529,11 +560,46 @@ class Engine {
     }
   }
 
+  /* The pieces that can be in the picture. In a row, one call draws them all from the first to the last. What is out of sight between two
+     of them, behind a hill top at the lower edge for example, costs less than another call.
+     Those that are wholly in the fog are only noted, for drawFoggyGround() */
   drawTerrain() {
-    const { gl } = this;
+    const { ground: { pieces, rows }, eyeX, eyeZ, fogEnd } = this;
     this.useProgram("terrain");
     this.useModelLayout(this.groundBuffers);
-    gl.drawElements(gl.TRIANGLES, this.ground.count, gl.UNSIGNED_SHORT, 0);
+    this.foggyCount = 0;
+    let first = 0, end = 0, inFog = false, last = null; // of the pieces that the next call draws, and the row of the last one
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      if (!this.boxInSight(row)) continue;
+      for (let i = row.from; i < row.to; i++) {
+        const piece = pieces[i];
+        if (!this.boxInSight(piece)) continue;
+        const dx = Math.max(0, Math.abs(piece.x - eyeX) - piece.halfX), dz = Math.max(0, Math.abs(piece.z - eyeZ) - piece.halfZ);
+        const near = Math.sqrt(dx * dx + dz * dz), foggy = near > fogEnd;
+        if (foggy && this.isLostInFog(piece.y + piece.halfY, near)) continue;
+        if (foggy !== inFog || (piece.first !== end && row !== last)) { this.drawOrNote(first, end, inFog); first = piece.first; inFog = foggy; }
+        end = piece.end; last = row;
+      }
+    }
+    this.drawOrNote(first, end, inFog);
+  }
+  drawOrNote(first, end, inFog) {
+    if (!inFog) this.drawGround(first, end);
+    else { this.foggy[this.foggyCount++] = first; this.foggy[this.foggyCount++] = end; }
+  }
+  /* The rest comes after the marks: at a crest these stand out by a pixel. Before the fog one would see that, and it would be there or
+     not with what is left out */
+  drawFoggyGround() {
+    if (!this.foggyCount) return;
+    this.useProgram("terrain");
+    this.useModelLayout(this.groundBuffers);
+    for (let i = 0; i < this.foggyCount; i += 2) this.drawGround(this.foggy[i], this.foggy[i + 1]);
+  }
+  drawGround(first, end) {
+    const { gl } = this;
+    if (first === end) return;
+    gl.drawElements(gl.TRIANGLES, end - first, gl.UNSIGNED_SHORT, first * 2);
     this.drawCalls++;
   }
 

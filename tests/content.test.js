@@ -125,15 +125,15 @@ module.exports = [
         ["map", { swarms: [{ at: 100, foes: 1, text: "a" }, { at: 200, foes: 1, text: "b" }] }, /"swarms\[1\]" comes before the one above it/],
         ["map", { waves: [{ until: 90, foes: { goblin: 1 } }, { until: 30, foes: { goblin: 1 } }] }, /"waves\[1\]" is never used/],
         ["map", { waves: [] }, /"waves" is empty/],
-        ["map", { portal: { x: 0, z: -80, arena: 20 } }, /"portal" is outside the arena/],
+        ["map", { portal: { x: 0, z: -116, arena: 20 } }, /"portal" is outside the arena/],
         ["map", { portal: { x: 0, z: 0, arena: 38 } }, /"spawn" .* less than 14 from the portal/],
-        ["map", { spawn: { x: 74, z: 0 } }, /"spawn" is outside the arena/],
+        ["map", { spawn: { x: 110, z: 0 } }, /"spawn" is outside the arena/],
         ["map", { radius: 55, portal: { x: 0, z: -40, arena: 38 }, shrines: { angles: [1], jitter: 0, dist: [20, 30] } }, /an altar of the boss fight stands outside the arena/],
-        ["map", { shrines: { angles: [4.7], jitter: 0, dist: [12, 60] } }, /the shrine at angle 4\.7 can end up in the portal/],
-        ["map", { shrines: { angles: [5.06], jitter: 0.35, dist: [12, 60] } }, /the shrine at angle 5\.06 can end up in the portal/], // only with its jitter
+        ["map", { shrines: { angles: [4.7], jitter: 0, dist: [12, 90] } }, /the shrine at angle 4\.7 can end up in the portal/],
+        ["map", { shrines: { angles: [5.06], jitter: 0.35, dist: [12, 90] } }, /the shrine at angle 5\.06 can end up in the portal/], // only with its jitter
         ["map", { shrines: { angles: [1, 90], jitter: 0, dist: [20, 50] } }, /"shrines\.angles" has 90, but angles are in radians/],
-        ["map", { shrines: { angles: [1], jitter: 0, dist: [20, 80] } }, /"shrines\.dist" reaches outside/],
-        ["map", { pots: { count: 5, dist: [72, 80], clear: 1 } }, /"pots\.dist" starts outside the arena/],
+        ["map", { shrines: { angles: [1], jitter: 0, dist: [20, 116] } }, /"shrines\.dist" reaches outside/],
+        ["map", { pots: { count: 5, dist: [108, 116], clear: 1 } }, /"pots\.dist" starts outside the arena/],
         ["map", { height: () => {} }, /height\(.*\) returned undefined instead of a number/],
         ["map", { groundColor: () => "green" }, /"green" is not a colour/],
         ["map", { themes: { day: { sky: "blue" }, swarm: { sky: "#8c3b36" }, boss: { sky: "#3a2630" } } }, /"themes\.day\.sky" must be a colour.*but it is "blue"/],
@@ -499,7 +499,7 @@ module.exports = [
           return { valleyNumbers, islandNumbers: numbers, valley: first[0] === again[0], island: first[1] === again[1], differ: first[0] !== first[1], defs: before === defs(), restart: [G.hero.id, G.map.id] };
         });
         assert.deepEqual(out, {
-          valleyNumbers: [74, 0, -52, 38, 88 * 88], islandNumbers: [44, 24, 4, 22, 58 * 58], // squares of about 2 x 2 over the arena and 14 around it
+          valleyNumbers: [110, 0, -77, 38, 124 * 124], islandNumbers: [44, 24, 4, 22, 58 * 58], // squares of about 2 x 2 over the arena and 14 around it
           valley: true, island: true, differ: true, defs: true, restart: ["test-hero", "test-island"],
         });
       });

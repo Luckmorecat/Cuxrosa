@@ -36,11 +36,12 @@ const view = { x: 0, y: 0, z: 0, atX: 0, atY: 0, atZ: 0 };
 
 function placeCamera() {
   if (appMode === "start") {
-    const a = menuTime * 0.16;
-    view.x = Math.sin(a) * 34;
-    view.z = Math.cos(a) * 34 - 8;
+    // Around a place in front of the portal, first with a view of it: on a large map it would be lost in the fog from the middle
+    const x = Math.sin(PORTAL_YAW), z = Math.cos(PORTAL_YAW), away = Math.min(44, Math.hypot(PORTAL_X - MAP.spawn.x, PORTAL_Z - MAP.spawn.z) * 0.85), a = PORTAL_YAW + menuTime * 0.16;
+    view.atX = PORTAL_X + x * (away - 2); view.atY = 1; view.atZ = PORTAL_Z + z * (away - 2);
+    view.x = PORTAL_X + x * away + Math.sin(a) * 34;
+    view.z = PORTAL_Z + z * away + Math.cos(a) * 34;
     view.y = drawnHeight(view.x, view.z) + 16;
-    view.atX = 0; view.atY = 3; view.atZ = -10;
     return;
   }
   const p = G.player; // the line to him comes before the shaking, or what is like glass would flicker with it
@@ -109,6 +110,7 @@ function drawScene() {
 
   engine.drawTerrain();
   engine.drawMarks();
+  engine.drawFoggyGround();
   engine.drawModels();
   engine.drawPortal();
   engine.drawSky();
@@ -157,25 +159,23 @@ const castsShadow = (o) => engine.distanceTo(o.x, o.y, o.z) < engine.look.shadow
 
 // Everything that stands around
 function putPlaces(s) {
-  const lines = engine.look.lines.thing, fogEnd = MAP.fog[1] + 6, C = COLORS;
-  const hidden = (o) => engine.use.culling && engine.distanceTo(o.x, o.y, o.z) > fogEnd; // nothing but fog is left of it
+  const lines = engine.look.lines.thing, C = COLORS;
   for (let i = 0; i < s.props.length; i++) {
     const pr = s.props[i];
-    if (hidden(pr)) continue;
+    if (!engine.inSight(pr.x, pr.y, pr.z, models._propReach * pr.sc)) continue; // most of them. It takes longer to find out what model it has
     const kinds = PROP_MODELS[pr.kind];
     place(pr.x, pr.y, pr.z, 0, pr.ry, 0, pr.sc);
     drawThing(models[kinds[Math.floor(chance(pr.x * 0.37 + pr.z) * kinds.length)]], lines, stateOfThing());
   }
   for (let i = 0; i < s.pots.length; i++) {
     const pot = s.pots[i];
-    if (!pot.alive || hidden(pot)) continue;
-    const near = Math.max(0, 1 - Math.hypot(pot.x - s.player.x, pot.z - s.player.z) / 3.5); // it shakes when the hero comes
+    if (!pot.alive) continue;
+    const dx = pot.x - s.player.x, dz = pot.z - s.player.z, near = Math.max(0, 1 - Math.sqrt(dx * dx + dz * dz) / 3.5); // it shakes when the hero comes
     place(pot.x, pot.y, pot.z, 0, i * 0.7, near && Math.sin(fxTime * 26) * 0.14 * near, 1.1);
     drawThing(models.clayPot, lines, null);
   }
   for (let i = 0; i < s.shrines.length; i++) {
     const sh = s.shrines[i];
-    if (hidden(sh)) continue;
     place(sh.x, sh.y, sh.z, 0, i, 0, 1);
     if (sh.used) drawThing(models.shrine, lines, stateOfThing(0, true), DARK, 0, USED);
     else drawThing(models.shrine, lines, stateOfThing(), C.zone);
@@ -183,7 +183,7 @@ function putPlaces(s) {
   for (let i = 0; i < s.chests.length; i++) {
     const c = s.chests[i];
     const open = opening(c);
-    if (open === 1 || hidden(c)) continue;
+    if (open === 1) continue;
     const hop = c.free && !open ? Math.abs(Math.sin(c.bob)) : 0;
     place(c.x, c.y, c.z, 0, c.ry, 0, c.free ? 1.2 : 1);
     lift(hop * 0.35);
@@ -200,7 +200,8 @@ function putPlaces(s) {
   drawThing(models.bossPortal, s.finalSwarm ? Infinity : lines, null, C.portal, s.finalSwarm ? 0.6 : 0);
   putPortalSwirl(s, PORTAL_X, portalY, PORTAL_Z, solidity(models.bossPortal));
 }
-const drawThing = (rig, lines, state, glow = DARK, lineGlow = 0, tint = AS_IT_IS) => drawModel(rig, lines, tint, 0, glow, lineGlow, state, SCENERY);
+// Things do not walk, so models without a pose of their own, like trees, need none. That saves time, there are hundreds of them
+const drawThing = (rig, lines, state, glow = DARK, lineGlow = 0, tint = AS_IT_IS) => drawModel(rig, lines, tint, 0, glow, lineGlow, rig.pose === waddle ? null : state, SCENERY);
 
 /* Chests open, foes grow when they come, and jump up and vanish when they die. Only the picture knows: for the rules all of that
    happens at once. While the clock stands still, as in many tests, there is nothing of it. */

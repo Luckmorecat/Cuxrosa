@@ -42,7 +42,11 @@ function renderOverlay(isMenu) {
     if (G.portalProgress > 0.01) drawProgressRing(pp, G.portalProgress, "#ef4444", "BOSS");
     // Near it, its top is above the picture while the rest fills it. Nobody needs a pin then
     const near = Math.hypot(G.player.x - PORTAL_X, G.player.z - PORTAL_Z) < PORTAL_NEAR;
-    if (!near || !projectToScreen(PORTAL_X, portalY + 4, PORTAL_Z, vp, w, h).visible) drawOffscreenPin(pp, "#ef4444", "PORTAL", w, h);
+    /* From beyond the fog only the direction counts. Up there the pin would lie behind the labels and buttons of the HUD, so it stays at
+       the side or below, and straight ahead there is none: the minimap shows it */
+    const inFog = engine.distanceTo(PORTAL_X, portalY + 4, PORTAL_Z) > MAP.fog[1], ahead = pp.inFront && Math.abs(pp.ndcX) < 1;
+    if (inFog) pp.y = Math.max(pp.y, h * 0.45);
+    if (!(inFog && ahead) && (!near || !projectToScreen(PORTAL_X, portalY + 4, PORTAL_Z, vp, w, h).visible)) drawOffscreenPin(pp, "#ef4444", "PORTAL", w, h);
   }
 
   // Mini-boss offscreen pins & HP bars above damaged elites/golems

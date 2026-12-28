@@ -22,12 +22,12 @@
  "parts": [
 {"name": "overflow",
  "hash": [
-  "eec55f e7a6fe 967fe2 073eab 000000 000000 000000 000000 faac15 ff17cb 000000 000000 000000 8c4891 000000 7d0153 6997d4",
-  "a48d9e e27539 f94086 c6a40c 000000 000000 000000 000000 5d659d 78d92d 000000 000000 000000 030f24 000000 a07ecc c2d347"],
+  "eec55f c99e54 967fe2 073eab 000000 000000 000000 000000 faac15 494383 000000 000000 000000 eb6fc0 000000 4c5e8a 63efa0",
+  "a48d9e 63df1d f94086 c6a40c 000000 000000 000000 000000 5d659d 22aa96 000000 000000 000000 fb5f60 000000 d7683b 9a5fe9"],
  "cp": [
-  {"t":0,"world":[[0,300,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,0.6]],"env":[["play",0,0,0,0,0,440]],"player":[[0,0,0,0,0,0,3.14,100,0,0,1,0.12,2,0,0,0,0,0,0,0,0.72]],"weapons":[["sword",1,1,1,1,0.35]],"stats":[["damageMult",1],["atkSpeedMult",1],["sizeMult",1],["extraCount"],["moveSpeed",12.5],["jumpPower",15.2],["maxJumps",2],["armor"],["critChance",0.08],["critDmg",1.8],["luck"],["pickupRadius",5.4],["maxHp",100],["maxShield"],["hpRegen",0.5],["aerialBonus",1],["lifesteal"],["knockMult",1],["rewardMult",1],["thorns"],["slideMult",1],["slideFire"]],"shrines":[[],[],[],[]],"chests":[[],[],[],[],[],[]],"pots":[[24]]},
-  {"t":1,"world":[[1,299,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,0.95]],"env":[["play",0,0,0,0,0,445]],"player":"=","weapons":[["sword",1,1,1,1,0.32]],"stats":"=","foes":[["goblin",-0.62,-26.99,32,32,9,8.4,0.02,"chase",1.9]],"shrines":"=","chests":"=","pots":"="},
-  {"t":2,"world":[[2,298,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,1.29]],"env":[["play",0,0,0,0,0,450]],"player":"=","weapons":[["sword",1,1,1,1,0.27]],"stats":"=","foes":[["goblin",-0.43,-18.68,32,32,9,8.4,0.02,"chase",1.9],["archer",36.23,2.66,40,40,12,6.8,-1.64,"chase",1.84]],"shrines":"=","chests":"=","pots":"="}],
- "map": "2b3ac811"}
+  {"t":0,"world":[[0,300,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,0.6]],"env":[["play",0,0,0,0,0,818]],"player":[[0,0,0,0,0,0,3.14,100,0,0,1,0.12,2,0,0,0,0,0,0,0,0.72]],"weapons":[["sword",1,1,1,1,0.35]],"stats":[["damageMult",1],["atkSpeedMult",1],["sizeMult",1],["extraCount"],["moveSpeed",12.5],["jumpPower",15.2],["maxJumps",2],["armor"],["critChance",0.08],["critDmg",1.8],["luck"],["pickupRadius",5.4],["maxHp",100],["maxShield"],["hpRegen",0.5],["aerialBonus",1],["lifesteal"],["knockMult",1],["rewardMult",1],["thorns"],["slideMult",1],["slideFire"]],"shrines":[[],[],[],[]],"chests":[[],[],[],[],[],[]],"pots":[[53]]},
+  {"t":1,"world":[[1,299,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,0.95]],"env":[["play",0,0,0,0,0,823]],"player":"=","weapons":[["sword",1,1,1,1,0.32]],"stats":"=","foes":[["goblin",-14.38,36.54,32,32,9,8.4,2.77,"chase",1.29]],"shrines":"=","chests":"=","pots":"="},
+  {"t":2,"world":[[2,298,0,0,1,0,35,0,0,0,0,0,0,0,0,0,0,0,0,1.29]],"env":[["play",0,0,0,0,0,828]],"player":"=","weapons":[["sword",1,1,1,1,0.27]],"stats":"=","foes":[["goblin",-11.34,28.81,32,32,9,8.4,2.77,"chase",1.29],["archer",0.86,28.79,40,40,12,6.8,-3.11,"chase",2.06]],"shrines":"=","chests":"=","pots":"="}],
+ "map": "82abf402"}
  ]
 }

@@ -27,6 +27,7 @@ function packTheme(theme, day) {
 const packedThemes = new WeakMap(); // theme -> { day, row }
 const lighting = {
   now: new Float32Array(THEME_SIZE),
+  sun: new Float32Array(3), // the direction to it. In `now` it is too short half-way between two themes
   version: 0,  // grows whenever `now` changes: programs only get it then
   run: null,   // the state of the last picture
   time: 0,     // and its fxTime
@@ -44,6 +45,8 @@ const lighting = {
     for (let i = 0; i < THEME_SIZE; i++) furthest = Math.max(furthest, Math.abs(wanted[i] - now[i]));
     if (!furthest || !share) return;
     for (let i = 0; i < THEME_SIZE; i++) now[i] = furthest < 1e-3 ? wanted[i] : now[i] + (wanted[i] - now[i]) * share;
+    const at = THEME_COLORS.indexOf("sun") * 3, l = Math.hypot(now[at], now[at + 1], now[at + 2]) || 1;
+    for (let k = 0; k < 3; k++) this.sun[k] = now[at + k] / l;
     this.version++;
   },
 };
