@@ -2,7 +2,8 @@
 
 /* Full screen: the buttons and the key F. It is not one of the SETTINGS, because browsers allow it only right after a click or
    a key, so it could not be put back at the next start. Where they do not allow it at all, as on iPhones, nobody gets to see
-   the buttons. */
+   the buttons.
+   This file must not be called fullscreen.js: uBlock Origin blocks that name on github.io, and the game would not start. */
 
 // Safari before 16.4 has names of its own for everything, and its functions return no promise
 const FULLSCREEN = "fullscreenEnabled" in document
